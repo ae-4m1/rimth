@@ -55,7 +55,9 @@
   const arN = s => (s.match(/[\u0600-\u06FF]/g) || []).length;
   let budget = 0;
   function tr(s, depth) {
-    depth = depth || 0; if (!AR.test(s)) return s; if (!depth) budget = 400;
+    depth = depth || 0; if (!AR.test(s)) return s;
+    if (!depth && /\n/.test(s.trim())) return s.split('\n').map(x => AR.test(x) ? x.match(/^\s*/)[0] + tr(x) : x).join('\n');   // multi-line replies: translate each line, keep the breaks
+    if (!depth) budget = 400;
     const n = norm(s); if (cache.has(n)) return cache.get(n);
     let out = EX.get(n);
     if (out == null) {   // candidates: whole-string fragments, then each matching template; keep the one with the least Arabic left

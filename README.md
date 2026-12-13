@@ -129,9 +129,20 @@ The verification gate checks that all irrigation volumes are consistent and that
 
 The report has three sections: recommendation, summary cards, and application method. Technical details sit behind an expandable panel.
 
+### Guided tour
+
+An `Info` button next to the brand opens a five-step spotlight walkthrough (`public/tour/tour.js`), and first-time visitors get a small Start tour / Skip prompt. The steps cover:
+1. the Liwa - Mzaira'a digital twin map and its data (Copernicus 30 m DEM, Sentinel-2 vegetation mask, OpenStreetMap roads, 1,825-day simulation);
+2. the chat input and zone drawing tools;
+3. the NEAT generation 8093 + RTX 5060 telemetry bar, with server CPU fallback;
+4. the three-section engineering report;
+5. the verification gate and SHA-256 receipt.
+
+The tour text is written in English and Arabic and follows the language toggle. The last step can start a live sample plan ("Mzaira'a roads").
+
 ### Language
 
-The dashboard opens in English; a header button switches to Arabic and the choice is stored in the browser. `public/i18n/i18n.js` translates rendered text on the client with an exact dictionary, message templates and OpenStreetMap road names (`public/i18n/en.json`). Free text that the dictionary cannot cover is translated by `/api/tr`, which rejects any translation that changes a number. Questions typed in English are translated to Arabic before they reach the engine's place and intent parser. The input field keeps a browser dictation microphone; there is no voice assistant.
+The dashboard opens in English; a header button switches to Arabic and the choice is stored in the browser. `public/i18n/i18n.js` translates rendered text on the client with an exact dictionary, message templates and OpenStreetMap road names (`public/i18n/en.json`). Free text that the dictionary cannot cover is translated by `/api/tr`, which rejects any translation that changes a number. In English mode the language model is asked to write its narration and answers in English directly, and multi-line replies are translated line by line. Questions typed in English are translated to Arabic before they reach the engine's place and intent parser. The input field keeps a browser dictation microphone; there is no voice assistant.
 
 ## Liwa physics engine
 

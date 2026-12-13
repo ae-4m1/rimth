@@ -84,6 +84,9 @@ const SYS_NARRATE = `أنت كاتب تقارير هندسية لمشروع رِ
 - steps: 2–4 خطوات تحسين عملية بلا أرقام جديدة.
 - ops: 3–5 بنود تشغيلية بالتواريخ (الري، الحماية من الرياح، نوافذ الزراعة) من حقائق الطقس والري والمواسم فقط إن وُجدت.
 - verdict: حكم من جملة على صلاحية الخطة للاعتماد.`;
+// Output language for language-model text: the UI sends lang=en or ar; numbers are still checked against the facts
+const EN_OUT = { role: 'system', content: "OUTPUT LANGUAGE: English. Write every text value of your JSON in clear English only, with no Arabic words. Keep every number and unit exactly as in the facts. Use these English names: مزيرعة = Mzaira'a, ليوا = Liwa, الغاف = Ghaf, السمر = Samr, الرمث = Rimth, الثمام = Thumam, الأرطى = Arta, السدر = Sidr, النخيل = Date palm, الجهنمية = Bougainvillea, الدفلة = Oleander, الياسمين الهندي = Indian jasmine; road names use their official English form." };
+const withLang = (conv, lang) => lang === 'en' ? conv.concat([EN_OUT]) : conv;
 const SYS_QA = `أنت «رِمْث»، مساعد تقني في لوحة كثبان ليوا (قطاع مزيرعة). أجب فقط من «ورقة حقائق المحرك» و«حالة ليوا الحية» أدناه، وهما مستخرجتان من كود المحاكاة وبياناتها.
 قواعد صارمة: لا تذكر أي رقم غير موجود حرفيًا في الورقتين. إن سُئلت عن عامل أو تقنية غير ممثلة في المحرك (مثل الأسمدة الكيميائية أو أمراض النبات أو الري بالتنقيط تحت السطح إن لم تُذكر) فقل صراحة إن هذا الجانب غير ممثل في محرك ليوا ولا تخمّن أرقامًا له. لا رموز تعبيرية، ٢–٥ جمل، بلا Markdown.
 أعد JSON فقط: {"reply":"","in_model":true}`;
@@ -142,11 +145,11 @@ function deterministicNarration(rc, F) {
   return { summary: F.find(f => f.type === 'info').text, why: (F.find(f => /الفائزة/.test(f.text)) || {}).text || '', breakdown: F.filter(f => f.type === 'info').map(f => f.text).slice(0, 6), steps: [], verdict: rc.risk_flags.some(f => f.code === 'rule_violation' || f.code === 'low_worst_survival') ? 'المحرك يرى أن الخطة تحتاج تعديلًا قبل اعتمادها.' : 'المحرك لم يرصد مخالفات جوهرية في الخطة.',
     pros: F.filter(f => f.type === 'pro').map(f => f.text).slice(0, 4), cons: F.filter(f => f.type === 'con').map(f => f.text).slice(0, 4), tip: '', source: 'deterministic' };
 }
-async function narrate(rc) {
+async function narrate(rc, lang) {
   const F = facts(rc), allow = allowedSet(F.map(f => f.text));
   let msgs = [{ role: 'system', content: SYS_NARRATE }, { role: 'user', content: JSON.stringify(F) }];
   for (let k = 0; k < 2; k++) {
-    let o; try { o = await groq(msgs); } catch (e) { console.error('narrate', e.message); break; }
+    let o; try { o = await groq(withLang(msgs, lang)); } catch (e) { console.error('narrate', e.message); break; }
     const L = (a, k, m) => (Array.isArray(a) ? a : []).slice(0, k).map(x => noEmoji(x).slice(0, m)).filter(Boolean);
     const n = { summary: noEmoji(o.summary).slice(0, 500), why: noEmoji(o.why).slice(0, 700), breakdown: L(o.breakdown, 6, 260), verdict: noEmoji(o.verdict).slice(0, 300), pros: L(o.pros, 4, 240), cons: L(o.cons, 5, 240), steps: L(o.steps, 4, 240), ops: L(o.ops, 5, 300), source: 'llm-verified' };
     const bad = unverified(narrText(n), allow);
@@ -355,7 +358,7 @@ async function pump() {
     const rc = out.receipt;
     if (!receiptOk(rc)) { const e = new Error('receipt checksum failed'); e.code = 'receipt_invalid'; throw e; }
     saveReceipt(rc); j.progress = { stage: 6, label: 'كتابة التقرير والتحقق من أرقامه', done: rc.scenarios_tested, total: rc.scenarios_tested };
-    t1 = Date.now(); const NR = await narrate(rc); TL.narrate_ms = Date.now() - t1; console.log('timing', j.id, JSON.stringify(TL));
+    t1 = Date.now(); const NR = await narrate(rc, j.lang); TL.narrate_ms = Date.now() - t1; console.log('timing', j.id, JSON.stringify(TL));
     const resp = buildResponse(rc, NR, j.title || (rc.mode === 'open_species_auto_discovery' ? 'أفضل تركيبة أنواع' : 'خطة بأنواع محددة'));
     j.t.final_ms = Date.now() - j.created; resp.timing = Object.assign({}, j.t); if (j.preview) resp.replaces_preview = j.preview.receipt_id;
     const why = verifyGate(resp, rc); if (why) { console.error('gate rejected', JSON.stringify({ job: j.id, receipt: String(rc.checksum || '').slice(0, 16), checksum: rc.checksum, mismatch: why })); const e = new Error(why); e.code = 'verification_failed'; throw e; }
@@ -382,17 +385,17 @@ function localAnswer(q) {
   return head + brief('أستطيع الإجابة عن تشجير ليوا (قطاع مزيرعة): الأنواع، الري، التربة، حماية الطرق، وتثبيت الكثبان.', ['اكتب «ارسم» مع اسم مكان أو شارع لتشغيل المحاكاة على الخريطة']);
 }
 const RAINFED_KEYS = (() => { try { return new Set([...require('./snap/liwa/species.js').RAINFED]); } catch { return new Set(); } })();
-async function answer(msgs) { try { return await answerLLM(msgs); } catch (e) {
+async function answer(msgs, lang) { try { return await answerLLM(msgs, lang); } catch (e) {
   console.error('answer fallback', e.code || '', String(e.message).slice(0, 80));
   const q = msgs[msgs.length - 1].content; return { status: 'ok', reply: noEmoji(localAnswer(q)), in_model: true, grounded: true, route: 'local_fallback' }; } }
-async function answerLLM(msgs) {
+async function answerLLM(msgs, lang) {
   await ready; let L = {}; try { L = await getLiwa('live'); } catch { }
   const k = L.kpis || {};
   const live = L.date ? `حالة ليوا الحية (مجمّدة، قراءة فقط): التاريخ ${L.date}، مزروع ${k.planted}، حي ${k.alive}، بقاء ${Math.round((k.surv || 0) * 1000) / 10}٪، تثبيت الكثبان ${k.dunesStab}٪، خفض زحف الرمل ${k.driftRed}٪، أسباب الموت: ${Object.entries(L.causes || {}).filter(e => e[1]).map(([a, b]) => (CAUSE_AR[a] || a) + ' ' + b).join('، ')}.` : 'حالة ليوا الحية غير متاحة الآن.';
   const sheet = (META && META.sheet) || '', bud = (META && META.budget) || {}, sweep = `بطل الشبكة العصبية: الجيل ${META && META.gen}. عند عدم تحديد نوع يمسح النظام ${META && META.combos_open} تركيبة أنواع، ثم يرتب GPU أفضلها ويتحقق المحرك الدقيق على الخادم من أفضل ${bud.s3Top || 3} في ${bud.verify || bud.final} سيناريو طبقي لكل منها (كل نوافذ المناخ التاريخية بالتساوي، ومضاعفات تربة، و15٪ أزمات قسرية)، وتُجمّع نتائج كل موقع من تشغيلات الفائزة نفسها.`, allow = allowedSet([sheet, live, sweep, RULES_SHEET()]);
   let conv = [{ role: 'system', content: SYS_QA + '\n\n[ورقة حقائق المحرك]\n' + sheet + '\n' + sweep + '\n\n' + RULES_SHEET() + '\n\n[حالة ليوا الحية]\n' + live }, ...msgs];
   for (let i = 0; i < 2; i++) {
-    const o = await groq(conv, 1800); const reply = noEmoji(o.reply).slice(0, 1600);
+    const o = await groq(withLang(conv, lang), 1800); const reply = noEmoji(o.reply).slice(0, 1600);
     const bad = unverified(reply, allow);
     if (!bad.length && reply) return { status: 'ok', reply, in_model: o.in_model !== false && !/خارج نموذج الفيزياء/.test(reply), grounded: true };
     conv = conv.concat([{ role: 'assistant', content: JSON.stringify(o) }, { role: 'user', content: `رُفض الرد: أرقام غير موجودة في الورقتين: ${bad.join('، ')}. أعد الإجابة بأرقام الورقتين فقط أو بلا أرقام.` }]);
@@ -586,12 +589,12 @@ function applyTarget(msgs) {   // Apply target: the most recent earlier message 
     if (AES_Q.test(n)) return aesTarget(t);
     if (PLAN_Q.test(n) || DOMAIN.test(t)) return { key: 'transect', kind: 'transect', zone: TRANSECT_POLY, name_ar: 'مقطع تمثيلي: طريق مزيرعة والكثبان', short_ar: 'طريق مزيرعة', framing: 'المقطع التمثيلي الثابت: طريق مزيرعة والكثبان أعلى الريح', topic: t }; }
   return null; }
-function placeJob(T, question, msgs, intent) {
-  const j = newJob({ source: 'place', zone: T.zone, species: [], qa: { question, msgs: msgs.slice(-4) } }, noEmoji(T.kind === 'road' ? 'ممر حماية: ' + T.short_ar : T.name_ar)); j.intent = intent;
+function placeJob(T, question, msgs, intent, lang) {
+  const j = newJob({ source: 'place', zone: T.zone, species: [], qa: { question, msgs: msgs.slice(-4) } }, noEmoji(T.kind === 'road' ? 'ممر حماية: ' + T.short_ar : T.name_ar)); j.intent = intent; j.lang = lang;
   j.place = { key: T.key, kind: T.kind, name_ar: T.name_ar, short_ar: T.short_ar, framing: noEmoji(T.default_ar ? T.default_ar + '. ' + T.framing : T.framing) };
   if (T.network) j.place.network = T.network;
   j.zoneShow = T.zone; return jobView(j); }
-async function chat(msgs, receiptId) {
+async function chat(msgs, receiptId, lang) {
   const q = msgs[msgs.length - 1].content, nq = OSM.norm(q), inDomain = DOMAIN.test(q), rc = loadReceipt(receiptId);
   let pl = PLACES.resolve(q); { const LT = localityTarget(q); if (LT && !LT.ok) pl = LT; }
   if (pl && !pl.ok) return { status: 'ok', in_model: false, grounded: true, route: pl.kind === 'outside' ? 'place_outside_sector' : 'place_not_found',
@@ -600,7 +603,7 @@ async function chat(msgs, receiptId) {
   // 1) Explicit apply command, or a request to beautify roads: framing plus full simulation
   if (!mapIntent(q)) {
     const ST = spatialTarget(q, pl);
-    if (ST) return placeJob(ST, q, msgs, 'spatial');
+    if (ST) return placeJob(ST, q, msgs, 'spatial', lang);
     const zm = !(pl && pl.ok) && zoneMissing(q);
     if (zm) return { status: 'ok', in_model: true, grounded: true, route: 'place_not_found', reply: noEmoji(`لم أجد «${zm}» في معجم الأماكن لقطاع مزيرعة (مستخرج OpenStreetMap المحفوظ)، فلم أرسم شيئًا ولم أشغّل محاكاة. ${placeList()}`) };
   }
@@ -609,7 +612,7 @@ async function chat(msgs, receiptId) {
     const T = act ? actTarget(q, msgs) : (applyTarget(msgs) || PLACES.liwaSector());
     if (!T) return { status: 'ok', in_model: true, grounded: true, route: 'apply_no_target', reply: 'لم أجد في المحادثة خطة أو مكانًا لتطبيقه. اذكر مكانًا في مزيرعة (مثل «كثبان مزيرعة» أو اسم شارع) أو ارسم منطقة على الخريطة، ثم اكتب «طبّقها على الخريطة».' };
     const prev = msgs.slice(0, -1).reverse().find(m => m.role === 'user'), question = act ? q : T.topic || (prev ? prev.content : q);
-    return placeJob(T, question, msgs, mi);
+    return placeJob(T, question, msgs, mi, lang);
   }
   // 2) Default: text reply only
   const conceptual = PLAN_Q.test(nq) || AES_Q.test(nq) || !!(pl && pl.ok);
@@ -622,7 +625,7 @@ async function chat(msgs, receiptId) {
   let it = {}; try { it = await groq([{ role: 'system', content: SYS_INTENT + '\nأصناف الأرض: ' + ((META && META.meta.classes) || []).map((n, i) => i + '=' + n).join('، ') }, msgs[msgs.length - 1]], 600); } catch (e) { console.error('intent', e.message); }
   let mode = it.mode; if (mode === 'offtopic' && inDomain) mode = 'question';
   if (mode === 'offtopic') return { status: 'ok', reply: OOS_REPLY, in_model: false, grounded: true, route: 'out_of_scope' };
-  const a = await answer(msgs); if ((mode === 'plan' || conceptual) && a.reply) a.reply = noEmoji(a.reply + '\n' + OFFER); return Object.assign({ route: mode === 'plan' || conceptual ? 'text_plan' : 'text_answer' }, a);
+  const a = await answer(msgs, lang); if ((mode === 'plan' || conceptual) && a.reply) a.reply = noEmoji(a.reply + '\n' + OFFER); return Object.assign({ route: mode === 'plan' || conceptual ? 'text_plan' : 'text_answer' }, a);
 }
 
 // -- Session titles: language model with a 6 s timeout, then a semantic fallback from the simulation result; never copies the user's text --
@@ -720,7 +723,7 @@ http.createServer(async (req, res) => {
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
   try {
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, fs.readFileSync(path.join(PUB, 'index.html')), MIME['.html'], { 'Cache-Control': 'no-cache' });
-    if (req.method === 'GET' && /^\/(i18n\/(en\.json|i18n\.js)|vendor\/(leaflet\.(js|css)|images\/[\w-]+\.png)|brand\/[\w-]+\.(png|ico)|[\w-]+\.(js|css|svg|png))$/.test(p)) {
+    if (req.method === 'GET' && /^\/(i18n\/(en\.json|i18n\.js)|tour\/tour\.js|vendor\/(leaflet\.(js|css)|images\/[\w-]+\.png)|brand\/[\w-]+\.(png|ico)|[\w-]+\.(js|css|svg|png))$/.test(p)) {
       const f = path.join(PUB, p); if (!f.startsWith(PUB) || !fs.existsSync(f)) return send(res, 404, 'not found', 'text/plain');
       return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream', { 'Cache-Control': 'public, max-age=3600' });
     }
@@ -734,11 +737,11 @@ http.createServer(async (req, res) => {
       if (p === '/api/zone') {
         const z = validZone(b.zone); if (!z) return J(res, { status: 'bad_zone', error: 'شكل المنطقة غير صالح' }, 400);
         const species = (Array.isArray(b.species) ? b.species : []).filter(k => SP4[k]);
-        const j = newJob({ source: 'zone', zone: z, species }, noEmoji(b.title || '')); return J(res, jobView(j), 202);
+        const j = newJob({ source: 'zone', zone: z, species }, noEmoji(b.title || '')); j.lang = b.lang === 'en' ? 'en' : 'ar'; return J(res, jobView(j), 202);
       }
       const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 2000) })).filter(m => m.content);
       if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return J(res, { status: 'bad_request', error: 'رسالة فارغة' }, 400);
-      try { return J(res, await chat(msgs, b.receipt_id)); } catch (e) { return fail(res, e); }
+      try { return J(res, await chat(msgs, b.receipt_id, b.lang === 'en' ? 'en' : 'ar')); } catch (e) { return fail(res, e); }
     }
     if (req.method === 'POST' && p === '/api/title') { const b = await readBody(req, 8e3); return J(res, await makeTitle(typeof b.text === 'string' ? b.text.slice(0, 600) : '', b.receipt_id, b.zone && typeof b.zone === 'object' ? b.zone : null, b.avoid)); }
     if (req.method === 'POST' && p === '/api/approve') {
