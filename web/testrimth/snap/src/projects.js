@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Infrastructure projects the brain can decide to build in the city
- * All tied to afforestation and cooling, feasible in Khor Fakkan, with estimated costs (AED); not real quotes.
+ * All tied to afforestation and cooling, feasible at the Rimth pilot sites, with estimated costs (AED); not real quotes.
  * Before building, the brain tries every project inside the digital twin (with/without it) and computes the annual return and payback period.
  */
 const PROJECTS = [

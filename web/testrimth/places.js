@@ -40,8 +40,8 @@ const AREAS = [
   { key: 'mz', name_ar: 'مزيرعة', kind: 'town', pats: ['مزيرعه', 'مزيرع', 'مزيرعا', 'mzairaa', 'mzaira', 'mzeerah', 'mezairaa', 'mezaira'], box: [0, grid.rows, 0, grid.cols], near: TOWN },
 ];
 // Known places outside the simulated sector
-const OUTSIDE = ['دبي', 'ابوظبي', 'ابو ظبي', 'العين', 'الشارقه', 'عجمان', 'راس الخيمه', 'الفجيره', 'خورفكان', 'ام القيوين', 'كلباء', 'مدينه زايد', 'غياثي', 'الرويس', 'السلع', 'حميم', 'عراده', 'مقب', 'طريف', 'قصر السراب',
-  'المرفا', 'الظفره', 'الرياض', 'مسقط', 'الدوحه', 'dubai', 'abu dhabi', 'al ain', 'sharjah', 'ajman', 'fujairah', 'khor fakkan', 'madinat zayed', 'ghayathi', 'ruwais', 'hameem', 'qasr al sarab'];
+const OUTSIDE = ['دبي', 'ابوظبي', 'ابو ظبي', 'العين', 'الشارقه', 'عجمان', 'راس الخيمه', 'الفجيره', 'ام القيوين', 'كلباء', 'مدينه زايد', 'غياثي', 'الرويس', 'السلع', 'حميم', 'عراده', 'مقب', 'طريف', 'قصر السراب',
+  'المرفا', 'الظفره', 'الرياض', 'مسقط', 'الدوحه', 'dubai', 'abu dhabi', 'al ain', 'sharjah', 'ajman', 'fujairah', 'madinat zayed', 'ghayathi', 'ruwais', 'hameem', 'qasr al sarab'];
 
 const shortName = n => { let s = String(n || '').replace(/[ً-ْ]/g, ''); s = s.replace(/\s+بن\s.*$/, '').replace(/\s+بنت\s.*$/, ''); const w = s.split(/\s+/); return w.slice(0, 3).join(' '); };
 function hasKey(nq, key) { const i = nq.indexOf(key); if (i < 0) return false; const a = i === 0 || /[\s،,.؟?!]/.test(nq[i - 1]) || /^(ب|ل|و|ف)$/.test(nq[i - 1]) && (i === 1 || /\s/.test(nq[i - 2])); const e = i + key.length; return a && (e === nq.length || /[\s،,.؟?!]/.test(nq[e])); }

@@ -3,7 +3,7 @@ const { applyIrr, applyPlant } = require('./evolved_strategies');
 /**
  * Full-cell training environment (version 2): the cell manages the project end to end:
  * where, what and when to plant, how to irrigate (surface/deep), when to leach salts, and when to harvest rainwater, within a budget.
- * Weather: the real Khor Fakkan historical record (ERA5) only up to 2020, with fixed 5-year windows for all trials (a fair comparison between generations),
+ * Weather: the real Rimth coastal pilot historical record (ERA5) only up to 2020, with fixed 5-year windows for all trials (a fair comparison between generations),
  * plus random incidents (pipe failures, pests, heat shocks, salinity variation, coastal shock).
  * * Inputs (senses): mode (planting/care), terrain, wadis and groundwater, shade, surrounding canopy density, cost versus budget,
  * season, forecast weather, salinity, irrigation access, distance to the sea, traits of the candidate species, and tree state (for care).

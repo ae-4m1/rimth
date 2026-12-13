@@ -1,7 +1,7 @@
 'use strict';
 /**
  * 'Brain' training environment: a compressed, fast version of the digital twin physics
- * Real trial plots taken from the Khor Fakkan grid (soil/rock/wadi/pavement/beach...) are planted and managed for two years
+ * Real trial plots taken from the Rimth coastal pilot grid (soil/rock/wadi/pavement/beach...) are planted and managed for two years
  * with real historical weather (ERA5 2014-2025) plus random heat waves.
  * * Actions available to the brain (every week for every plot):
  * 1) irrigation amount (0-60 L/tree/day) 2) irrigation timing (midday <-> night: evaporation loss 35% <-> 8%)

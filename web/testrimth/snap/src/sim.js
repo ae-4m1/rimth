@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Simulation engine: the Khor Fakkan digital twin
+ * Simulation engine: the Rimth coastal pilot digital twin
  * - synthetic daily climate built on the real ERA5 record (2014-2025) + random heat waves + a warming trend
  * - water balance for every seedling batch (irrigation, rain, wadi runoff, groundwater after establishment)
  * - thirst/heat/salinity/rock/flood stress -> health -> mortality
@@ -37,7 +37,7 @@ const PLACES = [
   [25.3290877, 56.3471951, 'المصلى'], [25.362075, 56.346575, 'المضيفي'], [25.3398202, 56.3446738, 'اليرموك'],
   [25.3460193, 56.346119, 'الحطين'], [25.3390669, 56.351937, 'البردي'], [25.3313453, 56.3413111, 'القادسية'],
   [25.3500863, 56.3521015, 'الرفاعة'], [25.3526748, 56.346817, 'الحياوة'], [25.3458877, 56.3649487, 'الخالدية'],
-  [25.3491721, 56.3478105, 'وسط خورفكان'], [25.3450376, 56.322249, 'الرفيصة'], [25.3195, 56.3585, 'الميناء'],
+  [25.3491721, 56.3478105, 'Rimth centre'], [25.3450376, 56.322249, 'الرفيصة'], [25.3195, 56.3585, 'الميناء'],
   [25.3753, 56.3570, 'رأس اللؤلؤية'], [25.3550, 56.3600, 'الكورنيش'], [25.3240, 56.3350, 'جبال جنوب المدينة'],
   [25.3976, 56.3401, 'الحراي'], [25.3958, 56.3556, 'اللؤلؤية'], [25.4054, 56.3562, 'الزبارة'], [25.4120, 56.3400, 'شمال الحراي'],
   [25.3489, 56.3112, 'سد الرفيصة'], [25.3480, 56.3000, 'وادي الرفيصة'], [25.3900, 56.3150, 'وادي الوريعة (الحدود)'], [25.3700, 56.3200, 'جبال الحراي'],
@@ -100,7 +100,7 @@ class World {
       // Thermal priority: impervious surfaces + pedestrian density + breeze corridors
       const corridor = g.breeze[i] * Math.exp(-g.distCoast[i] / 2500);
       this.prio[i] = (0.25 + g.imperv[i]) * (0.25 + g.ped[i]) * (1 + 0.6 * corridor) * (k === CLS.road || k === CLS.urban ? 1.4 : 1);
-      // Real afforestation mask (if present): sidewalks/medians/parks/neighbourhoods/wadis inside the Khor Fakkan boundary only
+      // Real afforestation mask (if present): sidewalks/medians/parks/neighbourhoods/wadis inside the Rimth pilot boundary only
       const okMask = g.mask ? g.mask[i] === 1 : (k !== CLS.sea && g.slope[i] < 35);
       if (okMask && CAPACITY[k] > 0) this.plantable.push(i);
       this.cellFeat[i] = this.encodeCell(i);
@@ -637,7 +637,7 @@ class World {
   step() {
     if (this.crisis && this.day > this.crisis.day0) this.irrigationCycle(); // During a crisis: a daily irrigation decision instead of weekly
     const w = this.crisisWeather(this.weatherOf(this.day));
-    if (w.real && w.rain >= 25 && this.opts.logEvents) this.event('weather', `يوم تاريخي حقيقي في خورفكان: ${w.date} — هطل ${w.rain.toFixed(1)} مم (سجل ERA5). الأودية تجري والتربة تُغسل من الأملاح`);
+    if (w.real && w.rain >= 25 && this.opts.logEvents) this.event('weather', `يوم تاريخي حقيقي في موقع Rimth: ${w.date} — هطل ${w.rain.toFixed(1)} مم (سجل ERA5). الأودية تجري والتربة تُغسل من الأملاح`);
     this.today = w;
     const firstOfMonth = w.date.endsWith('-01');
     if (firstOfMonth) {

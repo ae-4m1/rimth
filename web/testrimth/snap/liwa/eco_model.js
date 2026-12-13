@@ -59,7 +59,7 @@ const SOIL = {
 function soilOf(t) {
   const id = t.id || '';
   if (/sabkha/.test(id)) return SOIL.sabkha; if (/kf_gabbro|peridot/.test(id)) return SOIL.gabbro; if (/kf_wadi/.test(id)) return SOIL.wadi;
-  if (/inter|gravel/.test(id) || t.rock > 0.5) return t.region === 'خورفكان' ? SOIL.gabbro : SOIL.gravel; return SOIL.sand;
+  if (/inter|gravel/.test(id) || t.rock > 0.5) return t.region === 'Rimth' ? SOIL.gabbro : SOIL.gravel; return SOIL.sand;
 }
 const ROCK_CR = { kf_gabbro_fines: 300, kf_peridotite_fines: 2500 };
 // Shade and protection for the seedling in its first summer (nurse plant, windbreaks, cover, deep moisture)
@@ -138,7 +138,7 @@ function simulate(t, mechs, ctx) {
   const red = { perm: [], gel: [], mulch: [] };
   for (const m of mechs) {
     let x = (MECH[m].eff.water || 0) * micro(m) * qf(m) * mul.water;
-    if (MECH[m].saltSensitive) x *= clamp(1 - t.ec / 40, 0, 1); if (MECH[m].humid) x *= t.region === 'خورفكان' ? 1.6 : 0.8;
+    if (MECH[m].saltSensitive) x *= clamp(1 - t.ec / 40, 0, 1); if (MECH[m].humid) x *= t.region === 'Rimth' ? 1.6 : 0.8;
     if (MECH[m].runoffOnly && !/wadi|inter/.test(t.id)) x *= 0.2; if (MECH[m].sabkhaBad && t.id === 'liwa_sabkha') x *= 0.3;
     if (x > 0) red[DECAY[m] || 'perm'].push(clamp(x * 2, 0, 0.6)); // Loss-reduction effectiveness = twice the reference irrigation-saving ratio, capped at 60% per mechanism
   }
