@@ -28,6 +28,9 @@ const plugins = (B.plugins || []).filter(p => p.status === 'trial' || p.status =
 const plantsW = B.plants && B.plants.by ? Object.fromEntries(Object.entries(B.plants.by).map(([k, z]) => [k, z.w])) : {};
 function strat() { const set = {}; try { for (const k of ['irr', 'plant']) if (B.strat && B.strat.champ && B.strat.champ[k]) set[k] = X.compile(B.strat.champ[k]); } catch { } return set; }
 const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000;
+// Litres per seedling keep enough digits for their size; m3/day is always computed from the unrounded litres, so
+// large rows (100,000+ seedlings) stay consistent with the row's daily water (rounding 0.164 to 0.2 inflated it 22%)
+const lr = v => v >= 10 ? r1(v) : v >= 1 ? Math.round(v * 100) / 100 : r3(v);
 function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // -- Random scenarios (climate + soil + crises), deterministic from their seed --
@@ -753,11 +756,11 @@ function job(req, progress) {
         if (last && last._k === k - 1 && Math.abs(v - last._v) <= 0.25 * Math.max(1, last._v)) { last._sum += v; last._n++; last._v = last._sum / last._n; last._k = k; last.to = addDays(fc.time[0], k * 14 + 13); }
         else ranges.push({ from: addDays(fc.time[0], k * 14), to: addDays(fc.time[0], k * 14 + 13), _v: v, _sum: v, _n: 1, _k: k }); }
       let pk = null; for (let k = 0; k + 1 < blocks.length; k++) { const v = blocks[k]; if (v != null && (!pk || v > pk.v)) pk = { v, k }; }   // Establishment peak over the whole forecast track (two years)
-      const RW = rowsOut.find(r => r.row === row) || {}, avgM3 = RW.water_m3_day || 0, byY = RW.water_m3_day_by_year || [], lps = m3 => seedl ? r1(m3 * 1000 / seedl) : 0;
-      const peak = pk ? { from: addDays(fc.time[0], pk.k * 14), to: addDays(fc.time[0], pk.k * 14 + 13), l_per_seedling_day: r1(pk.v), m3_day: r3(r1(pk.v) * seedl / 1000), age_year: Math.min(5, 1 + Math.floor(Math.max(0, pk.k - first) * 14 / 365)), cadence: cadenceOf(rowForm(row), Math.min(4, Math.floor(Math.max(0, pk.k - first) * 14 / 365)), r1(pk.v)) } : null;
-      const annual_avg = { l_per_seedling_day: lps(avgM3), m3_day: r3(lps(avgM3) * seedl / 1000), basis: 'drip_5y_verified' };
-      const profile = byY.map((m3, y) => ({ year: y + 1, l_per_seedling_day: lps(m3), m3_day: r3(lps(m3) * seedl / 1000), cadence: cadenceOf(rowForm(row), y, lps(m3)) }));
-      return { row, seedlings: seedl, peak, annual_avg, profile, peak_exceeds_avg: peak ? peak.l_per_seedling_day > annual_avg.l_per_seedling_day : null, note: first < 0 ? 'لم تزرع الشبكة هذا الصف على مسار التوقع خلال سنتين في أغلب السيناريوهات' : null, first_planting: first >= 0 ? addDays(fc.time[0], first * 14) : null, ranges: ranges.map(g => ({ from: g.from, to: g.to, l_per_seedling_day: r1(g._v), m3_day: r3(r1(g._v) * seedl / 1000) })) };
+      const RW = rowsOut.find(r => r.row === row) || {}, avgM3 = RW.water_m3_day || 0, byY = RW.water_m3_day_by_year || [], lps = m3 => seedl ? lr(m3 * 1000 / seedl) : 0;
+      const peak = pk ? { from: addDays(fc.time[0], pk.k * 14), to: addDays(fc.time[0], pk.k * 14 + 13), l_per_seedling_day: lr(pk.v), m3_day: r3(pk.v * seedl / 1000), age_year: Math.min(5, 1 + Math.floor(Math.max(0, pk.k - first) * 14 / 365)), cadence: cadenceOf(rowForm(row), Math.min(4, Math.floor(Math.max(0, pk.k - first) * 14 / 365)), r1(pk.v)) } : null;
+      const annual_avg = { l_per_seedling_day: lps(avgM3), m3_day: r3(avgM3), basis: 'drip_5y_verified' };
+      const profile = byY.map((m3, y) => ({ year: y + 1, l_per_seedling_day: lps(m3), m3_day: r3(m3), cadence: cadenceOf(rowForm(row), y, lps(m3)) }));
+      return { row, seedlings: seedl, peak, annual_avg, profile, peak_exceeds_avg: peak ? peak.l_per_seedling_day > annual_avg.l_per_seedling_day : null, note: first < 0 ? 'لم تزرع الشبكة هذا الصف على مسار التوقع خلال سنتين في أغلب السيناريوهات' : null, first_planting: first >= 0 ? addDays(fc.time[0], first * 14) : null, ranges: ranges.map(g => ({ from: g.from, to: g.to, l_per_seedling_day: lr(g._v), m3_day: r3(g._v * seedl / 1000) })) };
     }).filter(x => x.seedlings);
     const exposed = (geo.rows || []).filter(r => r.role === 'windbreak' || r.role === 'transition').map(r => r.row);
     const wbPlots = env.sites.map((st, i) => i).filter(i => exposed.includes(rowOf(i)) && tree_placements.some(t => t.idx === i));

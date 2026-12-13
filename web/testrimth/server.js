@@ -49,17 +49,23 @@ function nums(text) {
   const t = String(text).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/(\d)[,٬](?=\d{3}\b)/g, '$1');
   return (t.match(/\d+(?:\.\d+)?/g) || []).map(Number);
 }
-function allowedSet(texts) { const s = new Set([0, 1, 2, 3, 4, 5]); for (const t of texts) for (const n of nums(t)) { s.add(n); s.add(Math.round(n)); s.add(Math.round(n * 10) / 10); } return s; }
-const unverified = (text, allow) => nums(text).filter(n => !allow.has(n) && !allow.has(Math.round(n * 10) / 10));
+const addNum = (s, n) => { if (!Number.isFinite(n)) return; s.add(n); s.add(Math.round(n)); s.add(Math.round(n * 10) / 10); s.add(Math.round(n * 100) / 100); s.add(Math.round(n * 1000) / 1000); };   // exact value plus its rounded display forms
+function allowedSet(texts, rc) { const s = new Set([0, 1, 2, 3, 4, 5]); for (const t of texts) for (const n of nums(t)) addNum(s, n); if (rc) receiptNums(rc, s); return s; }
+// Every number stored in the receipt (rows, irrigation peak/average/profile and drip cadence, windbreak and fence lengths,
+// road protection, ground preparation, totals) is allowed in narration; bulky geometry arrays are skipped
+function receiptNums(rc, s) { const skip = new Set(['seedling_layout', 'tree_placements', 'rejected', 'line', 'pts', 'polygon', 'bounds', 'checksum', 'canopy_png']);
+  const walk = (v, d) => { if (d > 8 || v == null) return; if (typeof v === 'number') return addNum(s, v); if (Array.isArray(v)) { for (const x of v) walk(x, d + 1); return; } if (typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!skip.has(k)) walk(x, d + 1); };
+  walk(rc, 0); for (const t of rc.tree_placements || []) { addNum(s, t.seedlings); addNum(s, t.survival_pct); } return s; }
+const unverified = (text, allow) => nums(text).filter(n => !allow.has(n) && !allow.has(Math.round(n * 10) / 10) && !allow.has(Math.round(n * 100) / 100));
 
 // -- Language model (narrator only) --
-async function groq(messages, maxTok = 2400) { try { return await groq1(messages, maxTok, true); } catch (e) { if (!/json|generate/i.test(e.message)) throw e; return groq1(messages, maxTok, false); } }
-async function groq1(messages, maxTok, jsonMode) {
+async function groq(messages, maxTok = 2400, temp = 0) { try { return await groq1(messages, maxTok, true, temp); } catch (e) { if (!/json|generate/i.test(e.message)) throw e; return groq1(messages, maxTok, false, temp); } }   // temperature 0: reports and answers copy numbers exactly
+async function groq1(messages, maxTok, jsonMode, temp = 0) {
   if (!GROQ_KEY) throw new Error('no key');
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 40000);
   try {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', signal: ac.signal, headers: { Authorization: 'Bearer ' + GROQ_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ model: MODEL, temperature: .2, max_completion_tokens: maxTok, reasoning_effort: 'low', messages }, jsonMode ? { response_format: { type: 'json_object' } } : {})) });
+      body: JSON.stringify(Object.assign({ model: MODEL, temperature: temp, max_completion_tokens: maxTok, reasoning_effort: 'low', messages }, jsonMode ? { response_format: { type: 'json_object' } } : {})) });
     const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message || 'groq ' + r.status).slice(0, 160));
     const txt = j.choices[0].message.content || ''; try { return JSON.parse(txt); } catch { const m = txt.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : {}; }
   } finally { clearTimeout(t); }
@@ -146,7 +152,7 @@ function deterministicNarration(rc, F) {
     pros: F.filter(f => f.type === 'pro').map(f => f.text).slice(0, 4), cons: F.filter(f => f.type === 'con').map(f => f.text).slice(0, 4), tip: '', source: 'deterministic' };
 }
 async function narrate(rc, lang) {
-  const F = facts(rc), allow = allowedSet(F.map(f => f.text));
+  const F = facts(rc), allow = allowedSet(F.map(f => f.text), rc);
   let msgs = [{ role: 'system', content: SYS_NARRATE }, { role: 'user', content: JSON.stringify(F) }];
   for (let k = 0; k < 2; k++) {
     let o; try { o = await groq(withLang(msgs, lang)); } catch (e) { console.error('narrate', e.message); break; }
@@ -154,7 +160,7 @@ async function narrate(rc, lang) {
     const n = { summary: noEmoji(o.summary).slice(0, 500), why: noEmoji(o.why).slice(0, 700), breakdown: L(o.breakdown, 6, 260), verdict: noEmoji(o.verdict).slice(0, 300), pros: L(o.pros, 4, 240), cons: L(o.cons, 5, 240), steps: L(o.steps, 4, 240), ops: L(o.ops, 5, 300), source: 'llm-verified' };
     const bad = unverified(narrText(n), allow);
     if (!bad.length) return n;
-    console.error('narration rejected numbers', bad.join(','));
+    console.error('narration rejected numbers', JSON.stringify({ checksum: String(rc.checksum || '').slice(0, 16), rejected: bad, pass: k + 1 }));
     msgs = msgs.concat([{ role: 'assistant', content: JSON.stringify(o) }, { role: 'user', content: `رُفض الرد: هذه الأرقام غير موجودة في الحقائق: ${bad.join('، ')}. أعد الصياغة باستخدام أرقام الحقائق فقط.` }]);
   }
   return deterministicNarration(rc, F);
@@ -359,9 +365,14 @@ async function pump() {
     if (!receiptOk(rc)) { const e = new Error('receipt checksum failed'); e.code = 'receipt_invalid'; throw e; }
     saveReceipt(rc); j.progress = { stage: 6, label: 'كتابة التقرير والتحقق من أرقامه', done: rc.scenarios_tested, total: rc.scenarios_tested };
     t1 = Date.now(); const NR = await narrate(rc, j.lang); TL.narrate_ms = Date.now() - t1; console.log('timing', j.id, JSON.stringify(TL));
-    const resp = buildResponse(rc, NR, j.title || (rc.mode === 'open_species_auto_discovery' ? 'أفضل تركيبة أنواع' : 'خطة بأنواع محددة'));
+    let resp = buildResponse(rc, NR, j.title || (rc.mode === 'open_species_auto_discovery' ? 'أفضل تركيبة أنواع' : 'خطة بأنواع محددة'));
     j.t.final_ms = Date.now() - j.created; resp.timing = Object.assign({}, j.t); if (j.preview) resp.replaces_preview = j.preview.receipt_id;
-    const why = verifyGate(resp, rc); if (why) { console.error('gate rejected', JSON.stringify({ job: j.id, receipt: String(rc.checksum || '').slice(0, 16), checksum: rc.checksum, mismatch: why })); const e = new Error(why); e.code = 'verification_failed'; throw e; }
+    let why = verifyGate(resp, rc);
+    if (why && NR.source !== 'deterministic') {   // receipt-backed fallback: rebuild the report from the receipt alone and check it again
+      console.error('gate rejected narrated report, retrying deterministic', JSON.stringify({ job: j.id, receipt: String(rc.checksum || '').slice(0, 16), mismatch: why }));
+      const R2 = buildResponse(rc, deterministicNarration(rc, facts(rc)), j.title || (rc.mode === 'open_species_auto_discovery' ? 'أفضل تركيبة أنواع' : 'خطة بأنواع محددة'));
+      R2.timing = resp.timing; if (resp.replaces_preview) R2.replaces_preview = resp.replaces_preview; const why2 = verifyGate(R2, rc); if (!why2) { resp = R2; why = null; } else why = why2; }
+    if (why) { console.error('gate rejected', JSON.stringify({ job: j.id, receipt: String(rc.checksum || '').slice(0, 16), checksum: rc.checksum, mismatch: why })); const e = new Error(why); e.code = 'verification_failed'; throw e; }
     if (j.place) { resp.place = j.place; resp.zone = rc.request.zone; }
     if (j.req.qa) { j.progress = { stage: 6, label: 'الإجابة عن السؤال من إيصال المقطع التمثيلي', done: rc.scenarios_tested, total: rc.scenarios_tested };
       resp.qa = Object.assign({ question: j.req.qa.question, route: j.place ? 'named_place' : 'general_transect', simulation_receipt: receiptCard(rc) }, await answerFromReceipt(rc, j.req.qa.question, j.req.qa.msgs)); }
@@ -668,7 +679,7 @@ async function makeTitle0(text, receiptId, zone, A) {
     else if (R && R.roads[0]) ctx.push(`الهدف: حماية ${PLACES.shortName(R.roads[0].name_ar)} من زحف الرمال (خفض الرمل الواصل ${R.reduction_pct}٪)`); else ctx.push('الهدف: تثبيت الكثبان بالتشجير'); if (rc.ground_prep) ctx.push('تجهيز الأرض: ' + rc.ground_prep.chosen_ar);
     const Z = rc.request && rc.request.zone, c = Z && Z.polygon ? Z.polygon.reduce((a, p) => [a[0] + p[0] / Z.polygon.length, a[1] + p[1] / Z.polygon.length], [0, 0]) : Z && Z.center, nn = c ? PLACES.nearestName(c[0], c[1]) : null; if (nn) ctx.push('أقرب طريق مسمى: ' + nn); }
   if (A && A.size) ctx.push('عناوين جلسات أخرى لا تكررها حرفيًا: ' + [...A].slice(0, 15).join('، '));
-  try { const o = await Promise.race([groq([{ role: 'system', content: SYS_TITLE }, { role: 'user', content: ctx.join('\n') }], 120), new Promise((_, no) => setTimeout(() => no(new Error('title timeout')), 6000))]);
+  try { const o = await Promise.race([groq([{ role: 'system', content: SYS_TITLE }, { role: 'user', content: ctx.join('\n') }], 120, 0.3), new Promise((_, no) => setTimeout(() => no(new Error('title timeout')), 6000))]);
     const t = cleanTitle(o && o.title, text); if (t) return { title: t, source: 'llm' }; } catch (e) { console.error('title', e.message); }
   return { title: noEmoji(fb), source: 'fallback' }; }
 

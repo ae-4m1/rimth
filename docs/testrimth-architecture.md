@@ -81,6 +81,12 @@ This document describes the dashboard in `web/testrimth/`: its server, sandbox e
 - The verification gate first checks that the response cites its own job's receipt (the first 16 characters of the checksum).
 - When the gate rejects a response, the server logs the job, receipt, checksum and the exact field that differs, with both values.
 
+**Verification gate and report fallback:**
+- **Irrigation consistency:** litres per seedling are stored with precision matched to their size (3 decimals below 1 L, 2 below 10 L, 1 above). Daily m3 is always computed from the unrounded value. Before this, a row of about 100,000 seedlings at 0.164 L was rounded to 0.2 L, inflating its daily volume by 22%, and the gate correctly rejected the report.
+- **Narration allowlist:** every number stored in the receipt is allowed, together with its 0, 1, 2 and 3-decimal roundings. This covers rows, irrigation peak, average, profile and cadence, windbreak and fence lengths, road protection, ground preparation and totals. Bulky geometry arrays are skipped. Rejected numbers are logged with the receipt id and the pass number.
+- **Temperature:** narration and answers use temperature 0. Session titles use 0.3 to stay distinct.
+- **Deterministic fallback:** if the gate rejects a narrated report, the report is rebuilt from the receipt alone (deterministic narration) and checked again. Only a receipt that is itself inconsistent can still fail.
+
 **Stratified scenarios** cover:
 - every historical climate window equally, including extreme years;
 - soil multipliers drawn by Latin square;
