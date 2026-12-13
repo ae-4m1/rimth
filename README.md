@@ -138,7 +138,19 @@ An `Info` button next to the brand opens a five-step spotlight walkthrough (`pub
 4. the three-section engineering report;
 5. the verification gate and SHA-256 receipt.
 
-The tour text is written in English and Arabic and follows the language toggle. The last step's "Run sample plan" button closes the tour, flies the map to a fixed dune-belt polygon and draws it with the normal dashed zone outline. It then runs the polygon as a free-polygon study in the active UI language. The polygon is the belt between Mahdar Wafd (west) and Merwan (north), southwest of Mzaira'a, bounded by the desert road loop. Its 22 vertices are copied from a successful free-polygon run on 2026-12-13 (receipt 5e770072c80a7772).
+The tour text is written in English and Arabic and follows the language toggle. The last step has no Skip button; its "Run the sample" button (in place of Finish) closes the tour, flies the map to a fixed dune-belt polygon and draws it with the normal dashed zone outline. It then runs the polygon as a free-polygon study in the active UI language. The polygon is the belt between Mahdar Wafd (west) and Merwan (north), southwest of Mzaira'a, bounded by the desert road loop. Its 22 vertices are copied from a successful free-polygon run on 2026-12-13 (receipt 5e770072c80a7772).
+
+### Progress card
+
+While a study runs, the chat shows one progress card that is updated in place:
+- **Smooth bar:** a 100 ms ticker (plus `requestAnimationFrame`) eases the bar within the current stage's band, starting at 4% the instant the request is sent:
+  - weather and spatial clipping: 4-25%;
+  - RTX 5060 screening: 25-65%;
+  - server verification: 65-88%;
+  - receipt-verified report: 88-96%;
+  - 100% on completion.
+- **Never stalls or reverses:** backend stage events only move the bar forward, and a slow time-based creep keeps it moving when a run is slower than usual. A light shimmer runs on the fill.
+- **Time line:** below the bar, a caption updates every 0.1 s in the UI language, for example `Elapsed: 4.2s · Estimated remaining: ~14s (Total ~18s)`. The estimate starts from measured stage durations (about 18 s for a drawn zone, 24 s for road corridors) and grows if a stage runs long.
 
 ### Language
 

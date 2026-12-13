@@ -229,6 +229,11 @@ body.light .audit b{color:#00798a}
 .prog{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border-radius:16px;background:var(--glass-hi);border:1px solid var(--edge);font-size:13px}
 .prog span{color:var(--mute)}.prog .mono{font:12px Inter,ui-monospace,monospace;direction:ltr;text-align:right}
 .bar2{height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}.bar2 i{display:block;height:100%;background:var(--grad);border-radius:999px;transition:width .6s}
+.bar2.live i{position:relative;overflow:hidden;transition:none;min-width:6px}
+.bar2.live i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-100%);animation:pgShine 1.3s linear infinite}
+@keyframes pgShine{to{transform:translateX(100%)}}
+.prog .eta{font:12px Inter,ui-monospace,monospace;color:var(--mute);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.bar2.live i::after{animation:none}}
 .study h6{margin:12px 0 6px;font-size:13px;color:var(--ink)}.study p{margin:0;color:var(--mute)}
 .study .mode{font-size:12.5px;color:var(--mute);margin-bottom:6px}.study .mode b{color:var(--ink)}
 .bd{margin:0;padding-inline-start:18px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
@@ -415,7 +420,7 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 .inbar{gap:10px}
 .inp{padding-inline-start:18px}
 </style>
-<script src="i18n/i18n.js?v=21"></script>
+<script src="i18n/i18n.js?v=22"></script>
 </head>
 <body>
 <div id="map" role="application" aria-label="خريطة ليوا"></div>
@@ -858,11 +863,37 @@ $('#recent').onclick = e => { const b = e.target.closest('button'); if (b) { ope
 
 let busy = false;
 const STAGE_AR = { 0: 'جلب الطقس الحي', 1: 'غربلة التركيبات', 2: 'تنقيح الأفضل', 3: 'مواجهة المتأهلين', 4: 'اختبار إجهاد الفائز', 5: 'مسار التوقعات الحية', 6: 'التقرير والتحقق' };
-function progressHTML(j) {
-  if (j.status === 'queued') return `<div class="prog"><b>في الطابور</b><span>ترتيبك ${j.position} — تعمل وظيفة واحدة في كل مرة</span></div>`;
-  const p = j.progress; if (!p) return `<div class="prog"><b>بدأ التشغيل في الـ Sandbox</b><span>تحميل نسخة الشبكة والمحرك…</span></div>`;
-  const pc = Math.min(100, Math.round(100 * p.done / Math.max(1, p.total)));
-  return `<div class="prog"><b>المرحلة ${p.stage} من 6: ${esc(STAGE_AR[p.stage] || '')}</b><span>${esc(p.label || '')}</span><div class="bar2"><i style="width:${pc}%"></i></div><span class="mono">${p.done.toLocaleString('en')} / ${p.total.toLocaleString('en')} تشغيل · ${p.elapsed_s || 0} ث</span></div>`;
+// Live progress card: built once, then updated in place. A 100 ms ticker eases the bar inside the current stage's
+// band so it never sits still at zero; backend stage events only move it forward (monotonic), and the caption shows
+// elapsed time and an estimate that grows if a run takes longer than usual.
+const PG_BAND = { q: [4, 12], 0: [4, 25], 1: [25, 65], 2: [65, 72], 3: [72, 80], 4: [80, 85], 5: [85, 88], 6: [88, 96] };
+const PG_EXP = { zone: { 0: 3, 1: 7.5, 2: 2, 3: 2, 4: 1.5, 5: 1, 6: 1 }, chat: { 0: 3, 1: 8, 2: 4, 3: 4.5, 4: 2.5, 5: 1, 6: 1 } };   // seconds per stage, measured: about 18 s for a zone, 24 s for road corridors (four-finalist server loop)
+function progressCard(kind) {
+  const en = window.RLANG === 'en', exp = PG_EXP[kind] || PG_EXP.zone, t0 = performance.now(), el = $('#typing'); let st = 'q', stT = t0, lastT = t0, disp = 0, fl = 0, raf = 0, lastCap = '', job = null, finished = false;
+  if (el) el.innerHTML = `<div class="prog"><b class="pgT">يرسل الطلب إلى الـ Sandbox الخلفي…</b><span class="pgS"></span><div class="bar2 live"><i style="width:4%"></i></div><span class="mono pgR"></span><span class="eta" dir="${en ? 'ltr' : 'rtl'}"></span></div>`;
+  const q = s => el && el.querySelector(s), setTxt = (s, v) => { const n = q(s); if (n && n.dataset.src !== v) { n.dataset.src = v; n.textContent = v; } };
+  const remainAfter = s => Object.keys(exp).filter(k => +k > +s).reduce((a, k) => a + exp[k], 0);
+  const tick = () => {
+    const now = performance.now(), el_s = (now - t0) / 1000, inSt = (now - stT) / 1000, band = PG_BAND[st] || PG_BAND.q, e = st === 'q' ? 3 : exp[st] || 2;
+    let f = 1 - Math.exp(-inSt / e); if (job && job.progress && job.progress.total > 1 && job.progress.stage == st) f = Math.max(f, job.progress.done / job.progress.total);
+    const target = finished ? 100 : band[0] + (band[1] - band[0]) * Math.min(.97, f); fl = Math.max(fl, target);   // the floor never goes back
+    if (!finished) fl += (99.3 - fl) * (1 - Math.exp(-(now - lastT) / 25000)); lastT = now;   // slow time-based creep: the bar keeps moving even when a run is slower than estimated
+    disp = Math.max(disp, disp + (fl - disp) * .18, 4); const bi = q('.bar2 i'); if (bi) bi.style.width = disp.toFixed(2) + '%';
+    const left = st === 'q' ? Math.max(.6, exp[0] - inSt) + remainAfter(0) + (job && job.position > 1 ? (job.position - 1) * 18 : 0) : Math.max(.6, e - inSt) + remainAfter(st);
+    const total = Math.max(Math.round(el_s + left), Math.round(Object.values(exp).reduce((a, b) => a + b, 0))), rem = finished ? 0 : Math.max(1, Math.round(total - el_s));
+    const cap = en ? `Elapsed: ${el_s.toFixed(1)}s · Estimated remaining: ~${rem}s (Total ~${total}s)` : `الوقت المنقضي: ${el_s.toFixed(1)} ث · الوقت المتوقع المتبقي: ~${rem} ث (الإجمالي ~${total} ث)`;
+    if (cap !== lastCap) { lastCap = cap; const n = q('.eta'); if (n) n.textContent = cap; }
+  };
+  const timer = setInterval(tick, 100), frame = () => { tick(); raf = requestAnimationFrame(frame); }; raf = requestAnimationFrame(frame); tick();
+  return {
+    update(j) { job = j; let s = j.status === 'queued' ? 'q' : j.progress ? j.progress.stage : 0; if (s !== 'q' && st !== 'q' && +s < +st) s = st;   // stages only move forward
+      if (s !== st) { st = s; stT = performance.now(); }
+      if (j.status === 'queued') { setTxt('.pgT', 'في الطابور'); setTxt('.pgS', `ترتيبك ${j.position} — تعمل وظيفة واحدة في كل مرة`); setTxt('.pgR', ''); return; }
+      const p = j.progress; if (!p) { setTxt('.pgT', 'بدأ التشغيل في الـ Sandbox'); setTxt('.pgS', 'تحميل نسخة الشبكة والمحرك…'); return; }
+      setTxt('.pgT', `المرحلة ${p.stage} من 6: ${STAGE_AR[p.stage] || ''}`); setTxt('.pgS', p.label || '');
+      setTxt('.pgR', p.total > 1 ? `${p.done.toLocaleString('en')} / ${p.total.toLocaleString('en')} ${en ? 'runs' : 'تشغيل'}` : ''); },
+    async finish(ok) { finished = !!ok; tick(); if (ok) await new Promise(r => setTimeout(r, 260)); clearInterval(timer); cancelAnimationFrame(raf); }
+  };
 }
 // The session title is generated without waiting (does not delay the simulation) and updates the title bar and the drawer together
 const GENERIC = /^(دراسة منطقة|جلسة جديدة|محادثة جديدة)/;
@@ -899,7 +930,7 @@ async function submit(text, url, body) {
   const first = !cur.msgs.length, sess = cur;
   if (first) { cur.name = 'جلسة جديدة'; cur.titled = 0; chats.unshift(cur); autoTitle(cur, url === 'api/chat' ? text : '', null, url === 'api/zone' ? body.zone : null); } else chats = [cur, ...chats.filter(c => c !== cur)];
   cur.msgs.push({ role: 'user', content: text }); renderChat(); save();
-  const box = $('#msgs'); box.insertAdjacentHTML('beforeend', `<div class="a" id="typing"><span class="typing"><i></i><i></i><i></i></span> <span style="color:var(--mute);font-size:13px">يرسل الطلب إلى الـ Sandbox الخلفي…</span></div>`); box.scrollTop = box.scrollHeight;
+  const box = $('#msgs'); box.insertAdjacentHTML('beforeend', `<div class="a" id="typing"></div>`); const PC = progressCard(url === 'api/zone' ? 'zone' : 'chat'); box.scrollTop = box.scrollHeight;
   let out = null;
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let j = await r.json();
@@ -907,16 +938,16 @@ async function submit(text, url, body) {
     const asPlan = j => ({ zone: j.zone || null, place: j.place || null, infra: j.infra || null, title: j.title, receipt_id: j.receipt_id, existing: j.existing, decision: j.decision, operations: j.operations, weather: j.weather, device: j.device, markers: j.markers, rows: j.rows, layout: j.layout, totals: j.totals, wind_dir_deg: j.wind_dir_deg, model_limits: j.model_limits, rejected: j.rejected, study: j.study, preliminary: !!j.preliminary, timing: j.timing || null });
     while (j.status === 'queued' || j.status === 'running') {
       if (j.place && j.zone && !framed) { framed = true; frameZone(j.zone, j.place); }
-      const t = $('#typing'); if (t) t.innerHTML = progressHTML(j);
-      await new Promise(ok => setTimeout(ok, 700));
+      PC.update(j);
+      await new Promise(ok => setTimeout(ok, 500));
       const q = await fetch('api/job/' + j.job_id, { cache: 'no-store' }); j = await q.json(); if (!q.ok && j.status === 'not_found') throw Object.assign(new Error('ضاعت الوظيفة — أعد المحاولة'), { status: 'job_lost' });
     }
     if (j.status !== 'ok') { const e = new Error(j.error || 'فشل التشغيل'); e.status = j.status || ('http ' + r.status); throw e; }
     const m = j.markers ? { role: 'assistant', content: (j.study.narration && j.study.narration.summary) || '', plan: Object.assign(asPlan(j), { shown_ms: Math.round(performance.now() - t0) }) } : { role: 'assistant', content: j.reply, grounded: true, in_model: j.in_model };
     if (j.markers && j.qa) { m.plan.qa_note = j.qa.reply || ''; m.route = j.qa.route; }
     else if (j.simulation_receipt) { m.receipt = j.simulation_receipt; m.route = j.route; }
-    cur.msgs.push(m); out = m;
-  } catch (e) { cur.msgs.push({ role: 'assistant', content: e.message || 'فشل التشغيل', err: 1, status: e.status || 'network_error' }); }
+    await PC.finish(true); cur.msgs.push(m); out = m;
+  } catch (e) { PC.finish(false); cur.msgs.push({ role: 'assistant', content: e.message || 'فشل التشغيل', err: 1, status: e.status || 'network_error' }); }
   busy = false; save(); renderChat(); if (out && out.plan) showPlan(out.plan);
   if (out && out.plan && sess.titled < 2 && (url === 'api/zone' || sess.titleSrc !== 'llm')) autoTitle(sess, url === 'api/chat' ? text : '', out.plan.receipt_id, null);
   return out;
@@ -963,6 +994,6 @@ $('#dictBtn').onclick = () => {
 newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
-<script src="tour/tour.js?v=4"></script>
+<script src="tour/tour.js?v=5"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@ const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752]
   const T = {
     en: {
       info: 'Info', prompt: 'Welcome to Rimth. Take a one-minute guided tour of the dashboard?', start: 'Start tour', skip: 'Skip',
-      next: 'Next', back: 'Back', done: 'Finish', step: (i, n) => `Step ${i} of ${n}`, run: 'Run sample plan',
+      next: 'Next', back: 'Back', done: 'Finish', step: (i, n) => `Step ${i} of ${n}`, run: 'Run the sample',
       noReceipt: 'The receipt badge appears on the plan card after a run.',
       steps: [
         ["Liwa - Mzaira'a digital twin", "The map is a working model of the Mzaira'a sector of Liwa: Copernicus 30 m terrain, a Sentinel-2 vegetation mask of existing tree cover, and the OpenStreetMap road and building network. Every plan is simulated day by day for 5 years (1,825 days) of sand drift, soil moisture and root-zone salinity before it is shown."],
@@ -21,7 +21,7 @@ const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752]
     },
     ar: {
       info: 'جولة تعريفية', prompt: 'مرحبًا بك في رِمث. هل تريد جولة تعريفية سريعة في اللوحة خلال دقيقة؟', start: 'ابدأ الجولة', skip: 'تخطي',
-      next: 'التالي', back: 'السابق', done: 'إنهاء', step: (i, n) => `الخطوة ${i} من ${n}`, run: 'شغّل خطة تجريبية',
+      next: 'التالي', back: 'السابق', done: 'إنهاء', step: (i, n) => `الخطوة ${i} من ${n}`, run: 'شغّل العينة',
       noReceipt: 'تظهر شارة الإيصال على بطاقة الخطة بعد تشغيل أول دراسة.',
       steps: [
         ['التوأم الرقمي لليوا - مزيرعة', 'الخريطة نموذج عامل لقطاع مزيرعة في ليوا: تضاريس Copernicus بدقة 30 م، وقناع غطاء نباتي من Sentinel-2 للأشجار القائمة، وشبكة الطرق والمباني من OpenStreetMap. كل خطة تُحاكى يومًا بيوم لمدة 5 سنوات (1,825 يومًا) لزحف الرمال ورطوبة التربة وملوحة منطقة الجذور قبل عرضها.'],
@@ -92,9 +92,8 @@ const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752]
   function render() {
     const n = T.steps.length, [h, p] = T.steps[idx], last = idx === n - 1;
     ui.card.innerHTML = `<small>${esc(T.step(idx + 1, n))}</small><h4>${esc(h)}</h4><p>${esc(p)}</p>${last && !hasReceipt() ? `<div class="rt-note">${esc(T.noReceipt)}</div>` : ''}
-      ${last ? `<div class="rt-row"><button class="rt-btn pri" data-a="run">${esc(T.run)}</button></div>` : ''}
       <div class="rt-row"><div class="rt-dots">${T.steps.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('')}</div><span class="sp"></span>
-      <button class="rt-btn lnk" data-a="skip">${esc(T.skip)}</button>${idx ? `<button class="rt-btn" data-a="back">${esc(T.back)}</button>` : ''}<button class="rt-btn${last ? '' : ' pri'}" data-a="${last ? 'done' : 'next'}">${esc(last ? T.done : T.next)}</button></div>`;
+      ${last ? '' : `<button class="rt-btn lnk" data-a="skip">${esc(T.skip)}</button>`}${idx ? `<button class="rt-btn" data-a="back">${esc(T.back)}</button>` : ''}<button class="rt-btn pri" data-a="${last ? 'run' : 'next'}">${esc(last ? T.run : T.next)}</button></div>`;   // the last step ends with the sample run instead of Finish, and has no Skip
     place(); requestAnimationFrame(place);
   }
   function go(i) { if (!ui) return; if (i < 0 || i >= T.steps.length) return; idx = i; render(); }
