@@ -142,7 +142,11 @@ The tour text is written in English and Arabic and follows the language toggle. 
 
 ### Language
 
-The dashboard opens in English; a header button switches to Arabic and the choice is stored in the browser. `public/i18n/i18n.js` translates rendered text on the client with an exact dictionary, message templates and OpenStreetMap road names (`public/i18n/en.json`). Free text that the dictionary cannot cover is translated by `/api/tr`, which rejects any translation that changes a number. In English mode the language model is asked to write its narration and answers in English directly, and multi-line replies are translated line by line. Questions typed in English are translated to Arabic before they reach the engine's place and intent parser. The input field keeps a browser dictation microphone; there is no voice assistant.
+The dashboard opens in English; a header button switches to Arabic and the choice is stored in the browser. `public/i18n/i18n.js` translates rendered text on the client with an exact dictionary, message templates and OpenStreetMap road names (`public/i18n/en.json`). Free text that the dictionary cannot cover is translated by `/api/tr`, which rejects any translation that changes a number. In English mode the language model is asked to write its narration and answers in English directly, and multi-line replies are translated line by line. English mode is strict:
+- matching ignores Arabic diacritics;
+- short street names map to their OpenStreetMap English names;
+- zone-study labels are written in English at the source;
+- any name the dictionary still does not know is transliterated to Latin letters until the server translation arrives, so no Arabic letter is shown. Questions typed in English are translated to Arabic before they reach the engine's place and intent parser. The input field keeps a browser dictation microphone; there is no voice assistant.
 
 ## Liwa physics engine
 

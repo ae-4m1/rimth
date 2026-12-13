@@ -9,7 +9,7 @@
   window.setLang = l => { localStorage.setItem(KEY, l === 'en' ? 'en' : 'ar'); location.reload(); };
   const addToggle = () => {
     const mk = () => { const b = document.createElement('button'); b.className = 'ib langb'; b.type = 'button'; b.setAttribute('data-noi18n', '');
-      b.textContent = LANG === 'en' ? 'ع' : 'EN'; b.title = LANG === 'en' ? 'العربية' : 'English'; b.setAttribute('aria-label', b.title);
+      b.textContent = LANG === 'en' ? 'AR' : 'EN'; b.title = LANG === 'en' ? 'Arabic' : 'English'; b.setAttribute('aria-label', b.title);   // English mode shows no Arabic letters, including this toggle
       b.onclick = () => window.setLang(LANG === 'en' ? 'ar' : 'en'); return b; };
     const nb = document.getElementById('newBtn'); if (nb && nb.parentNode) nb.parentNode.insertBefore(mk(), nb);
     const th = document.getElementById('theme'); if (th && th.parentNode) th.parentNode.insertBefore(mk(), th);
@@ -22,9 +22,9 @@
   const de = document.documentElement; de.lang = 'en'; de.dir = 'ltr';
   st.textContent += 'html[dir=ltr] #legend,html[dir=ltr] .leaflet-tooltip.gt,html[dir=ltr] .gp .leaflet-popup-content,html[dir=ltr] .rpill{direction:ltr}';
   let D = { exact: {}, patterns: [] };
-  try { const x = new XMLHttpRequest(); x.open('GET', 'i18n/en.json?v=10', false); x.send(); if (x.status === 200) D = JSON.parse(x.responseText); } catch (e) { }
+  try { const x = new XMLHttpRequest(); x.open('GET', 'i18n/en.json?v=17', false); x.send(); if (x.status === 200) D = JSON.parse(x.responseText); } catch (e) { }
   const AR = /[\u0600-\u06FF]/, ARW = '\u0621-\u063A\u0640-\u0652\u066E-\u06D3',   // fragment word boundaries: letters and diacritics only
-    norm = s => String(s).replace(/\s+/g, ' ').trim();
+    norm = s => String(s).replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/\s+/g, ' ').trim();   // diacritics and tatweel are ignored when matching
   const EX = new Map(Object.entries(D.exact).map(([k, v]) => [norm(k), v]));
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const P = D.patterns.map(([ar, en]) => {
@@ -56,9 +56,9 @@
   let budget = 0;
   function tr(s, depth) {
     depth = depth || 0; if (!AR.test(s)) return s;
-    if (!depth && /\n/.test(s.trim())) return s.split('\n').map(x => AR.test(x) ? x.match(/^\s*/)[0] + tr(x) : x).join('\n');   // multi-line replies: translate each line, keep the breaks
+    if (!depth && /\n/.test(s.trim())) { const ls = s.split('\n'); const o = ls.map(x => AR.test(x) ? x.match(/^\s*/)[0] + tr(x) : x).join('\n'); if (ls.some(x => RESID.has(norm(x)))) RESID.add(norm(s)); return o; }   // multi-line replies: translate each line, keep the breaks
     if (!depth) budget = 400;
-    const n = norm(s); if (cache.has(n)) return cache.get(n);
+    const n = norm(s); if (!depth && cache0.has(n)) return cache0.get(n); if (depth && cache.has(n)) return cache.get(n);
     let out = EX.get(n);
     if (out == null) {   // candidates: whole-string fragments, then each matching template; keep the one with the least Arabic left
       let best = Infinity, tries = 0;
@@ -70,8 +70,18 @@
       }
       if (best) { const f = frag(n), a = arN(f); if (a < best) out = f; }
     }
-    out = PUNCT(out); cache.set(n, out); return out;
+    out = PUNCT(out); cache.set(n, out);
+    if (!depth) { if (AR.test(out)) { RESID.add(n); out = translit(out); } cache0.set(n, out); }   // strict English: no Arabic letter is ever displayed; the server translation replaces this later
+    return out;
   }
+  const cache0 = new Map(), RESID = new Set();
+  window.rimthI18nResidual = () => [...RESID];   // audit hook: source strings that needed the transliteration fallback
+  // Last-resort Latin transliteration for names the dictionary does not know (for example a street that has no English OSM name)
+  const TL = { 'ا': 'a', 'أ': 'a', 'إ': 'i', 'آ': 'aa', 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'j', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': "'", 'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'ة': 'a', 'ى': 'a', 'ء': "'", 'ئ': "'", 'ؤ': "'", '٪': '%', '،': ',', '؛': ';', '؟': '?' };
+  const tlWord = w => { w = w.replace(/[\u064B-\u0652\u0670\u0640]/g, ''); let pre = ''; if (/^ال/.test(w) && w.length > 3) { pre = 'Al '; w = w.slice(2); }
+    let o = ''; for (let i = 0; i < w.length; i++) { const c = w[i]; if (c === 'و') o += i ? 'u' : 'w'; else if (c === 'ي') o += i ? 'i' : 'y'; else if (/[\u0660-\u0669]/.test(c)) o += c.charCodeAt(0) - 0x660; else o += TL[c] != null ? TL[c] : ''; }
+    o = o.replace(/^'+/, ''); return pre + (o ? o[0].toUpperCase() + o.slice(1) : ''); };
+  const translit = s => s.replace(/[\u0600-\u06FF]+/g, tlWord);
   window.trEN = tr;
 
   // server translation for free text that the dictionary cannot cover
@@ -99,7 +109,7 @@
     const lead = src.match(/^\s*/)[0], tail = src.match(/\s*$/)[0], t = tr(src), first = nodes[0];
     const par = first.parentNode; if (par.tagName === 'BUTTON' && !par.dataset.ar && [...par.childNodes].every(c => nodes.includes(c) || c.nodeType === 1 && c.tagName !== 'BDI')) par.dataset.ar = src.trim();
     const tn = document.createTextNode(lead + t + tail); DONE.add(tn); first.parentNode.insertBefore(tn, first); nodes.forEach(n => n.remove());
-    if (AR.test(t) && src.trim().length > 1) queue(v => { if (tn.isConnected) { tn.nodeValue = lead + v + tail; obs.takeRecords(); } }, src);
+    if (RESID.has(norm(src)) && src.trim().length > 1) queue(v => { if (tn.isConnected) { tn.nodeValue = lead + v + tail; obs.takeRecords(); } }, src);
   }
   const SKIPA = el => !el || !!el.closest('.u,[data-noi18n]');
   function doAttrs(el) { if (SKIPA(el)) return; for (const a of ['aria-label', 'title', 'placeholder', 'alt']) { const v = el.getAttribute(a); if (v && AR.test(v)) { const w = tr(v); if (w !== v) el.setAttribute(a, w); } } }

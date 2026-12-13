@@ -415,7 +415,7 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 .inbar{gap:10px}
 .inp{padding-inline-start:18px}
 </style>
-<script src="i18n/i18n.js?v=12"></script>
+<script src="i18n/i18n.js?v=18"></script>
 </head>
 <body>
 <div id="map" role="application" aria-label="خريطة ليوا"></div>
@@ -610,10 +610,10 @@ document.addEventListener('keydown', e => { if (!tool || /INPUT|TEXTAREA/.test(d
   else if (e.key === 'Escape') { setTool(null); toast('أُلغي الرسم'); }
   else if (e.key === 'Backspace' && tool === 'polygon' && zPts.length) { e.preventDefault(); zPts.pop(); preview(null); snapUpdate(); } });
 $('#zFinish').onclick = closePoly;
-const ZNAME = { circle: 'دائرة', square: 'شبكة مربعة', hex: 'شبكة سداسية', polygon: 'مضلع حر' };
-async function finishZone(z) {
+const ZNAME = { circle: 'دائرة', square: 'شبكة مربعة', hex: 'شبكة سداسية', polygon: 'مضلع حر' }, ZNAME_EN = { circle: 'Circle', square: 'Square grid', hex: 'Hex grid', polygon: 'Free polygon' };
+async function finishZone(z) {   // the user bubble is never auto-translated, so its label is written in the UI language
   const t = tool; if (zLayer) zLayer.remove(); zLayer = zPrev; zPrev = null; if (snapMk) { snapMk.remove(); snapMk = null; } setTool(null); tool = null;
-  const label = `دراسة منطقة: ${ZNAME[t]}`; if (mobile()) toast('تُدرس المنطقة الآن…');
+  const label = window.RLANG === 'en' ? `Study zone: ${ZNAME_EN[t]}` : `دراسة منطقة: ${ZNAME[t]}`; if (mobile()) toast('تُدرس المنطقة الآن…');
   showPlan(null);   // fresh-receipt isolation: drop the previous plan and its receipt id before a new zone runs
   await submit(label, 'api/zone', { zone: z, title: ZNAME[t], lang: window.RLANG || 'ar' });
 }
@@ -954,6 +954,6 @@ $('#dictBtn').onclick = () => {
 newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
-<script src="tour/tour.js?v=2"></script>
+<script src="tour/tour.js?v=3"></script>
 </body>
 </html>

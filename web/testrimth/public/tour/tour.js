@@ -10,7 +10,7 @@
       noReceipt: 'The receipt badge appears on the plan card after a run.',
       steps: [
         ["Liwa - Mzaira'a digital twin", "The map is a working model of the Mzaira'a sector of Liwa: Copernicus 30 m terrain, a Sentinel-2 vegetation mask of existing tree cover, and the OpenStreetMap road and building network. Every plan is simulated day by day for 5 years (1,825 days) of sand drift, soil moisture and root-zone salinity before it is shown."],
-        ['Ask in words, or draw a zone', "Type a request such as \"Mzaira'a roads\" or \"⁨طرق مزيرعة⁩\" in the chat, or use the drawing tools (Free polygon, Circle, Square grid, Hex grid) to outline any desert zone inside the sector."],
+        ['Ask in words, or draw a zone', "Type a request such as \"Mzaira'a roads\" in the chat, or use the drawing tools (Free polygon, Circle, Square grid, Hex grid) to outline any desert zone inside the sector."],
         ['NEAT gen 8093 + RTX 5060', 'This bar shows the live engine. The NEAT generation 8093 champion and the RTX 5060 worker screen every species mix across many climate, soil and crisis scenarios in parallel; the server then re-runs the winner in the full Liwa physics engine. If the GPU worker is offline, the server CPU takes over automatically.'],
         ['The engineering report', 'Results appear here in three sections: recommendation, summary cards and application method. They include road sand-drift protection (with porous windbreak rows), the species allocation of native Ghaf, Samr, Arta, Rimth and more, and a 5-year drip schedule that tapers as roots reach deeper water.'],
         ['Verification gate and receipt', 'Every number in the report comes from a stored simulation receipt sealed with a SHA-256 checksum. Before anything is shown, a verification gate checks each marker, metric and table row against that receipt, so the language model can only narrate verified numbers, never invent them. Open the receipt link to inspect the raw record.']
@@ -103,7 +103,7 @@
     ui.card.dir = L === 'ar' ? 'rtl' : 'ltr'; ui.card.setAttribute('role', 'dialog'); ui.card.setAttribute('aria-modal', 'true');
     ui.card.onclick = e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
       if (a === 'next') go(idx + 1); else if (a === 'back') go(idx - 1); else if (a === 'skip' || a === 'done') close();
-      else if (a === 'run') { close(); if (typeof window.rimthAsk === 'function') window.rimthAsk('طرق مزيرعة'); } };
+      else if (a === 'run') { close(); if (typeof window.rimthAsk === 'function') window.rimthAsk(L === 'en' ? "Mzaira'a roads" : 'طرق مزيرعة'); } };
     document.body.append(ui.block, ui.hole, ui.card); addEventListener('resize', place); addEventListener('keydown', key, true); render();
   }
   window.rimthTour = start;
