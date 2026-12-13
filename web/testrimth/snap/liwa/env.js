@@ -18,6 +18,7 @@ const CLS = { interdune: 0, lowFlank: 1, upFlank: 2, crest: 3, farm: 4, built: 5
 const NO_HARD_CAPS = process.env.TR_HARD_CAPS !== '1';   // [sandbox testrimth] Moderate rationing instead of hard water and budget caps
 const ECW = 1.2, ECW_SUB = 0.5, SUB_AED_MUL = 2, PIT_AWC = 1.5, PIT_AED = 6;   // Pit mix: 60% sand + 25% silt/clay + 15% compost ~ water capacity x 1.5, cost 6 AED/pit (assumption) // [sandbox testrimth] Sub-line: desalinated water 0.5 dS/m at twice the water price // Irrigation water salinity (desalinated/treated blend) dS/m
 // [sandbox testrimth] Field establishment regime: a drip floor for the first 150 days (0.8-1.5 L/seedling/day by growth form and season), ramped linearly to zero by day 180; after year 2, a gradual taper by root depth (deepRoot) until the end of year 5. Declared field assumptions not learned by the champion; salinity leaching is unaffected
+const WBK_DAYS = 730;   // [sandbox testrimth] maintenance period of porous sand fences (two years)
 const EST_REGIME = process.env.TR_EST_REGIME !== '0', EST_FULL_D = 150, EST_END_D = 180, TAPER_FROM_D = 730, TAPER_END_D = 1825;
 const estFloorL = (S, age, month) => { if (age >= EST_END_D) return 0; const summer = month >= 4 && month <= 8, base = S.form === 'tree' ? (summer ? 1.5 : 1.2) : (summer ? 1.1 : 0.8); return age < EST_FULL_D ? base : base * (EST_END_D - age) / (EST_END_D - EST_FULL_D); };
 const taperK = (S, age) => { if (age <= TAPER_FROM_D) return 1; const kmin = 1 - 0.65 * (S.deepRoot || 0.5), f = Math.min(1, (age - TAPER_FROM_D) / (TAPER_END_D - TAPER_FROM_D)); return 1 - (1 - kmin) * f; };
@@ -298,7 +299,7 @@ class LiwaEnv {
           const x = sense({ mode: 1, site: st.site, S, fc, month: w.month, cf: 0, costRatio: cost / Math.max(1, fb()), access: st.acc.sense, crisis: cr, pnbr, preg, stab: R.shelter[i] });
           const xx = this.plugins && this.plugins.length ? x.concat(plugIn(this.plugins, w, st.site, null)) : x;
           const o = policy(xx, { mode: 1, S, st, month: w.month, budget: fb(), cost });
-          if (!best || o[1] > best.fit) best = { sp, S, fit: o[1], go: o[0], fence: !st.noFence && (o[5] > 0.5 || !!st.forceFence), cost, n, o, cal: calFree.includes(sp) };
+          if (!best || o[1] > best.fit) best = { sp, S, fit: o[1], go: o[0], fence: !!st.wbk || (!st.noFence && (o[5] > 0.5 || !!st.forceFence)), cost, n, o, cal: calFree.includes(sp) };
         }
         if (!best || (best.go <= 0.5 && !best.cal && !st.aes)) continue;   // [sandbox testrimth] Aesthetic mode: planting is a design decision; the network chooses species, irrigation and timing
         let spMul = st.spMul || 1;   // [sandbox testrimth] Planting density per site
@@ -344,6 +345,7 @@ class LiwaEnv {
         if (t.S.mind === 'ornamental' && t.st.acc.irrigable) { const fl = Math.max(t.age < 120 ? 10 : 4, 0.9 * need); if (sL + dL < fl) { const add = fl - sL - dL; sL += add / 2; dL += add / 2; } }   // [sandbox testrimth] Default aesthetic drip for flowering shrubs: 90% of the water demand computed by the engine (needOf), minimum 10 L during establishment and 4 L after
         if (EST_REGIME && t.S.mind !== 'palm' && t.S.mind !== 'ornamental') { const fl = estFloorL(t.S, t.age, w.month); if (fl > sL + dL) sL += fl - sL - dL; else if (t.age > TAPER_FROM_D) { const k = taperK(t.S, t.age); sL *= k; dL *= k; } }   // [sandbox testrimth] establishment floor, then root-depth taper
         if (!t.st.acc.irrigable) { const cap = t.age < TANKER_YEARS * 365 ? TANKER_MAX_L : 0, tot = sL + dL; if (tot > cap) { const k = cap / Math.max(1e-9, tot); sL *= k; dL *= k; } }
+        if (t.st.wbk && t.age < WBK_DAYS && t.fence < 0.5) { t.fence = 1; R.budget -= FENCE_COST; res.costs += FENCE_COST; res.refences++; res.wbkRenew = (res.wbkRenew || 0) + 1; }   // [sandbox testrimth] porous sand fence on the windward row of road-protection corridors: renewed until the end of year 2, then left to decay
         // Frond fence during care (renew or add), a possible response to a burial alarm
         let fenced = false;
         if (a.fence && !t.st.noFence && t.fence < 0.25 && t.st.site.drift > 0.05 && (NO_HARD_CAPS || R.budget > 2 * FENCE_COST)) { t.fence = 1; R.budget -= FENCE_COST; res.costs += FENCE_COST; res.refences++; fenced = true; if (R.ev) R.ev('fence', { t }); }

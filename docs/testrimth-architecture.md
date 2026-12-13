@@ -65,7 +65,10 @@ This document describes the dashboard in `web/testrimth/`: its server, sandbox e
 | 4 | server | Ground preparation: the winner x 4 options; then completion of the winner's verification set |
 | 5 | server | Winner on the live forecast track plus historical analogue years; irrigation schedule and planting windows |
 
-**Multi-corridor fast mode** (`verification.mode = multi_corridor_fast`): the GPU stage-2 ranking covers all corridors in one batch and picks the winner. The server verifies only that winner, on 16 stratified scenarios. The prep comparison uses 4 scenarios per option, and the forecast uses 8 tracks.
+**Multi-corridor fast mode** (`verification.mode = multi_corridor_fast`): the GPU stage-2 ranking covers all corridors in one batch.
+- **Finalist screen:** the server checks the top 4 distinct finalists on 4 scenarios with the full engine (`finalist_screen` in the receipt). It applies a survival gate, then picks the highest 0.5 x survival + 0.5 x cumulative road protection when a road is threatened, otherwise the highest engine performance.
+- **Reason:** GPU ranking alone sometimes selected mixes that verify at about 50% survival.
+- **Winner verification:** the chosen winner is then verified on 16 stratified scenarios. The prep comparison uses 4 scenarios per option, and the forecast uses 8 tracks.
 
 **Stratified scenarios** cover:
 - every historical climate window equally, including extreme years;
@@ -106,6 +109,15 @@ This document describes the dashboard in `web/testrimth/`: its server, sandbox e
 
   `operations.irrigation_regime` declares the parameters.
 - **Measured effect:** on the Mzaira'a road network, survival was 78.1% with the regime and 77.9% without it, and mean demand was 8.44 m3/day vs 8.55. Arta rows show an establishment peak of 1.1 L/seedling/day against a 5-year mean of 0.1. Ghaf rows taper to 1.5-2.5 L by year 5.
+
+## 4b. Road protection and windbreaks (sandbox)
+
+- **Windbreak plots (`st.wbk`):** windward-row plots (`role = windbreak`) in protection corridors. In drawn zones they are high-flux windward plots within 600 m of a road.
+  - They are always fenced at planting, and the fence is renewed below 0.5 strength until day 730 (`WBK_DAYS`).
+  - They are planted with the winning mix's pioneers, Arta first.
+  - Fence stability contributes 0.6 to `stabOf`.
+- **`roadDrift`:** evaluates the engine shelter kernel on yearly stability snapshots (`_stY`), giving `reduction_pct` (cumulative, `basis = cumulative_5y`). It also reports `year5_reduction_pct` and `shelter_cap_pct`.
+- **Ground preparation:** `road_weighted` selection, checked by the gate. `ground_prep.windbreak` records plots, fence length and Arta seedlings. `label_ar` is shown in the summary card.
 
 ## 5. NEAT
 

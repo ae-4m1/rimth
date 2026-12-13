@@ -50,7 +50,7 @@ class PlanEnv extends E.LiwaEnv {
   }
   allowed(st) { const a = super.allowed(st); return st.allow ? a.filter(i => st.allow.includes(i)) : a.filter(i => !SPECIES[i].sandbox_addition); }   // No plan: the six Liwa species only (the original reference)
 }
-function mkEnv(cells, plots) { PLAN = cells ? cells.map(c => ({ cell: c })) : null; const env = new PlanEnv(grid, W); PLAN = null; if (plots) env.sites.forEach((st, i) => { st.role = plots[i].role; st.tier = plots[i].tier || null; st.aes = !!plots[i].aes; st.subline = !!plots[i].subline; st.pit = !!plots[i].pit; st.row = plots[i].row; st.pos = plots[i].pos; st.extShelter = plots[i].ext_shelter || 0; st.areaFrac = plots[i].area_frac || 1; st.crestFence = !!plots[i].crest_fence; if (plots[i].gw_factor != null && typeof st.site.gwAvail === 'number') { st.site = Object.assign({}, st.site); st.site.gwAvail *= plots[i].gw_factor; } }); env.plugins = plugins; env.plants = plantsW; env.methods = B.methods || []; return env; }
+function mkEnv(cells, plots) { PLAN = cells ? cells.map(c => ({ cell: c })) : null; const env = new PlanEnv(grid, W); PLAN = null; if (plots) env.sites.forEach((st, i) => { st.role = plots[i].role; st.tier = plots[i].tier || null; st.aes = !!plots[i].aes; st.subline = !!plots[i].subline; st.pit = !!plots[i].pit; st.row = plots[i].row; st.pos = plots[i].pos; st.extShelter = plots[i].ext_shelter || 0; st.areaFrac = plots[i].area_frac || 1; st.crestFence = !!plots[i].crest_fence; st.seg = plots[i].seg_mode || (plots[i].protect ? 'protect' : null); if (plots[i].gw_factor != null && typeof st.site.gwAvail === 'number') { st.site = Object.assign({}, st.site); st.site.gwAvail *= plots[i].gw_factor; } }); env.plugins = plugins; env.plants = plantsW; env.methods = B.methods || []; return env; }
 const baseEnv = mkEnv(null);
 const SOIL_KEYS = ['gwec', 'gwec0', 'gwd', 'gwd0', 'ec0'];
 for (const st of baseEnv.sites) st._soil = Object.fromEntries(SOIL_KEYS.filter(k => typeof st.site[k] === 'number').map(k => [k, st.site[k]]));
@@ -73,6 +73,7 @@ function palmOk(st) {
   const road = grid.distRoad[c] <= PALM_ROAD_M || built;
   return st._palm = !!(st.aes || (road && dr < PALM_ROAD_DRIFT) || (st.k === 0 && farm && dr < PALM_OASIS_DRIFT));
 }
+const WBK_ON = process.env.TR_WINDBREAK !== '0', WBK_ROAD_M = 600;   // [sandbox testrimth] windbreaks on the windward row of road-protection corridors
 function applyConfig(env, cfg) {
   const up = env._up || (env._up = upwindSet(env)), mix = cfg.mix, pio = mix.filter(k => PIONEER.has(k)), tre = mix.filter(k => TREE.has(k));
   for (const st of env.sites) {
@@ -80,6 +81,8 @@ function applyConfig(env, cfg) {
     if (st.aes) { const f = st.tier === 'front' ? mix.filter(k => ORN.has(k)) : mix.filter(k => !ORN.has(k) && (!cfg.mixed || COR_SHADE.includes(k))); set = f.length ? f : cfg.mixed ? (st.tier === 'front' ? [cfg.orn] : ['ghaf']) : mix; }   // Beautification: the road-facing front takes flowering shrubs, the back takes shade trees
     else if (cfg.layout === 'rows') set = role === 'windbreak' ? (pio.length ? pio : mix) : role === 'core' ? (tre.length ? tre : mix) : mix;
     if (cfg.mixed && !st.aes) { const f = set.filter(k => !ORN.has(k)); set = f.length ? f : ['arta']; }   // No flowering shrubs in protection segments
+    st.wbk = WBK_ON && !st.aes && role === 'windbreak' && (st.seg === 'protect' || (st.seg == null && st.site.drift * (1 - (st.extShelter || 0)) >= 0.7 * E.STAB_T && grid.distRoad[st.cell] <= WBK_ROAD_M));   // windward outer row of a road-protection corridor
+    if (st.wbk) { const pw = set.filter(k => PIONEER.has(k)); if (pw.length) set = pw.includes('arta') ? ['arta'] : pw; }   // windbreak row: pioneers from the winning mix, arta first when the mix has it
     if (!palmOk(st) && set.includes('nakhl')) { const f = set.filter(k => k !== 'nakhl'); set = f.length ? f : ['arta']; }
     st.allow = set.map(k => SPI[k]); st.spMul = cfg.spacing; const pr = cfg.prep || null; st.forceFence = cfg.amend === 'fence' || pr === 'fence' || pr === 'hybrid'; st.noFence = pr === 'direct' || pr === 'spray'; if (st.crestFence) { st.forceFence = true; st.noFence = false; } st.spray = pr === 'spray' || pr === 'hybrid'; st._up = up.has(st.idx); if (cfg.mixed && st.aes) { st.forceFence = false; st.noFence = true; st.spray = false; }   // Palm-frond fence is mandatory on sharp crests; flowering segments get no windbreaks and no spray
     if (st._base == null) st._base = { treated: st.treated, siteCost: st.siteCost };
@@ -93,9 +96,9 @@ function run(env, sc, days) {
   const g = Genome.fromJSON(B.hof); g._net = null; const go = {};
   const pol = (x, ctx) => { const o = g.activate(x); if (ctx && ctx.mode === 1 && ctx.st) { const k = ctx.st.idx; if (!(k in go) || o[0] > go[k]) go[k] = o[0]; } return o; };
   const R = env.start(pol, { days, window: sc.window, seed: sc.seed, strategy: strat() });
-  while (R.d < R.days) { if (sc.stress && R.d === sc.stress.day) R.force = { type: sc.stress.type, mag: sc.stress.mag }; env.day(R); if (sc.trackWater) { const yi = Math.min(4, Math.floor((R.d - 1) / 365)); for (const t of R.plots) if (t.n > 0) { const v = ((t.irr || 0) + (t.deep || 0)) * t.n / 1000; t._w = (t._w || 0) + v; (t._wy = t._wy || [0, 0, 0, 0, 0])[yi] += v; } } }
+  while (R.d < R.days) { if (sc.stress && R.d === sc.stress.day) R.force = { type: sc.stress.type, mag: sc.stress.mag }; env.day(R); if (R.d % 365 === 0) (R._stY = R._stY || []).push(R.plots.filter(t => t.n > 0).map(t => [t.st.idx, +E.stabOf(t).toFixed(3)])); if (sc.trackWater) { const yi = Math.min(4, Math.floor((R.d - 1) / 365)); for (const t of R.plots) if (t.n > 0) { const v = ((t.irr || 0) + (t.deep || 0)) * t.n / 1000; t._w = (t._w || 0) + v; (t._wy = t._wy || [0, 0, 0, 0, 0])[yi] += v; } } }
   r_plots = R.plots.map(t => ({ idx: t.st.idx, key: t.S.key, n0: t.n0, spacing: t.spacing, w: t._w || 0, wy: t._wy || null, day: t.plantedDay }));
-  const r = env.finish(R); r._plots = r_plots; r._days = days;
+  const r = env.finish(R); r._plots = r_plots; r._days = days; r._stY = R._stY || [];
   for (const st of env.sites) Object.assign(st.site, st._soil);
   r._go = go; return r;
 }
@@ -132,7 +135,7 @@ const MAX_PTS = 30;
 // [sandbox testrimth] Large polygons (> 100 ha): fast adaptive verification, 12 representative plots and fewer scenarios, while the final ranking still uses the full engine
 const LARGE_M2 = 1e6, LARGE_PTS = 10, LARGE_BUDGET = { verify: 24, rank: 12, prepN: 8, forecast: 8 };
 // Multi-corridor road networks with a GPU stage 2: finalists are ranked on the RTX worker only; the server verifies the single winner on 16 stratified scenarios
-const MULTI_BUDGET = { verify: +(process.env.TR_MULTI_VERIFY || 16), prepN: +(process.env.TR_MULTI_PREP || 4), forecast: +(process.env.TR_MULTI_FORECAST || 8) };
+const MULTI_BUDGET = { verify: +(process.env.TR_MULTI_VERIFY || 16), prepN: +(process.env.TR_MULTI_PREP || 4), forecast: +(process.env.TR_MULTI_FORECAST || 8), screen: +(process.env.TR_MULTI_SCREEN || 4) };   // screen: GPU finalists checked on the full engine before the single winner is verified
 // -- Existing tree canopy from satellite (Sentinel-2 NDVI, median of 3 scenes, plus ESA WorldCover 2021, 10 m resolution) --
 const CANOPY = (() => { try { const dir = path.join(__dirname, 'data', 'canopy'), m = JSON.parse(fs.readFileSync(path.join(dir, 'canopy_meta.json'), 'utf8'));
   return Object.assign(m, { mask: fs.readFileSync(path.join(dir, 'canopy10m.u8')), ndvi: fs.readFileSync(path.join(dir, 'ndvi10m.u8')) }); } catch { return null; } })();
@@ -549,7 +552,7 @@ function callHelper(task, local) {   // Sends half the work to the helper, runs 
   return [mine, m.message.ok];
 }
 const pack = r => ({ fitness: r.fitness, wue: r.wue, plantedSites: r.plantedSites, surv: r.surv, water: r.water, costs: r.costs, dunesStab: r.dunesStab, driftRed: r.driftRed, valid: r.valid, _stress: !!r._stress,
-  plotsOut: (r.plotsOut || []).map(t => ({ idx: t.idx, cell: t.cell, key: t.key, n0: t.n0, n: t.n, health: t.health, fence: t.fence, stab: t.stab })), _go: r._go, _plots: r._plots, causes: r.causes,
+  plotsOut: (r.plotsOut || []).map(t => ({ idx: t.idx, cell: t.cell, key: t.key, n0: t.n0, n: t.n, health: t.health, fence: t.fence, stab: t.stab })), _go: r._go, _plots: r._plots, _stY: r._stY, causes: r.causes,
   chaos: r.chaos ? { floods: r.chaos.floods || 0, scour: r.chaos.scour || 0 } : null, bankrupt: r.bankrupt || 0, violated: r.violated || [] });
 // Stratified scenarios: all historical climate windows equally (including extreme years), soil multipliers by Latin square, and 15% forced crises rotating through their types
 function stratified(n) {
@@ -620,8 +623,19 @@ function job(req, progress) {
   // Stage 3: finalists x more scenarios
   // Stage 3: top 3 x stratified scenarios with the full engine on the two server cores; the winner's own runs are aggregated per site (no separate fourth stage)
   // Multi-corridor fast path: the GPU stage-2 ranking (top 16 x 1000 scenarios over all corridors in one batch) picks the winner; no server-side finalist loop
-  ph('setup'); const top3 = S2.slice(0, MC ? 1 : BUDGET.s3Top), VR = MC ? { runs: [[]], remote: 0 } : verifyPar(env, req, top3.map(x => x.cfg), SCR, 1825, () => tick(3, `${PV ? 'تحقق أولي' : 'تحقق متوازٍ'}: أفضل ${top3.length} × ${RN} سيناريو طبقي`));
+  ph('setup'); let top3 = S2.slice(0, MC ? 1 : BUDGET.s3Top), VR = MC ? { runs: [[]], remote: 0 } : verifyPar(env, req, top3.map(x => x.cfg), SCR, 1825, () => tick(3, `${PV ? 'تحقق أولي' : 'تحقق متوازٍ'}: أفضل ${top3.length} × ${RN} سيناريو طبقي`));
   ph('verify'); done += VR.remote; if (!MC) top3.forEach((x, q) => { x._runs = VR.runs[q]; x.s3 = summarize(x._runs, nS); });
+  let MCS = null;   // multi-corridor finalist screen: survival gate, then equal weight on verified survival and cumulative road protection when roads are threatened
+  if (MC && MULTI_BUDGET.screen > 1 && S2.length > 1) {
+    const seen = new Set(), cand = []; for (const x of S2) { const k = mixKey(x.cfg) + '|' + x.cfg.layout; if (seen.has(k)) continue; seen.add(k); cand.push(x); if (cand.length >= MULTI_BUDGET.screen) break; }
+    const SCq = SCS.filter((_, i) => i % TSTEP === 0), VQ = verifyPar(env, req, cand.map(x => x.cfg), SCq, 1825, () => tick(3, `فحص أفضل ${cand.length} مرشحين من GPU × ${SCq.length} سيناريو`)); done += VQ.remote;
+    const roadOn = !!(geo.road_samples && geo.road_samples.length && geo.mode && (geo.mode.parts || []).some(p => p.mode === 'protect'));
+    const sc = cand.map((x, q) => { const m = summarize(VQ.runs[q], nS), rd = roadOn ? roadDrift(env, geo, VQ.runs[q]) : null; return { x, surv: m.survival_pct, perf: m.perf, road: rd ? rd.reduction_pct : null, thr: rd ? rd.threatened_length_m : 0 }; });
+    const ok = sc.filter(s => s.surv >= BUDGET.survT), pool = ok.length ? ok : sc, useRoad = roadOn && sc.some(s => s.thr > 0), key = s => useRoad ? 0.5 * s.surv + 0.5 * (s.road || 0) : s.perf;
+    const pick = pool.reduce((a, s) => key(s) > key(a) ? s : a, pool[0]);
+    MCS = { scenarios: SCq.length, rule: useRoad ? 'survival gate, then 0.5 x survival + 0.5 x cumulative road protection' : 'survival gate, then engine performance', candidates: sc.map(s => ({ name: cfgName(s.x.cfg), gpu_rank: S2.indexOf(s.x) + 1, survival_pct: s.surv, road_reduction_pct: s.road, perf: s.perf, chosen: s === pick })) };
+    top3 = [pick.x];
+  }
   let S3 = top3;
   const gpuOrder3 = S3.map(x => x.k);
   if (!MC) S3 = pickEff(S3, x => ({ perf: x.s3.perf, water: x.s3.water_m3, cost: x.s3.cost_aed }));
@@ -636,7 +650,11 @@ function job(req, progress) {
   const RDo = PRS.map((p, q) => roadDrift(env, geo, TRr.runs[q])), roadApplies = !!(RDo[0] && RDo[0].threatened_length_m > 0), roadBest = roadApplies ? Math.max(...RDo.map(x => x.reduction_pct)) : 0, roadMin = r1(0.9 * roadBest);
   const prepOpts = PRS.map((p, q) => { const m = summarize(TRr.runs[q], nS), okR = !roadApplies || RDo[q].reduction_pct >= roadMin, okS = m.survival_pct >= BUDGET.survT, okD = !sandApplies || m.drift_red_pct >= base.drift_red_pct, okT = !sandApplies || m.dunes_stab_pct >= base.dunes_stab_pct;
     return { prep: p, ar: PREP_AR[p], scenarios: SCT.length, survival_pct: m.survival_pct, drift_red_pct: m.drift_red_pct, dunes_stab_pct: m.dunes_stab_pct, cost_aed_per_site: m.cost_aed_per_site, water_m3_per_site: m.water_m3_per_site, fitness: m.fitness, perf: m.perf, road_drift_red_pct: RDo[q] ? RDo[q].reduction_pct : null, passes_survival: okS, passes_drift: okD, passes_dunes: okT, passes_road: okR, passes: okS && okD && okT && okR }; });
-  let ci = prepOpts.findIndex(o => o.passes); const nonePass = ci < 0; if (nonePass) ci = prepOpts.reduce((b, o, q) => o.perf > prepOpts[b].perf ? q : b, 0);
+  let ci = prepOpts.findIndex(o => o.passes); const nonePass = ci < 0;
+  const ROADW = roadApplies && !AES;   // road-protection weighting: among options that keep survival, take the highest cumulative road protection (less intervention wins ties within 2 points)
+  const bestBy = (ok, f) => { let b = -1; prepOpts.forEach((o, q) => { if (ok(o) && (b < 0 || f(o) > f(prepOpts[b]) + 2)) b = q; }); return b; };
+  const qW = ROADW ? bestBy(o => o.passes_survival, o => o.road_drift_red_pct || 0) : nonePass && sandApplies ? bestBy(o => o.passes_survival, o => o.drift_red_pct) : -1;
+  if (qW >= 0) ci = qW; else if (ci < 0) ci = prepOpts.reduce((b, o, q) => o.perf > prepOpts[b].perf ? q : b, 0);
   const restSc = SCS.filter((_, i) => i % TSTEP !== 0), RRr = restSc.length ? verifyPar(env, req, [PV4[ci]], restSc, 1825, () => tick(4, `استكمال تحقق الخيار المختار: ${restSc.length} سيناريو`)) : { runs: [[]], remote: 0 };
   done += RRr.remote; win.cfg = PV4[ci]; win._runs = TRr.runs[ci].concat(RRr.runs[0]); if (MC) win.s3 = summarize(win._runs, nS); ph('final');
   // Per-site aggregation from the winner's own runs in the stratified verification
@@ -771,10 +789,12 @@ function job(req, progress) {
     const PP = tree_placements.filter(t => !t.aes), area = PP.reduce((a, t) => a + (t.plot_m2 || 2500), 0), fencedPlots = fence ? PP.length : 0, addD = (d, k) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + k); return x.toISOString().slice(0, 10); };
     const why = [];
     for (let q = 0; q < ci; q++) { const o = prepOpts[q], f = []; if (!o.passes_survival) f.push(`البقاء ${o.survival_pct}٪ أقل من عتبة ${BUDGET.survT}٪`); if (!o.passes_drift) f.push(`خفض زحف الرمل ${o.drift_red_pct}٪ أقل من الخطة المرجعية ${base.drift_red_pct}٪`); if (!o.passes_dunes) f.push(`تثبيت الكثبان ${o.dunes_stab_pct}٪ أقل من الخطة المرجعية ${base.dunes_stab_pct}٪`); if (!o.passes_road) f.push(`خفض الرمل الواصل إلى الطريق ${o.road_drift_red_pct}٪ أقل من ${roadMin}٪ (90٪ من أفضل خيار)`); why.push(`${o.ar}: ${f.join('، ')}`); }
-    why.push(nonePass ? `لم يجتز أي خيار العتبات الثلاث؛ اختير ${ch.ar} لأنه الأعلى لياقة في المحرك (${ch.fitness})` : `${ch.ar}: البقاء ${ch.survival_pct}٪ وخفض زحف الرمل ${ch.drift_red_pct}٪ وتثبيت الكثبان ${ch.dunes_stab_pct}٪ — ${sandApplies ? 'يجتاز العتبات الثلاث' : `يجتاز عتبة البقاء، والمنطقة محمية (متوسط انجرافها ${zDrift} تحت عتبة الرمل النشط ${E.STAB_T})`}، وهو الأقل تدخلًا الذي يجتازها`);
+    why.push(nonePass ? `لم يجتز أي خيار العتبات الثلاث؛ اختير ${ch.ar} ${ROADW && qW >= 0 ? `لأنه الأعلى خفضًا للرمل الواصل إلى الطريق (${ch.road_drift_red_pct}٪) مع تحقيق البقاء` : sandApplies && ch.passes_survival ? `لأنه الأعلى خفضًا لزحف الرمل (${ch.drift_red_pct}٪) مع تحقيق البقاء` : `لأنه الأعلى لياقة في المحرك (${ch.fitness})`}` : `${ch.ar}: البقاء ${ch.survival_pct}٪ وخفض زحف الرمل ${ch.drift_red_pct}٪ وتثبيت الكثبان ${ch.dunes_stab_pct}٪ — ${sandApplies ? 'يجتاز العتبات الثلاث' : `يجتاز عتبة البقاء، والمنطقة محمية (متوسط انجرافها ${zDrift} تحت عتبة الرمل النشط ${E.STAB_T})`}، وهو الأقل تدخلًا الذي يجتازها`);
     const wins = (ops && ops.planting_windows || []).filter(w => w.start);
     if (!tree_placements.length) { why.length = 0; why.push(`لم تزرع الشبكة (الجيل ${B.hofGen}) أي قطعة هنا في كل السيناريوهات، فلا يلزم تجهيز أرض`); }
-    return { chosen: P, chosen_ar: tree_placements.length ? PREP_AR[P] : 'لا يلزم تجهيز أرض (لم تُزرع قطع)', not_applicable: !tree_placements.length, none_passed: nonePass, thresholds: { survival_pct: BUDGET.survT, sand_applies: sandApplies, zone_mean_drift: zDrift, active_sand_threshold: E.STAB_T, sand_rule: sandApplies ? `متوسط انجراف المنطقة ${zDrift} فوق عتبة الرمل النشط ${E.STAB_T}: تنطبق عتبتا الرمل` : `متوسط انجراف المنطقة ${zDrift} تحت عتبة الرمل النشط ${E.STAB_T}: موقع محمي، يكفي اجتياز عتبة البقاء`, drift_red_pct_min: base.drift_red_pct, dunes_stab_pct_min: base.dunes_stab_pct, road_applies: roadApplies, road_drift_red_pct_min: roadApplies ? roadMin : null, road_rule: roadApplies ? `طريق مهدد بالرمل (${RDo[0].threatened_length_m} م فوق عتبة الرمل النشط): يجب ألا يقل خفض الرمل الواصل إليه عن 90٪ من أفضل خيار (${roadBest}٪)` : null, drift_basis: 'خفض زحف الرمل وتثبيت الكثبان كلاهما لا يقل عن الخطة المرجعية للمحرك' },
+    const wbP = tree_placements.filter(t => env.sites[t.idx] && env.sites[t.idx].wbk), WB = wbP.length ? { plots: wbP.length, fence_m: wbP.length * 100, maintained_days: 730, species: 'arta', seedlings: wbP.reduce((a, t) => a + t.seedlings, 0), ar: 'مصدّات رملية مسامية (سعف/شبك) على الصف المواجه للريح تُجدَّد حتى نهاية السنة الثانية، وصف كثيف من الأرطى خلفها', basis: 'declared field assumption: porous fence on windward outer row of road-protection corridors, renewed when below half strength until day 730' } : null;
+    if (ROADW && qW >= 0) why.push(`حماية الطريق مرجّحة: من الخيارات التي تحقق البقاء اختير الأعلى خفضًا تراكميًا للرمل الواصل إلى الطريق (${ch.road_drift_red_pct}٪)`);
+    return { chosen: P, windbreak: WB, road_weighted: ROADW && qW >= 0, label_ar: WB ? 'مصدّات رملية مسامية + زراعة محمية' : null, chosen_ar: tree_placements.length ? PREP_AR[P] : 'لا يلزم تجهيز أرض (لم تُزرع قطع)', not_applicable: !tree_placements.length, none_passed: nonePass, thresholds: { survival_pct: BUDGET.survT, sand_applies: sandApplies, zone_mean_drift: zDrift, active_sand_threshold: E.STAB_T, sand_rule: sandApplies ? `متوسط انجراف المنطقة ${zDrift} فوق عتبة الرمل النشط ${E.STAB_T}: تنطبق عتبتا الرمل` : `متوسط انجراف المنطقة ${zDrift} تحت عتبة الرمل النشط ${E.STAB_T}: موقع محمي، يكفي اجتياز عتبة البقاء`, drift_red_pct_min: base.drift_red_pct, dunes_stab_pct_min: base.dunes_stab_pct, road_applies: roadApplies, road_drift_red_pct_min: roadApplies ? roadMin : null, road_rule: roadApplies ? `طريق مهدد بالرمل (${RDo[0].threatened_length_m} م فوق عتبة الرمل النشط): يجب ألا يقل خفض الرمل الواصل إليه عن 90٪ من أفضل خيار (${roadBest}٪)` : null, drift_basis: 'خفض زحف الرمل وتثبيت الكثبان كلاهما لا يقل عن الخطة المرجعية للمحرك' },
       mode: AES ? 'aesthetic' : 'stabilization', rule: AES ? 'وضع التشجير التجميلي: المنطقة مستقرة ولا تعاني من زحف رملي نشط، فلا مصدات ولا رش مثبت؛ زراعة مباشرة بشرط عتبة البقاء' : 'يُختار الأقل تدخلًا بالترتيب: زراعة مباشرة، ثم رش مثبت حيوي، ثم مصدات جريد/شبك، ثم الدمج — أول خيار يجتاز العتبات (البقاء، خفض الزحف، تثبيت الكثبان، وحماية الطريق إن وُجد طريق مهدد)', options: prepOpts, why,
       quantities: { plots: tree_placements.length, spray_m2: spray ? Math.round(area) : 0, spray_ha: spray ? r3(area / 1e4) : 0, fence_m: fencedPlots * 100, fenced_plots: fencedPlots,
         fence_basis: 'لكل قطعة مسيّجة: مصد أمامي 50 م عمودي على الريح السائدة + جناحان جانبيان 25 م (100 م طولي)؛ أثر السياج في المحرك خفض الانجراف على القطعة 60٪ ويتآكل خلال نحو 4 سنوات',
@@ -808,7 +828,7 @@ function job(req, progress) {
     survival_pct: F.survival_pct, p10_survival_pct: F.p10_survival_pct, worst_survival_pct: F.worst_survival_pct, water_m3: F.water_m3, cost_aed: F.cost_aed, water_m3_per_site: F.water_m3_per_site, cost_aed_per_site: F.cost_aed_per_site,
     ridge_coverage: RIDGE_OUT, dunes_stab_pct: F.dunes_stab_pct, drift_red_pct: F.drift_red_pct, valid_pct: F.valid_pct, fitness: F.fitness, baseline: base, fitness_delta: r3(F.fitness - base.fitness), death_causes: causes, risk_flags,
     operations: ops, weather: fc ? { source: fc.source, fetched_at: fc.fetched_at, lat: fc.lat, lon: fc.lon, first_date: fc.time[0], last_date: fc.time[fc.time.length - 1], days: fc.time.length, daily: fc.time.map((t, d) => ({ date: t, tmax: fc.temperature_2m_max[d], tmin: fc.temperature_2m_min[d], rh: fc.relative_humidity_2m_mean[d], rain_mm: fc.precipitation_sum[d], wind_kmh: fc.wind_speed_10m_max[d], gust_kmh: fc.wind_gusts_10m_max[d], dir_deg: fc.wind_direction_10m_dominant[d], et0_mm: fc.et0_fao_evapotranspiration[d] })) } : null,
-    historical_scenarios: done - (fc ? FCN : 0), forecast_scenarios: fc ? FCN : 0, verification: { mode: PV ? 'preview' : MC ? 'multi_corridor_fast' : LG ? 'large_adaptive' : 'full', multi_corridor: MC ? { finalists: 'gpu_stage2', winner_scenarios: VN, prep_scenarios_each: TN, forecast_tracks: FCN, note: 'Finalists ranked on the GPU worker in one batch over all corridors; the server verifies the single winner only' } : null, large_polygon: LG ? { threshold_ha: LARGE_M2 / 1e4, sites: nS, note_ar: `مضلع كبير: تحقق تكيفي سريع على ${nS} قطع ممثلة موزعة على المضلع، و${VN} سيناريو للخطة المختارة (بدل 320)، وترتيب المتأهلين بالمحرك الدقيق على ${RN} سيناريو` } : null, rank_scenarios_per_candidate: RN, ground_prep_scenarios_per_option: SCT.length, chosen_scenarios: VN, stratified: 'all climate windows evenly + Latin-hypercube soil multipliers + 15% forced crises', forecast_paths: fc ? FCN : 0, threads: HELP ? 2 : 1, server_ms: Date.now() - tV, phase_ms: Object.assign(PH, { total: Date.now() - tV }) }, device: devLabel(req.device, PV, Date.now() - tV),
+    historical_scenarios: done - (fc ? FCN : 0), forecast_scenarios: fc ? FCN : 0, verification: { mode: PV ? 'preview' : MC ? 'multi_corridor_fast' : LG ? 'large_adaptive' : 'full', multi_corridor: MC ? { finalist_screen: MCS, finalists: 'gpu_stage2', winner_scenarios: VN, prep_scenarios_each: TN, forecast_tracks: FCN, note: 'Finalists ranked on the GPU worker in one batch over all corridors; the server verifies the single winner only' } : null, large_polygon: LG ? { threshold_ha: LARGE_M2 / 1e4, sites: nS, note_ar: `مضلع كبير: تحقق تكيفي سريع على ${nS} قطع ممثلة موزعة على المضلع، و${VN} سيناريو للخطة المختارة (بدل 320)، وترتيب المتأهلين بالمحرك الدقيق على ${RN} سيناريو` } : null, rank_scenarios_per_candidate: RN, ground_prep_scenarios_per_option: SCT.length, chosen_scenarios: VN, stratified: 'all climate windows evenly + Latin-hypercube soil multipliers + 15% forced crises', forecast_paths: fc ? FCN : 0, threads: HELP ? 2 : 1, server_ms: Date.now() - tV, phase_ms: Object.assign(PH, { total: Date.now() - tV }) }, device: devLabel(req.device, PV, Date.now() - tV),
     runtime_s: Math.round((Date.now() - t0) / 1000),
   };
   receipt.checksum = sha(JSON.stringify(receipt));
@@ -830,15 +850,18 @@ function roadDrift(env, geo, runs) {
   const base = S.map(p => { const c = cellAt(p.la, p.lo), d0 = c >= 0 ? grid.drift[c] : 0, can = CANOPY ? canUpwind(p.la, p.lo, tx, ty).shelter : 0, bu = OSM.bldUpwind(p.la, p.lo, tx, ty).shelter; return d0 * (1 - can) * (1 - bu); });
   const K = S.map(p => { const kx = M_LAT * Math.cos(p.la * Math.PI / 180), out = []; PL.forEach(([la, lo], i) => { const e = (p.lo - lo) * kx, n = (p.la - la) * M_LAT, d = Math.max(1, Math.hypot(e, n)), al = (e * tx + n * ty) / d; if (d <= SM && al > 0.5) out.push([i, 0.7 * al * Math.exp(-d / 1200)]); }); return out; });
   const nm = ri => OSM.roads[ri].name_ar || OSM.roads[ri].cls_ar, byR = new Map(); S.forEach((p, k) => { let o = byR.get(nm(p.ri)); if (!o) byR.set(nm(p.ri), o = { ri: p.ri, L: 0, b: 0, inc: 0, thr: 0, in_zone_m: 0 }); o.L += p.len; o.b += base[k] * p.len; if (base[k] >= E.STAB_T) o.thr += p.len; if (p.in_zone) o.in_zone_m += p.len; });
-  const perRun = [];
+  const perRun = [], endRun = [];   // cumulative: plot stability at the end of each simulated year (sand reaching the road over 5 years); end state: year 5 only
+  const pass = (st, acc) => { let B = 0, I = 0; S.forEach((p, k) => { let keep = 1; for (const [i, w] of K[k]) keep *= 1 - w * st[i]; const inc = base[k] * (1 - Math.min(SX, 1 - keep)); B += base[k] * p.len; I += inc * p.len; if (acc) acc(p, inc); }); return [B, I]; };
   for (const r of runs) { const st = new Float64Array(PL.length); for (const t of r.plotsOut || []) { const i = t.idx != null ? t.idx : idx.get(t.cell); if (i != null && t.n > 0) st[i] = Math.max(st[i], t.stab || 0); }
-    let B = 0, I = 0; S.forEach((p, k) => { let keep = 1; for (const [i, w] of K[k]) keep *= 1 - w * st[i]; const inc = base[k] * (1 - Math.min(SX, 1 - keep)); B += base[k] * p.len; I += inc * p.len; byR.get(nm(p.ri)).inc += inc * p.len / runs.length; });
+    const [Be, Ie] = pass(st); endRun.push(Be > 0 ? 100 * (1 - Ie / Be) : 0);
+    const snaps = r._stY && r._stY.length ? r._stY.map(sn => { const a = new Float64Array(PL.length); for (const [i, s] of sn) a[i] = Math.max(a[i], s); return a; }) : [st];
+    let B = 0, I = 0; for (const a of snaps) { const [b, ii] = pass(a, (p, inc) => { byR.get(nm(p.ri)).inc += inc * p.len / runs.length / snaps.length; }); B += b; I += ii; }
     perRun.push(B > 0 ? 100 * (1 - I / B) : 0); }
-  const L = [...byR.values()], Bt = L.reduce((a, o) => a + o.b, 0), It = L.reduce((a, o) => a + o.inc, 0), srt = perRun.slice().sort((a, b) => a - b);
-  return { method: 'عيّنات كل 25 م على الطرق داخل المنطقة وأسفل الريح منها حتى 150 م؛ مؤشر انجراف المحرك (Fryberger، وليس Bagnold) قبل الخطة وبعدها بنواة حماية المحرك وثبات كل قطعة في نهاية كل سيناريو',
+  const L = [...byR.values()], Bt = L.reduce((a, o) => a + o.b, 0), It = L.reduce((a, o) => a + o.inc, 0), srt = perRun.slice().sort((a, b) => a - b), mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+  return { method: 'عيّنات كل 25 م على الطرق داخل المنطقة وأسفل الريح منها حتى 150 م؛ مؤشر انجراف المحرك (Fryberger، وليس Bagnold) قبل الخطة وبعدها بنواة حماية المحرك؛ الخفض تراكمي على 5 سنوات من ثبات كل قطعة في نهاية كل سنة محاكاة (منها المصدات في أول سنتين)، مع حالة نهاية السنة الخامسة وسقف حماية المحرك',
     scenarios: runs.length, samples: S.length, road_length_m: Math.round(L.reduce((a, o) => a + o.L, 0)), threatened_length_m: Math.round(L.reduce((a, o) => a + o.thr, 0)), active_sand_threshold: E.STAB_T,
     baseline_drift_index: Bt ? r3(Bt / L.reduce((a, o) => a + o.L, 0)) : 0, with_plan_drift_index: Bt ? r3(It / L.reduce((a, o) => a + o.L, 0)) : 0,
-    reduction_pct: Bt > 0 ? r1(100 * (1 - It / Bt)) : 0, p10_reduction_pct: r1(srt[Math.floor(srt.length * .1)] || 0), p90_reduction_pct: r1(srt[Math.floor(srt.length * .9)] || 0),
+    reduction_pct: Bt > 0 ? r1(100 * (1 - It / Bt)) : 0, basis: 'cumulative_5y', year5_reduction_pct: r1(mean(endRun)), shelter_cap_pct: Math.round(SX * 100), p10_reduction_pct: r1(srt[Math.floor(srt.length * .1)] || 0), p90_reduction_pct: r1(srt[Math.floor(srt.length * .9)] || 0),
     roads: L.sort((a, b) => b.b - a.b).slice(0, 8).map(o => { const R = OSM.roads[o.ri]; return { name_ar: R.name_ar || R.cls_ar, cls_ar: R.cls_ar, width_m: R.width_m, length_m: Math.round(o.L), in_zone_m: Math.round(o.in_zone_m), threatened_m: Math.round(o.thr),
       baseline_drift_index: r3(o.b / o.L), with_plan_drift_index: r3(o.inc / o.L), reduction_pct: o.b > 0 ? r1(100 * (1 - o.inc / o.b)) : 0 }; }) };
 }
@@ -944,6 +967,6 @@ if (require('worker_threads').isMainThread) {
       else if (m.op === 'prep') ok = prepGPU(m.req);
       else if (m.op === 'job') ok = job(m.req, p => parentPort.postMessage({ id: m.id, progress: p }));
       parentPort.postMessage({ id: m.id, ok });
-    } catch (e) { parentPort.postMessage({ id: m.id, err: String(e && e.message || e).slice(0, 300) }); }
+    } catch (e) { console.error('job error', e && e.stack ? String(e.stack).split('\n').slice(0, 4).join(' | ') : e); parentPort.postMessage({ id: m.id, err: String(e && e.message || e).slice(0, 300) }); }
   });
 }

@@ -69,6 +69,19 @@ The system then frames the zone, runs the pipeline and returns a verified plan.
 
   Representative segments (P1..P4) are studied together in one job, in a mixed mode. Placement respects farms, buildings, road clearance and 30 m junction sightlines.
 
+### Road sand-drift protection
+
+- **Windbreak rows:** the windward outer row of every road-protection corridor gets a porous palm-frond or mesh sand fence at planting. The fence is renewed whenever it falls below half strength until day 730, then left to decay. A high-flux windward plot within 600 m of a road in a drawn zone gets the same treatment. The row is planted with the pioneers of the winning mix, Arta first when the mix includes it. The fence cost is charged in the engine. `TR_WINDBREAK=0` turns this off.
+- **Cumulative metric:** road protection is cumulative over 5 years. Plot stability is sampled at the end of each simulated year, so early fences and slow canopy growth both count. The year-5 end state and the engine shelter ceiling (`SHELTER_MAX`, 70%) are reported alongside.
+- **Road weighting:** when a threatened road exists, the ground-preparation choice and the multi-corridor finalist screen weight road protection explicitly:
+  - Ground preparation: among options that meet the survival threshold, the highest cumulative road protection wins. Less intervention wins ties within 2 points.
+  - Finalist screen: the top 4 GPU finalists are checked on the full engine. Among those meeting survival, the pick maximises 0.5 x survival + 0.5 x road protection.
+- **Measured on the Mzaira'a road network:**
+  - Survival stayed at 77.8% (78.1% before).
+  - Road protection was 46.1% cumulative and 52.2% at year 5. With direct planting the windbreak rows add 4.5 points (36.5% to 41.0%).
+  - A 240 m upwind belt raised protection to 51.9% / 58.7% but cut survival to about 60%, so the belt stays at 120 m (`TR_PROT_UP`).
+  - The 65-85% range is not reached under the engine's physics. The shelter ceiling is 70%, and some threatened road lengths have no plantable plots upwind (buildings, farms, existing canopy).
+
 ### Job pipeline
 
 ```
@@ -81,7 +94,7 @@ request -> zone points (strict clipping, canopy and infrastructure buffers)
         -> receipt -> verification gate -> report (language model narrates verified numbers only)
 ```
 
-- **Multi-corridor fast mode.** For road networks with a GPU stage 2, the finalists are ranked on the GPU in one batch covering all corridors. The server then verifies only the single winning configuration, on 16 stratified scenarios.
+- **Multi-corridor fast mode.** For road networks with a GPU stage 2, the finalists are ranked on the GPU in one batch covering all corridors. The server screens the top 4 finalists on 4 scenarios with the full engine, then verifies the selected winner on 16 stratified scenarios.
 - **Caching.** Deterministic results (zone points, calibration probes) are cached, and the most common locality is pre-warmed at startup.
 
 ### Seedling layout

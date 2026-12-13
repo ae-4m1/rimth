@@ -200,7 +200,7 @@ function localityNetwork(key, opts = {}) {
   return N; }
 
 // -- Sector road network: split the main roads into 400 m segments, classify each segment (exposed to sand / sheltered / blocked by farms and buildings), and pick representative segments for one unified study --
-const NET_CLS = /^(trunk|primary|secondary)$/, NET_STEP = 20, NET_W = 20, NET_PROT_UP = 120, NET_PROT_DOWN = 20, NET_SPREAD_M = 700;
+const NET_CLS = /^(trunk|primary|secondary)$/, NET_STEP = 20, NET_W = 20, NET_PROT_UP = +(process.env.TR_PROT_UP || 120), NET_PROT_DOWN = 20, NET_SPREAD_M = 700;
 function roadNetwork(opts = {}) {
   const ris = opts.ri ? opts.ri.slice() : OSM.roads.map((r, ri) => ri).filter(ri => (opts.cls || NET_CLS).test(OSM.roads[ri].cls));
   const runsOf = pts => { if (!opts.inside) { const P = pts.filter(p => inSector(p[0], p[1])); return P.length >= 2 ? [P] : []; }   // strict clipping: split each road into runs inside the boundary

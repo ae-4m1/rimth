@@ -23,3 +23,6 @@ web/testrimth/data/gpu_token
 web/testrimth/data/elevenlabs_key
 web/testrimth/data/approved.json
 web/testrimth/snap/archive/
+
+# Placeholder configuration template (no real values)
+!.env.example
