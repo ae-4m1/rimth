@@ -6,13 +6,13 @@ This document describes the dashboard in `web/testrimth/`: its server, sandbox e
 
 ```
                  +----------------------------- Browser (public/index.html) -----------------------------+
-                 | Leaflet map (Esri imagery), zone tools, chat, voice, report, receipt viewer           |
+                 | Leaflet map (Esri imagery), zone tools, chat, report, receipt viewer, EN/AR           |
                  +----------------------------------------^---------------------------------------------+
                                                           | HTTPS (reverse proxy -> 127.0.0.1:8399)
 +---------------------------------------- server.js (main thread) ---------------------------------------+
 | router: question vs spatial execution, place / road / locality resolution (places.js, osm.js)        |
 | job queue (one job at a time), live forecast (Open-Meteo, 30 min cache), GPU dispatch + validation   |
-| verification gate, report builder, language-model narrator (numbers checked), ElevenLabs voice proxy |
+| verification gate, report builder, language-model narrator (numbers checked), display translation |
 +----------------------------^-------------------------------------------------^-------------------------+
                              | worker_threads message                          | long-poll HTTP
 +---------------- evaluator.js (sandbox worker) ----------------+     +-------- GPU worker (worker.py) --------+
@@ -61,7 +61,7 @@ This document describes the dashboard in `web/testrimth/`: its server, sandbox e
 | Prep | server | Zone points, existing-canopy and infrastructure buffers, configuration list, calibration probes (one 2-year engine run per species mix and layout; one per mix for multi-corridor jobs). Results are memoised. |
 | 1 | GPU | All configurations x 256 historical + 64 forecast-analogue scenarios, 2 years |
 | 2 | GPU | Top 16 (best per species mix first) x 1000 full 5-year scenarios, ranking only |
-| 3 | server | Top 3 x 128 stratified scenarios with the full engine (skipped in multi-corridor fast mode) |
+| 3 | server | Top 3 x 128 stratified scenarios with the full engine (CPU fallback only; skipped whenever GPU stage 2 is present) |
 | 4 | server | Ground preparation: the winner x 4 options; then completion of the winner's verification set |
 | 5 | server | Winner on the live forecast track plus historical analogue years; irrigation schedule and planting windows |
 
@@ -69,6 +69,17 @@ This document describes the dashboard in `web/testrimth/`: its server, sandbox e
 - **Finalist screen:** the server checks the top 4 distinct finalists on 4 scenarios with the full engine (`finalist_screen` in the receipt). It applies a survival gate, then picks the highest 0.5 x survival + 0.5 x cumulative road protection when a road is threatened, otherwise the highest engine performance.
 - **Reason:** GPU ranking alone sometimes selected mixes that verify at about 50% survival.
 - **Winner verification:** the chosen winner is then verified on 16 stratified scenarios. The prep comparison uses 4 scenarios per option, and the forecast uses 8 tracks.
+
+**Single-zone fast mode** (`verification.mode = single_zone_fast`): applies to every drawn zone (free polygon, circle, square grid, hex grid) and single corridors whenever GPU stage 2 is present.
+- **Winner only:** the GPU stage-2 winner (already screened on 1000 scenarios) is the only candidate verified on the server. There is no top-3 finalist loop.
+- **Budget:** 24 stratified scenarios, of which 6 per option feed the ground-preparation comparison, plus 8 forecast tracks (`TR_ZONE_VERIFY`, `TR_ZONE_PREP`, `TR_ZONE_FORECAST`).
+- **Effect:** server verification takes about 1 to 4 s instead of 25 to 35 s, so the event loop keeps answering worker and job polls. Measured end-to-end time is about 10 to 12 s on the RTX 5060.
+- **Receipt:** the `single_zone` block records the budgets.
+
+**Fresh-receipt isolation:**
+- Each zone submission is a new job with its own receipt, and the browser drops the previous plan and its receipt id before the run starts.
+- The verification gate first checks that the response cites its own job's receipt (the first 16 characters of the checksum).
+- When the gate rejects a response, the server logs the job, receipt, checksum and the exact field that differs, with both values.
 
 **Stratified scenarios** cover:
 - every historical climate window equally, including extreme years;
@@ -166,10 +177,9 @@ This document describes the dashboard in `web/testrimth/`: its server, sandbox e
 | Secret | Where it lives | Committed |
 |---|---|---|
 | GPU worker token | `data/gpu_token`, generated on first start | No |
-| ElevenLabs key | `data/elevenlabs_key` | No |
 | Language-model key | `GROQ_API_KEY` environment variable | No |
 
-- Neither the GPU token nor the ElevenLabs key is ever sent to the browser.
+- The GPU token is never sent to the browser.
 - Receipts and approvals stay in `data/` and are not committed.
 
 ## 9. Snapshot integrity

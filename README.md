@@ -129,9 +129,9 @@ The verification gate checks that all irrigation volumes are consistent and that
 
 The report has three sections: recommendation, summary cards, and application method. Technical details sit behind an expandable panel.
 
-### Voice
+### Language
 
-Optional voice mode uses ElevenLabs for speech-to-text and text-to-speech. Language is detected automatically, and the assistant replies in the speaker's language. The API key is read from a server-side file and never reaches the browser.
+The dashboard opens in English; a header button switches to Arabic and the choice is stored in the browser. `public/i18n/i18n.js` translates rendered text on the client with an exact dictionary, message templates and OpenStreetMap road names (`public/i18n/en.json`). Free text that the dictionary cannot cover is translated by `/api/tr`, which rejects any translation that changes a number. Questions typed in English are translated to Arabic before they reach the engine's place and intent parser. The input field keeps a browser dictation microphone; there is no voice assistant.
 
 ## Liwa physics engine
 
@@ -258,7 +258,6 @@ Copy `.env.example` and set only the values you need:
 Two files are created at runtime and must never be committed:
 
 - `web/testrimth/data/gpu_token`: generated automatically.
-- `web/testrimth/data/elevenlabs_key`: optional; place the ElevenLabs key here to enable voice.
 
 ## Python engine (src/)
 
@@ -295,7 +294,7 @@ rimth/
 └── web/
     ├── rimth/                       # landing page (static)
     └── testrimth/
-        ├── server.js                # HTTP server, router, job queue, gate, voice proxy
+        ├── server.js                # HTTP server, router, job queue, gate, display translation
         ├── evaluator.js             # sandbox worker: zones, configs, stages, receipts, layouts
         ├── places.js                # place gazetteer, road networks, locality boundaries
         ├── osm.js                   # roads, buildings, farms, clearance rules

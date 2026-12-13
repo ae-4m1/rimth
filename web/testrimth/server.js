@@ -221,11 +221,13 @@ function buildResponse(rc, narration, title) {
   return { status: 'ok', infra, decision: decide(rc), title: noEmoji(title || '').slice(0, 80), receipt_id: rc.checksum.slice(0, 16), operations: rc.operations || null, weather: rc.weather ? { source: rc.weather.source, fetched_at: rc.weather.fetched_at, first_date: rc.weather.first_date, last_date: rc.weather.last_date, daily: rc.weather.daily } : null, device: rc.device, existing: rc.existing_canopy ? Object.assign({}, rc.existing_canopy, { overlay: canopyOverlay(rc.existing_canopy.bbox) }) : null, markers, rows, layout: rc.seedling_layout ? { unit: rc.seedling_layout.unit, winner_layout: rc.seedling_layout.winner_layout, geometry_counts: rc.seedling_layout.geometry_counts, method: rc.seedling_layout.method, seedlings_placed: rc.seedling_layout.seedlings_placed, plots: rc.seedling_layout.plots } : null, totals: rc.totals || null, wind_dir_deg: rc.wind_dir_deg, model_limits: rc.model_limits || [], rejected, study };
 }
 function verifyGate(resp, rc) {
+  const rid = String(rc.checksum || '').slice(0, 16); if (!rid || resp.receipt_id !== rid) return `receipt binding: response ${resp.receipt_id} vs receipt ${rid}`;   // fresh-receipt isolation: a response may only cite its own job's receipt
   const T = new Map(rc.tree_placements.map(t => [t.id, t]));
   if (resp.markers.length !== rc.tree_placements.length) return 'marker count mismatch';
-  for (const m of resp.markers) { const t = T.get(m.id); if (!t || t.cell !== m.cell || t.lat !== m.lat || t.lon !== m.lon || t.species !== m.sp || t.survival_pct !== m.surv) return 'marker ' + m.id + ' not in receipt'; }
+  for (const m of resp.markers) { const t = T.get(m.id); if (!t) return 'marker ' + m.id + ' not in receipt'; for (const [a, b] of [['cell', 'cell'], ['lat', 'lat'], ['lon', 'lon'], ['species', 'sp'], ['survival_pct', 'surv']]) if (t[a] !== m[b]) return `marker ${m.id} field ${a}: response ${m[b]} vs receipt ${t[a]}`; }
   const b = rc.baseline, exp = [rc.survival_pct, b.survival_pct, rc.dunes_stab_pct, b.dunes_stab_pct, rc.drift_red_pct, b.drift_red_pct, rc.water_m3_per_site, b.water_m3_per_site, rc.cost_aed_per_site, b.cost_aed_per_site];
-  const got = resp.study.metrics.flatMap(r => [r[1], r[2]]); if (exp.some((v, i) => v !== got[i])) return 'metric mismatch';
+  const got = resp.study.metrics.flatMap(r => [r[1], r[2]]), MK = ['survival_pct', 'baseline.survival_pct', 'dunes_stab_pct', 'baseline.dunes_stab_pct', 'drift_red_pct', 'baseline.drift_red_pct', 'water_m3_per_site', 'baseline.water_m3_per_site', 'cost_aed_per_site', 'baseline.cost_aed_per_site'], mi = exp.findIndex((v, i) => v !== got[i]);
+  if (mi >= 0) return `metric ${MK[mi]}: response ${got[mi]} vs receipt ${exp[mi]}`;
   if (resp.study.audit.gen !== rc.champion_gen || resp.study.audit.scenarios !== rc.scenarios_tested || resp.study.audit.combos !== rc.species_combinations_evaluated || resp.study.audit.checksum !== rc.checksum) return 'audit mismatch';
   const RW = new Map((rc.rows || []).map(r => [r.row, r]));
   if ((resp.rows || []).length !== (rc.rows || []).length) return 'row count mismatch';
@@ -356,7 +358,7 @@ async function pump() {
     t1 = Date.now(); const NR = await narrate(rc); TL.narrate_ms = Date.now() - t1; console.log('timing', j.id, JSON.stringify(TL));
     const resp = buildResponse(rc, NR, j.title || (rc.mode === 'open_species_auto_discovery' ? 'أفضل تركيبة أنواع' : 'خطة بأنواع محددة'));
     j.t.final_ms = Date.now() - j.created; resp.timing = Object.assign({}, j.t); if (j.preview) resp.replaces_preview = j.preview.receipt_id;
-    const why = verifyGate(resp, rc); if (why) { console.error('gate', why); const e = new Error(why); e.code = 'verification_failed'; throw e; }
+    const why = verifyGate(resp, rc); if (why) { console.error('gate rejected', JSON.stringify({ job: j.id, receipt: String(rc.checksum || '').slice(0, 16), checksum: rc.checksum, mismatch: why })); const e = new Error(why); e.code = 'verification_failed'; throw e; }
     if (j.place) { resp.place = j.place; resp.zone = rc.request.zone; }
     if (j.req.qa) { j.progress = { stage: 6, label: 'الإجابة عن السؤال من إيصال المقطع التمثيلي', done: rc.scenarios_tested, total: rc.scenarios_tested };
       resp.qa = Object.assign({ question: j.req.qa.question, route: j.place ? 'named_place' : 'general_transect', simulation_receipt: receiptCard(rc) }, await answerFromReceipt(rc, j.req.qa.question, j.req.qa.msgs)); }
@@ -677,7 +679,8 @@ const L3 = { ara: ['ar', 'Arabic'], eng: ['en', 'English'], urd: ['ur', 'Urdu'],
   fil: ['fil', 'Filipino'], tgl: ['fil', 'Filipino'], ben: ['bn', 'Bengali'], tam: ['ta', 'Tamil'], mal: ['ml', 'Malayalam'], fas: ['fa', 'Persian'], pes: ['fa', 'Persian'], nld: ['nl', 'Dutch'], pol: ['pl', 'Polish'], ukr: ['uk', 'Ukrainian'],
   ell: ['el', 'Greek'], swe: ['sv', 'Swedish'], vie: ['vi', 'Vietnamese'], tha: ['th', 'Thai'], pus: ['ps', 'Pashto'], nep: ['ne', 'Nepali'], sin: ['si', 'Sinhala'] };
 const langOf = c => { c = String(c || 'ara').toLowerCase(); if (L3[c]) return { code: c, iso1: L3[c][0], name: L3[c][1] }; const x = Object.entries(L3).find(([, v]) => v[0] === c); return x ? { code: x[0], iso1: x[1][0], name: x[1][1] } : { code: c, iso1: null, name: c }; };
-const vhits = new Map();
+const vhits = new Map(), trhits = new Map(), TRC = new Map();
+function trLimited(ip) { const now = Date.now(), a = (trhits.get(ip) || []).filter(t => now - t < 60e3); a.push(now); trhits.set(ip, a); return a.length > 40; }
 function vLimited(ip) { const now = Date.now(), a = (vhits.get(ip) || []).filter(t => now - t < 60e3); a.push(now); vhits.set(ip, a); return a.length > 20; }
 function readRaw(req, max) { return new Promise((ok, no) => { let n = 0; const b = []; req.on('data', c => { n += c.length; if (n > max) { no(new Error('big')); req.destroy(); } else b.push(c); }); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no); }); }
 async function translate(text, toName) {   // Translation only; numbers stay unchanged
@@ -717,7 +720,7 @@ http.createServer(async (req, res) => {
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
   try {
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, fs.readFileSync(path.join(PUB, 'index.html')), MIME['.html'], { 'Cache-Control': 'no-cache' });
-    if (req.method === 'GET' && /^\/(vendor\/(leaflet\.(js|css)|images\/[\w-]+\.png)|brand\/[\w-]+\.(png|ico)|[\w-]+\.(js|css|svg|png))$/.test(p)) {
+    if (req.method === 'GET' && /^\/(i18n\/(en\.json|i18n\.js)|vendor\/(leaflet\.(js|css)|images\/[\w-]+\.png)|brand\/[\w-]+\.(png|ico)|[\w-]+\.(js|css|svg|png))$/.test(p)) {
       const f = path.join(PUB, p); if (!f.startsWith(PUB) || !fs.existsSync(f)) return send(res, 404, 'not found', 'text/plain');
       return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream', { 'Cache-Control': 'public, max-age=3600' });
     }
@@ -772,23 +775,15 @@ http.createServer(async (req, res) => {
     const jp = /^\/api\/job\/([0-9a-f]{16})\/preview$/.exec(p);
     if (req.method === 'GET' && jp) { const j = JOBS.get(jp[1]); if (!j || !j.preview) return J(res, { status: 'not_found' }, 404); return J(res, j.preview); }
     if (req.method === 'GET' && jm) { const j = JOBS.get(jm[1]); if (!j) return J(res, { status: 'not_found' }, 404); return J(res, jobView(j)); }
-    if (req.method === 'GET' && p === '/api/voice/status') return J(res, { ok: !!EL_KEY });
-    if (req.method === 'POST' && p === '/api/voice/stt') {
-      if (!EL_KEY) return J(res, { error: 'voice_off' }, 503); if (vLimited(ip)) return J(res, { error: 'rate_limited' }, 429);
-      const buf = await readRaw(req, 2e6); if (buf.length < 1200) return J(res, { text: '', lang: 'ar' });
-      try { const j = await elSTT(buf, String(req.headers['content-type'] || '').split(';')[0]), text = String(j.text || '').trim(), L = langOf(j.language_code);
-        let text_ar = text; if (text && L.code !== 'ara') { try { text_ar = await translate(text, 'Arabic') || text; } catch (e) { console.error('voice tr-in', e.message); } }
-        return J(res, { text, text_ar, lang: L.iso1 || L.code, lang_name: L.name, prob: j.language_probability });
-      } catch (e) { console.error('voice stt', e.message); return J(res, { error: 'stt_failed' }, 502); }
-    }
-    if (req.method === 'POST' && p === '/api/voice/tts') {
-      if (!EL_KEY) return J(res, { error: 'voice_off' }, 503); if (vLimited(ip)) return J(res, { error: 'rate_limited' }, 429);
-      const b = await readBody(req, 16e3), L = langOf(typeof b.lang === 'string' ? b.lang.slice(0, 8) : 'ar'); let text = clip(typeof b.text === 'string' ? b.text : '', 1600);
-      if (!text) return J(res, { error: 'empty' }, 400);
-      if (L.code !== 'ara') { try { text = await translate(text, L.name) || text; } catch (e) { console.error('voice tr-out', e.message); } }
-      text = clip(text, EL_MAX);
-      try { const a = await elTTS(text, L.iso1); return send(res, 200, a, 'audio/mpeg', { 'Cache-Control': 'no-store', 'X-Spoken': encodeURIComponent(text).slice(0, 3800) }); }
-      catch (e) { console.error('voice tts', e.message); return J(res, { error: 'tts_failed' }, 502); }
+    if (req.method === 'POST' && p === '/api/tr') {   // display translation for free text (LLM replies, titles); numbers must survive unchanged
+      if (trLimited(ip)) return J(res, { error: 'rate_limited' }, 429);
+      const b = await readBody(req, 24e3), toAr = b.to === 'ar', A = (Array.isArray(b.texts) ? b.texts : []).slice(0, 8).map(s => String(s || '').slice(0, 1600));
+      const out = await Promise.all(A.map(async s => { const k = s.trim(); if (!k) return null; const ck = (toAr ? 'ar|' : 'en|') + k; if (TRC.has(ck)) return TRC.get(ck);
+        try { const t = await translate(k, toAr ? 'Arabic' : 'English'); if (!t || /[\u0600-\u06FF]/.test(t) !== toAr) return null;
+          const dg = x => (x.match(/\d+(?:\.\d+)?/g) || []).sort().join(','), src = k.replace(/[\u0660-\u0669]/g, c => c.charCodeAt(0) - 0x660);
+          if (dg(src) !== dg(t)) { console.error('tr numbers changed'); return null; }
+          if (TRC.size > 3000) TRC.delete(TRC.keys().next().value); TRC.set(ck, t); return t; } catch (e) { console.error('tr', e.message); return null; } }));
+      return J(res, { t: out });
     }
     if (req.method === 'GET' && p === '/api/health') return J(res, { ok: true, sandbox: !!META, gen: META && META.gen });
     send(res, 404, '{"status":"not_found"}');

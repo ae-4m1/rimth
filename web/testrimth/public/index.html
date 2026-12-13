@@ -409,7 +409,13 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 #msgs .rep .t.ir td:first-child,#msgs .rep .t.ir th:first-child{padding-inline:2px;text-align:center}#msgs .rep .t.ir .rn{min-width:18px;height:18px;font-size:11px}
 #msgs .rep .t.ir tbody tr:not(.avg) td:nth-child(2),#msgs .rep .t.pl td:first-child{overflow-wrap:normal;word-break:keep-all;font-size:12.5px;padding-inline:4px}
 #msgs .rep table.t.ir thead th:first-child{padding-inline:0;text-align:center}
+.inbar .micisle{flex:none;width:46px;height:46px;align-self:flex-end;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px .5px rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.2);color:rgba(232,245,240,.8)}
+.inbar .micisle:hover{background:rgba(255,255,255,.12);color:var(--ink)}
+.inbar .micisle svg{width:20px;height:20px}
+.inbar{gap:10px}
+.inp{padding-inline-start:18px}
 </style>
+<script src="i18n/i18n.js?v=11"></script>
 </head>
 <body>
 <div id="map" role="application" aria-label="خريطة ليوا"></div>
@@ -426,28 +432,12 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
     </div>
     <div id="msgs" aria-live="polite"></div>
     <div class="inbar">
-      <form class="inp" id="form"><button type="button" class="mic" id="dictBtn" aria-label="إملاء صوتي" title="إملاء صوتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><textarea id="q" rows="1" autocomplete="off" placeholder="اكتب هنا…" aria-label="رسالتك" enterkeyhint="send"></textarea><button class="send" aria-label="إرسال"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></form>
-      <button class="ib glow" id="voiceBtn" aria-label="الموجة الصوتية" title="الموجة الصوتية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
+      <button type="button" class="ib mic micisle" id="dictBtn" aria-label="إملاء صوتي" title="إملاء صوتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <form class="inp" id="form"><textarea id="q" rows="1" autocomplete="off" placeholder="اكتب هنا…" aria-label="رسالتك" enterkeyhint="send"></textarea><button class="send" aria-label="إرسال"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></form>
     </div>
   </section>
 
   <!-- 2) Voice mode -->
-  <section class="view" id="voice" hidden data-s="idle">
-    <div class="bar">
-      <button class="ib" id="menuBtn2" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
-      <div class="title"><span class="tt">الوضع الصوتي</span></div>
-    </div>
-    <div class="stage">
-      <div class="orbw"><span class="ring"></span><span class="ring"></span><span class="ring"></span><canvas id="orb"></canvas></div>
-      <div class="vst" id="vst">Listening…</div>
-      <div class="vsub" id="vsub">تفضّل، أنا أسمعك</div>
-    </div>
-    <div class="inbar">
-      <button class="ib" id="vMic" aria-label="كتم الميكروفون"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-      <div class="wave"><span class="bars" id="bars"></span><span id="clock">00:00</span></div>
-      <button class="ib x" id="vExit" aria-label="إنهاء الوضع الصوتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
-  </section>
 
   <!-- 3) Drawer -->
   <div id="scrim"></div>
@@ -457,7 +447,6 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
       <button class="ib" id="closeDrawer" aria-label="إغلاق القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
     </div>
     <button class="big" id="dNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>محادثة جديدة</button>
-    <button class="big" id="dVoice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>الوضع الصوتي</button>
     <div class="rec-h">الأخيرة</div>
     <div id="recent"></div>
     <div class="foot"><span class="av">ر</span><b>حسابي</b><button class="ib" id="theme" aria-label="تبديل المظهر"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>
@@ -532,7 +521,6 @@ function Orb(cv, opt = {}) {
   return { set(s) { state = s; }, level(v) { level = v; } };
 }
 
-const orb = Orb($('#orb'), { r: .27 });
 
 /* -- Map: Liwa (Mzaira'a sector) only, within the model bounds -- */
 let G = null, sugLayer = null, rejLayer = null, curLayer = null, curOn = false, plan = null, LIVE = null;
@@ -626,6 +614,7 @@ const ZNAME = { circle: 'دائرة', square: 'شبكة مربعة', hex: 'شب�
 async function finishZone(z) {
   const t = tool; if (zLayer) zLayer.remove(); zLayer = zPrev; zPrev = null; if (snapMk) { snapMk.remove(); snapMk = null; } setTool(null); tool = null;
   const label = `دراسة منطقة: ${ZNAME[t]}`; if (mobile()) toast('تُدرس المنطقة الآن…');
+  showPlan(null);   // fresh-receipt isolation: drop the previous plan and its receipt id before a new zone runs
   await submit(label, 'api/zone', { zone: z, title: ZNAME[t] });
 }
 
@@ -742,7 +731,7 @@ function renderChat() {
   if (!cur.msgs.length) {
     box.innerHTML = `<div class="empty"><div class="orbwrap"><canvas id="emptyOrb" width="240" height="240"></canvas></div><h3>أهلاً، أنا رِمث</h3><p class="sub">ارسم منطقة داخل قطاع ليوا أو اذكر اسم شارع، وسأصمم لك خطة تشجير وتثبيت رمال مبنية على محاكاة فيزيائية دقيقة.</p><div class="stpill${G ? '' : ' wait'}"><i></i>${G ? 'قطاع ليوا (مزيرعة) • جاهز للمحاكاة' : 'قطاع ليوا (مزيرعة) • جارٍ التحضير'}</div><div class="sugg">${SUG.map(s => `<button>${s}</button>`).join('')}</div></div>`;
     Orb($('#emptyOrb'), { fixed: true, r: .3 });
-    box.querySelector('.sugg').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.textContent); };
+    box.querySelector('.sugg').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.dataset.ar || b.textContent); };
   } else box.innerHTML = cur.msgs.map((m, i) => m.role === 'user' ? `<div class="u">${esc(m.content)}</div>` : m.err ? `<div class="a"><div class="errc"><b>لا توجد نتيجة</b>${esc(m.content)}<small>${esc(m.status || '')}</small></div></div>` :
     `<div class="a">${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg>${m.plan.markers.length} شجرة على الخريطة${m.plan.approved ? ' · معتمدة' : ''}</button></div>` : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}${m.receipt ? rcptHTML(m.receipt) : ''}</div>`).join('');
   box.scrollTop = box.scrollHeight; renderRecent();
@@ -918,7 +907,7 @@ async function submit(text, url, body) {
     const asPlan = j => ({ zone: j.zone || null, place: j.place || null, infra: j.infra || null, title: j.title, receipt_id: j.receipt_id, existing: j.existing, decision: j.decision, operations: j.operations, weather: j.weather, device: j.device, markers: j.markers, rows: j.rows, layout: j.layout, totals: j.totals, wind_dir_deg: j.wind_dir_deg, model_limits: j.model_limits, rejected: j.rejected, study: j.study, preliminary: !!j.preliminary, timing: j.timing || null });
     while (j.status === 'queued' || j.status === 'running') {
       if (j.place && j.zone && !framed) { framed = true; frameZone(j.zone, j.place); }
-      const t = $('#typing'); if (t) t.innerHTML = progressHTML(j); if (vOn) $('#vsub').textContent = j.progress ? `${STAGE_AR[j.progress.stage] || ''} — ${j.progress.done} / ${j.progress.total}` : 'في الطابور';
+      const t = $('#typing'); if (t) t.innerHTML = progressHTML(j);
       await new Promise(ok => setTimeout(ok, 700));
       const q = await fetch('api/job/' + j.job_id, { cache: 'no-store' }); j = await q.json(); if (!q.ok && j.status === 'not_found') throw Object.assign(new Error('ضاعت الوظيفة — أعد المحاولة'), { status: 'job_lost' });
     }
@@ -932,7 +921,7 @@ async function submit(text, url, body) {
   if (out && out.plan && sess.titled < 2 && (url === 'api/zone' || sess.titleSrc !== 'llm')) autoTitle(sess, url === 'api/chat' ? text : '', out.plan.receipt_id, null);
   return out;
 }
-const ask = text => { text = text.trim(); if (!text) return null; return submit(text, 'api/chat', { receipt_id: plan && plan.receipt_id || null, messages: cur.msgs.filter(m => !m.err).slice(-8).map(m => ({ role: m.role, content: m.content })).concat([{ role: 'user', content: text }]) }); };
+const ask = async text => { text = text.trim(); if (!text) return null; const q = window.toEngine ? await window.toEngine(text) : text; return submit(text, 'api/chat', { receipt_id: plan && plan.receipt_id || null, messages: cur.msgs.filter(m => !m.err).slice(-8).map(m => ({ role: m.role, content: m.content })).concat([{ role: 'user', content: q }]) }); };
 function growQ() { const q = $('#q'); const mx = parseFloat(getComputedStyle(q).maxHeight) || 110; q.style.height = '34px'; const h = Math.min(mx, Math.max(34, q.scrollHeight)); q.style.height = h + 'px'; q.style.overflowY = q.scrollHeight > mx ? 'auto' : 'hidden'; if (q.scrollHeight > mx) q.scrollTop = q.scrollHeight; }
 $('#form').onsubmit = e => { e.preventDefault(); const v = $('#q').value; if (!v.trim()) return; $('#q').value = ''; growQ(); $('#form').classList.remove('has'); ask(v); };
 $('#q').oninput = () => { $('#form').classList.toggle('has', !!$('#q').value.trim()); growQ(); };
@@ -940,18 +929,17 @@ $('#q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposin
 
 /* -- Drawer and appearance -- */
 function drawer(o) { $('#drawer').classList.toggle('open', o); $('#scrim').classList.toggle('on', o); if (o) { renderRecent(); retitleOld(); setTimeout(() => $('#find').focus({ preventScroll: true }), 300); } }
-$('#menuBtn').onclick = $('#menuBtn2').onclick = () => drawer(true);
+$('#menuBtn').onclick = () => drawer(true);
 $('#closeDrawer').onclick = $('#scrim').onclick = () => drawer(false);
-$('#newBtn').onclick = $('#dNew').onclick = () => { stopVoice(); newChat(); drawer(false); view('chat'); };
-$('#dVoice').onclick = () => { drawer(false); startVoice(); };
+$('#newBtn').onclick = $('#dNew').onclick = () => { newChat(); drawer(false); view('chat'); };
 $('#theme').onclick = () => { document.body.classList.toggle('light'); localStorage.setItem('rimth.theme', document.body.classList.contains('light') ? 'light' : 'dark'); };
 if (localStorage.getItem('rimth.theme') === 'light') document.body.classList.add('light');
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (tool) setTool(null); else if ($('#drawer').classList.contains('open')) drawer(false); else if (vOn) stopVoice(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (tool) setTool(null); else if ($('#drawer').classList.contains('open')) drawer(false); });
 
 /* -- Voice -- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-function view(v) { $('#chat').hidden = v !== 'chat'; $('#voice').hidden = v !== 'voice'; }
-function recog() { const r = new SR(); r.lang = 'ar-AE'; r.interimResults = true; r.continuous = false; return r; }
+function view(v) { $('#chat').hidden = v !== 'chat'; }
+function recog() { const r = new SR(); r.lang = window.RLANG === 'en' ? 'en-US' : 'ar-AE'; r.interimResults = true; r.continuous = false; return r; }
 let dict = null;
 $('#dictBtn').onclick = () => {
   if (!SR) return toast('متصفحك لا يدعم الإملاء الصوتي — جرّب Chrome أو Edge'); if (dict) { dict.stop(); return; }
@@ -961,95 +949,6 @@ $('#dictBtn').onclick = () => {
   dict.onerror = e => { if (e.error === 'not-allowed') toast('اسمح للمتصفح باستخدام الميكروفون'); };
   dict.start();
 };
-$('#voiceBtn').onclick = startVoice;
-let vOn = false, vRec = null, vMuted = false, vT0 = 0, vClock = null, vState = 'idle', audio = null, vLevel = 0, vLang = 'ar', vEL = null, vAudio = null;
-fetch('api/voice/status').then(r => r.json()).then(j => vEL = !!j.ok).catch(() => vEL = false);
-const bars = $('#bars'); bars.innerHTML = '<i></i>'.repeat(9); const barEls = [...bars.children];
-let meterP = null;
-function meter() { if (!meterP) meterP = meter0().finally(() => { meterP = null; }); return meterP; }
-async function meter0() {
-  try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }), ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser(); an.fftSize = 64; ac.createMediaStreamSource(st).connect(an); const d = new Uint8Array(an.frequencyBinCount); audio = { st, ac };
-    (function loop() { if (!audio) return; an.getByteFrequencyData(d); let s = 0; for (const v of d) s += v; vLevel = s / d.length; orb.level(vState === 'listen' && !vMuted ? Math.min(1, s / d.length / 90) : 0); if (vState === 'listen') barEls.forEach((b, i) => b.style.height = (20 + Math.min(80, d[i + 2] / 2.6)) + '%'); requestAnimationFrame(loop); })();
-  } catch { }
-}
-function setV(s, t, sub) { vState = s; $('#voice').dataset.s = s; orb.set(s); $('#vst').textContent = t; if (sub != null) $('#vsub').textContent = sub; }
-function fakeBars() { if (!vOn) return; if (vState === 'speak' || vState === 'think') barEls.forEach((b, i) => b.style.height = (vState === 'speak' ? 25 + Math.random() * 70 : 25 + 15 * Math.sin(Date.now() / 200 + i)) + '%'); else if (!audio) barEls.forEach(b => b.style.height = '30%'); setTimeout(fakeBars, 110); }
-function startVoice() {
-  view('voice'); vOn = true; vMuted = false; $('#vMic').classList.remove('rec'); vT0 = Date.now(); clearInterval(vClock);
-  vClock = setInterval(() => { const s = Math.floor((Date.now() - vT0) / 1000); $('#clock').textContent = String(s / 60 | 0).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 500);
-  $('#clock').textContent = '00:00'; fakeBars();
-  if (!SR && !(vEL && window.MediaRecorder)) { setV('idle', 'غير مدعوم', 'متصفحك لا يدعم التعرّف على الصوت — استعمل Chrome أو Edge، أو اكتب في المحادثة'); return; }
-  if (!audio) meter(); listen();
-}
-function listen() {
-  if (!vOn) return; if (vMuted) { setV('idle', 'الميكروفون مكتوم', 'اضغط زر الميكروفون للمتابعة'); return; }
-  if (vEL && window.MediaRecorder) return listenEL();
-  setV('listen', 'Listening…', 'تفضّل، أنا أسمعك'); let heard = ''; try { vRec && vRec.abort(); } catch { } vRec = recog();
-  vRec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join(' '); $('#vsub').textContent = heard; };
-  vRec.onerror = e => { if (e.error === 'not-allowed') { setV('idle', 'الميكروفون محجوب', 'اسمح للمتصفح باستخدام الميكروفون ثم أعد المحاولة'); vOn = false; } };
-  vRec.onend = async () => {
-    vRec = null; if (!vOn || vState !== 'listen') return; if (!heard.trim()) return setTimeout(listen, 250);
-    setV('think', 'Thinking…', heard); const r = await ask(heard); if (!vOn) return;
-    if (!r) { setV('idle', 'لا توجد نتيجة', 'فشل التشغيل — لم أخمّن أي رقم'); return setTimeout(listen, 2000); }
-    vLang = 'ar'; const n = r.plan && r.plan.study.narration; speak(n ? [r.plan.decision ? r.plan.decision.verdict_ar : '', r.plan.totals ? `إجمالي ${r.plan.totals.seedlings} شتلة في ${r.plan.totals.rows} صفوف` : '', ...(r.plan.rows || []).filter(x => x.plots).map(x => `الصف ${x.row}: ${(x.species_ar || []).join(' و')}، ${x.seedlings} شتلة`)].filter(Boolean).join('. ') : r.content);
-  };
-  try { vRec.start(); } catch { setTimeout(listen, 500); }
-}
-// ElevenLabs: record, detect the language automatically, and reply in the speaker's language
-function recordUtterance() {
-  return new Promise(async done => {
-    if (!audio) await meter(); if (!audio) return done(null);
-    const mt = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
-    let rec; try { rec = new MediaRecorder(audio.st, mt ? { mimeType: mt } : {}); } catch { return done(null); }
-    const parts = [], t0 = Date.now(); let spoke = 0, loudMs = 0, quietSince = 0, last = Date.now(), fin = false;
-    rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
-    rec.onstop = () => done(spoke ? new Blob(parts, { type: rec.mimeType || 'audio/webm' }) : null);
-    rec.start(250); vRec = { abort: () => { fin = true; try { rec.stop(); } catch { } } };
-    (function tick() {
-      if (fin) return; const now = Date.now(), dt = now - last; last = now;
-      if (!vOn || vMuted || vState !== 'listen') { fin = true; spoke = 0; try { rec.stop(); } catch { } return; }
-      const loud = vLevel > 22;
-      if (!spoke) { loudMs = loud ? loudMs + dt : Math.max(0, loudMs - dt); if (loudMs > 180) spoke = now; else if (now - t0 > 15000) { fin = true; try { rec.stop(); } catch { } return; } }
-      else { if (loud) quietSince = 0; else if (!quietSince) quietSince = now; if ((quietSince && now - quietSince > 1100) || now - spoke > 20000) { fin = true; try { rec.stop(); } catch { } return; } }
-      setTimeout(tick, 60);
-    })();
-  });
-}
-async function listenEL() {
-  setV('listen', 'Listening…', 'تفضّل، أنا أسمعك بأي لغة');
-  const blob = await recordUtterance(); vRec = null;
-  if (!vOn || vMuted) return; if (!blob) return setTimeout(listen, 150);
-  setV('think', 'Thinking…', '...');
-  let st = null; try { const r = await fetch('api/voice/stt', { method: 'POST', headers: { 'Content-Type': blob.type.split(';')[0] || 'audio/webm' }, body: blob }); st = r.ok ? await r.json() : null; } catch { }
-  if (!vOn) return; if (!st || !st.text) return setTimeout(listen, 200);
-  vLang = st.lang || 'ar'; $('#vsub').textContent = st.text;
-  const r = await ask(st.text_ar || st.text); if (!vOn) return;
-  if (!r) { speak('لا توجد نتيجة، فشل التشغيل ولم أخمّن أي رقم.'); return; }
-  const n = r.plan && r.plan.study.narration; speak(n ? [r.plan.decision ? r.plan.decision.verdict_ar : '', r.plan.totals ? `إجمالي ${r.plan.totals.seedlings} شتلة في ${r.plan.totals.rows} صفوف` : '', ...(r.plan.rows || []).filter(x => x.plots).map(x => `الصف ${x.row}: ${(x.species_ar || []).join(' و')}، ${x.seedlings} شتلة`)].filter(Boolean).join('. ') : r.content);
-}
-async function speakEL(text) {
-  try {
-    const r = await fetch('api/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang: vLang }) });
-    if (!r.ok || !vOn) return false; const said = decodeURIComponent(r.headers.get('X-Spoken') || ''); if (said) $('#vsub').textContent = said.length > 140 ? said.slice(0, 140) + '…' : said;
-    const url = URL.createObjectURL(await r.blob()); if (!vOn) return true; vAudio = new Audio(url);
-    vAudio.onended = vAudio.onerror = () => { URL.revokeObjectURL(url); vAudio = null; if (vOn) listen(); };
-    await vAudio.play(); return true;
-  } catch { vAudio = null; return false; }
-}
-function speak(text) {
-  setV('speak', 'Explaining…', vLang === 'ar' ? (text.length > 140 ? text.slice(0, 140) + '…' : text) : '...');
-  if (vEL) { speakEL(text).then(ok => { if (!ok && vOn) speakLocal(text); }); return; }
-  speakLocal(text);
-}
-function speakLocal(text) {
-  if (!('speechSynthesis' in window)) return setTimeout(listen, 2500);
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = vLang === 'ar' ? 'ar-SA' : vLang; const v = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(vLang === 'ar' ? 'ar' : vLang)); if (v) u.voice = v;
-  u.onend = u.onerror = () => { if (vOn) listen(); }; speechSynthesis.speak(u);
-}
-function stopVoice() { vOn = false; clearInterval(vClock); if (vAudio) { try { vAudio.pause(); } catch { } vAudio = null; } try { vRec && vRec.abort(); } catch { } vRec = null; if ('speechSynthesis' in window) speechSynthesis.cancel(); if (audio) { audio.st.getTracks().forEach(t => t.stop()); audio.ac.close(); audio = null; } setV('idle', 'Listening…', ''); view('chat'); }
-$('#vExit').onclick = stopVoice;
-$('#vMic').onclick = () => { vMuted = !vMuted; $('#vMic').classList.toggle('rec', vMuted); if (vMuted) { try { vRec && vRec.abort(); } catch { } setV('idle', 'الميكروفون مكتوم', 'اضغط زر الميكروفون للمتابعة'); } else listen(); };
-if ('speechSynthesis' in window) speechSynthesis.getVoices();
 
 newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
