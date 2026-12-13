@@ -1,0 +1,1017 @@
+{
+ "at": "2026-12-06T11:39:28.262Z",
+ "quant": {
+  "biochar": 2.09375,
+  "hydrogel": 1.8666666666666667
+ },
+ "approved": [
+  {
+   "id": "amf+mulch+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "amf",
+    "mulch",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 83,
+   "problem": [
+    "امتصاص الماء والفوسفور",
+    "التبخر من سطح التربة",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 61.4,
+     "bestSingle": 44.9,
+     "margin": 16.5
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 66.5,
+     "bestSingle": 50,
+     "margin": 16.5
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 63.5,
+     "bestSingle": 28.3,
+     "margin": 35.2
+    }
+   ]
+  },
+  {
+   "id": "biocrust+mulch+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "biocrust",
+    "mulch",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 71,
+   "problem": [
+    "تثبيت الرمال المتحركة",
+    "التبخر من سطح التربة",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 62,
+     "bestSingle": 43.3,
+     "margin": 18.7
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 63.6,
+     "bestSingle": 47.5,
+     "margin": 16.1
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 49,
+     "bestSingle": 22.7,
+     "margin": 26.3
+    }
+   ]
+  },
+  {
+   "id": "dew+mulch+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "mulch",
+    "silicate_weathering",
+    "dew"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 85,
+   "problem": [
+    "التبخر من سطح التربة",
+    "نقص المغذيات وضعف بنية التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 55.1,
+     "bestSingle": 42.7,
+     "margin": 12.4
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 60.4,
+     "bestSingle": 47.5,
+     "margin": 12.9
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 58,
+     "bestSingle": 22.7,
+     "margin": 35.3
+    }
+   ]
+  },
+  {
+   "id": "biocrust+dew+mulch",
+   "mechs": [
+    "biocrust",
+    "mulch",
+    "dew"
+   ],
+   "rock": null,
+   "novelty": 84,
+   "problem": [
+    "تثبيت الرمال المتحركة",
+    "التبخر من سطح التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 57.2,
+     "bestSingle": 43.3,
+     "margin": 13.9
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 59.6,
+     "bestSingle": 47.5,
+     "margin": 12.1
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 56,
+     "bestSingle": 22.7,
+     "margin": 33.3
+    }
+   ]
+  },
+  {
+   "id": "biocrust+dew+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "biocrust",
+    "silicate_weathering",
+    "dew"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 69,
+   "problem": [
+    "تثبيت الرمال المتحركة",
+    "نقص المغذيات وضعف بنية التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 57.7,
+     "bestSingle": 43.3,
+     "margin": 14.4
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 59.7,
+     "bestSingle": 46.9,
+     "margin": 12.8
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 41.9,
+     "bestSingle": 21.6,
+     "margin": 20.3
+    },
+    {
+     "t": "gravel_plain",
+     "surv": 54.7,
+     "bestSingle": 45.5,
+     "margin": 9.2
+    }
+   ]
+  },
+  {
+   "id": "amf+dew+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "amf",
+    "silicate_weathering",
+    "dew"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 81,
+   "problem": [
+    "امتصاص الماء والفوسفور",
+    "نقص المغذيات وضعف بنية التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 57.8,
+     "bestSingle": 44.9,
+     "margin": 12.9
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 62.5,
+     "bestSingle": 50,
+     "margin": 12.5
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 58.5,
+     "bestSingle": 28.3,
+     "margin": 30.2
+    }
+   ]
+  },
+  {
+   "id": "amf+compost+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "amf",
+    "compost",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 51,
+   "problem": [
+    "امتصاص الماء والفوسفور",
+    "فقر التربة بالمادة العضوية",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 59.1,
+     "bestSingle": 44.9,
+     "margin": 14.2
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 63.9,
+     "bestSingle": 50,
+     "margin": 13.9
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 55.2,
+     "bestSingle": 28.3,
+     "margin": 26.9
+    }
+   ]
+  },
+  {
+   "id": "biocrust+compost+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "compost",
+    "biocrust",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 52,
+   "problem": [
+    "فقر التربة بالمادة العضوية",
+    "تثبيت الرمال المتحركة",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 60.2,
+     "bestSingle": 43.3,
+     "margin": 16.9
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 62.2,
+     "bestSingle": 46.9,
+     "margin": 15.3
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 40.4,
+     "bestSingle": 21.2,
+     "margin": 19.2
+    }
+   ]
+  },
+  {
+   "id": "biocrust+nurse_plant+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "nurse_plant",
+    "biocrust",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 71,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "تثبيت الرمال المتحركة",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 68.2,
+     "bestSingle": 50.8,
+     "margin": 17.4
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 72.2,
+     "bestSingle": 57.1,
+     "margin": 15.1
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 41.1,
+     "bestSingle": 26,
+     "margin": 15.1
+    }
+   ]
+  },
+  {
+   "id": "amf+dew+mulch",
+   "mechs": [
+    "amf",
+    "mulch",
+    "dew"
+   ],
+   "rock": null,
+   "novelty": 84,
+   "problem": [
+    "امتصاص الماء والفوسفور",
+    "التبخر من سطح التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_inter",
+     "surv": 62.2,
+     "bestSingle": 50,
+     "margin": 12.2
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 62.8,
+     "bestSingle": 28.3,
+     "margin": 34.5
+    }
+   ]
+  },
+  {
+   "id": "amf+silicate_weathering+water_harvest@kf_gabbro_fines",
+   "mechs": [
+    "amf",
+    "water_harvest",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 76,
+   "problem": [
+    "امتصاص الماء والفوسفور",
+    "ضياع مياه الأمطار والسيول",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 55.6,
+     "bestSingle": 44.9,
+     "margin": 10.7
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 66.4,
+     "bestSingle": 50,
+     "margin": 16.4
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 47.7,
+     "bestSingle": 28.3,
+     "margin": 19.4
+    }
+   ]
+  },
+  {
+   "id": "compost+dew+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "compost",
+    "silicate_weathering",
+    "dew"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 66,
+   "problem": [
+    "فقر التربة بالمادة العضوية",
+    "نقص المغذيات وضعف بنية التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 53.3,
+     "bestSingle": 41,
+     "margin": 12.3
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 57.8,
+     "bestSingle": 46.9,
+     "margin": 10.9
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 43.4,
+     "bestSingle": 21.6,
+     "margin": 21.8
+    }
+   ]
+  },
+  {
+   "id": "amf+hydrogel+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "amf",
+    "silicate_weathering",
+    "hydrogel"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 75,
+   "problem": [
+    "امتصاص الماء والفوسفور",
+    "نقص المغذيات وضعف بنية التربة",
+    "ضعف احتفاظ الرمل بالماء"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 69.8,
+     "bestSingle": 28.3,
+     "margin": 41.5
+    }
+   ]
+  },
+  {
+   "id": "dew+hydrogel+mulch",
+   "mechs": [
+    "mulch",
+    "hydrogel",
+    "dew"
+   ],
+   "rock": null,
+   "novelty": 67,
+   "problem": [
+    "التبخر من سطح التربة",
+    "ضعف احتفاظ الرمل بالماء",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 63.1,
+     "bestSingle": 27.9,
+     "margin": 35.2
+    }
+   ]
+  },
+  {
+   "id": "dew+mulch+water_harvest",
+   "mechs": [
+    "water_harvest",
+    "mulch",
+    "dew"
+   ],
+   "rock": null,
+   "novelty": 68,
+   "problem": [
+    "ضياع مياه الأمطار والسيول",
+    "التبخر من سطح التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 49.9,
+     "bestSingle": 42.7,
+     "margin": 7.2
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 50.6,
+     "bestSingle": 22.7,
+     "margin": 27.9
+    }
+   ]
+  },
+  {
+   "id": "hydrogel+mulch+nurse_plant",
+   "mechs": [
+    "nurse_plant",
+    "mulch",
+    "hydrogel"
+   ],
+   "rock": null,
+   "novelty": 82,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "التبخر من سطح التربة",
+    "ضعف احتفاظ الرمل بالماء"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 61.9,
+     "bestSingle": 27.9,
+     "margin": 34
+    }
+   ]
+  },
+  {
+   "id": "biochar+biocrust+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "biochar",
+    "biocrust",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 55,
+   "problem": [
+    "ضعف احتفاظ الرمل بالماء",
+    "تثبيت الرمال المتحركة",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 70.9,
+     "bestSingle": 52.2,
+     "margin": 18.7
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 73.6,
+     "bestSingle": 58.7,
+     "margin": 14.9
+    }
+   ]
+  },
+  {
+   "id": "amf+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "amf",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 72,
+   "problem": [
+    "امتصاص الماء والفوسفور",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 53.6,
+     "bestSingle": 44.9,
+     "margin": 8.7
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 58.6,
+     "bestSingle": 50,
+     "margin": 8.6
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 35.8,
+     "bestSingle": 28.3,
+     "margin": 7.5
+    },
+    {
+     "t": "gravel_plain",
+     "surv": 57.3,
+     "bestSingle": 49.4,
+     "margin": 7.9
+    }
+   ]
+  },
+  {
+   "id": "amf+mulch+nurse_plant",
+   "mechs": [
+    "nurse_plant",
+    "amf",
+    "mulch"
+   ],
+   "rock": null,
+   "novelty": 86,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "امتصاص الماء والفوسفور",
+    "التبخر من سطح التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 60.9,
+     "bestSingle": 28.3,
+     "margin": 32.6
+    }
+   ]
+  },
+  {
+   "id": "dew+mulch",
+   "mechs": [
+    "mulch",
+    "dew"
+   ],
+   "rock": null,
+   "novelty": 79,
+   "problem": [
+    "التبخر من سطح التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 48.6,
+     "bestSingle": 42.7,
+     "margin": 5.9
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 52.9,
+     "bestSingle": 47.5,
+     "margin": 5.4
+    },
+    {
+     "t": "liwa_sabkha",
+     "surv": 42.5,
+     "bestSingle": 22.7,
+     "margin": 19.8
+    }
+   ]
+  },
+  {
+   "id": "dew+pgpr+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "pgpr",
+    "silicate_weathering",
+    "dew"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 80,
+   "problem": [
+    "إجهاد الجفاف والملوحة",
+    "نقص المغذيات وضعف بنية التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 51.2,
+     "bestSingle": 41,
+     "margin": 10.2
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 56.4,
+     "bestSingle": 46.9,
+     "margin": 9.5
+    },
+    {
+     "t": "gravel_plain",
+     "surv": 55.9,
+     "bestSingle": 45.5,
+     "margin": 10.4
+    }
+   ]
+  },
+  {
+   "id": "dew+mulch+nurse_plant",
+   "mechs": [
+    "nurse_plant",
+    "mulch",
+    "dew"
+   ],
+   "rock": null,
+   "novelty": 88,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "التبخر من سطح التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 55.2,
+     "bestSingle": 26,
+     "margin": 29.2
+    }
+   ]
+  },
+  {
+   "id": "pgpr+silicate_weathering+water_harvest@kf_gabbro_fines",
+   "mechs": [
+    "pgpr",
+    "water_harvest",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 75,
+   "problem": [
+    "إجهاد الجفاف والملوحة",
+    "ضياع مياه الأمطار والسيول",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 48.7,
+     "bestSingle": 41,
+     "margin": 7.7
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 61,
+     "bestSingle": 48.1,
+     "margin": 12.9
+    },
+    {
+     "t": "gravel_plain",
+     "surv": 53.5,
+     "bestSingle": 45.5,
+     "margin": 8
+    }
+   ]
+  },
+  {
+   "id": "amf+dew+nurse_plant",
+   "mechs": [
+    "nurse_plant",
+    "amf",
+    "dew"
+   ],
+   "rock": null,
+   "novelty": 84,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "امتصاص الماء والفوسفور",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 56.2,
+     "bestSingle": 28.3,
+     "margin": 27.9
+    }
+   ]
+  },
+  {
+   "id": "mulch+pgpr+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "pgpr",
+    "mulch",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 82,
+   "problem": [
+    "إجهاد الجفاف والملوحة",
+    "التبخر من سطح التربة",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 56.1,
+     "bestSingle": 42.7,
+     "margin": 13.4
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 60.6,
+     "bestSingle": 47.5,
+     "margin": 13.1
+    }
+   ]
+  },
+  {
+   "id": "nurse_plant+pgpr+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "nurse_plant",
+    "pgpr",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 82,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "إجهاد الجفاف والملوحة",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 75.3,
+     "bestSingle": 50.9,
+     "margin": 24.4
+    }
+   ]
+  },
+  {
+   "id": "amf+nurse_plant+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "nurse_plant",
+    "amf",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 83,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "امتصاص الماء والفوسفور",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 49.4,
+     "bestSingle": 28.3,
+     "margin": 21.1
+    }
+   ]
+  },
+  {
+   "id": "dew+mulch+pgpr",
+   "mechs": [
+    "pgpr",
+    "mulch",
+    "dew"
+   ],
+   "rock": null,
+   "novelty": 83,
+   "problem": [
+    "إجهاد الجفاف والملوحة",
+    "التبخر من سطح التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 53.3,
+     "bestSingle": 42.7,
+     "margin": 10.6
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 57.4,
+     "bestSingle": 47.5,
+     "margin": 9.9
+    }
+   ]
+  },
+  {
+   "id": "pgpr+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "pgpr",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 70,
+   "problem": [
+    "إجهاد الجفاف والملوحة",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 47.3,
+     "bestSingle": 41,
+     "margin": 6.3
+    },
+    {
+     "t": "liwa_inter",
+     "surv": 53.1,
+     "bestSingle": 46.9,
+     "margin": 6.2
+    },
+    {
+     "t": "gravel_plain",
+     "surv": 51.7,
+     "bestSingle": 45.5,
+     "margin": 6.2
+    }
+   ]
+  },
+  {
+   "id": "mulch+nurse_plant+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "nurse_plant",
+    "mulch",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 87,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "التبخر من سطح التربة",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 40.8,
+     "bestSingle": 26,
+     "margin": 14.8
+    }
+   ]
+  },
+  {
+   "id": "dew+nurse_plant+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "nurse_plant",
+    "silicate_weathering",
+    "dew"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 85,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "نقص المغذيات وضعف بنية التربة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 40.5,
+     "bestSingle": 26,
+     "margin": 14.5
+    }
+   ]
+  },
+  {
+   "id": "biocrust+dew+nurse_plant",
+   "mechs": [
+    "nurse_plant",
+    "biocrust",
+    "dew"
+   ],
+   "rock": null,
+   "novelty": 84,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "تثبيت الرمال المتحركة",
+    "شح مياه الري"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 39.6,
+     "bestSingle": 26,
+     "margin": 13.6
+    }
+   ]
+  },
+  {
+   "id": "compost+nurse_plant+silicate_weathering@kf_gabbro_fines",
+   "mechs": [
+    "nurse_plant",
+    "compost",
+    "silicate_weathering"
+   ],
+   "rock": "kf_gabbro_fines",
+   "novelty": 68,
+   "problem": [
+    "نفوق الشتلات في سنتها الأولى",
+    "فقر التربة بالمادة العضوية",
+    "نقص المغذيات وضعف بنية التربة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_sabkha",
+     "surv": 39,
+     "bestSingle": 26,
+     "margin": 13
+    }
+   ]
+  },
+  {
+   "id": "biochar+biocrust",
+   "mechs": [
+    "biochar",
+    "biocrust"
+   ],
+   "rock": null,
+   "novelty": 69,
+   "problem": [
+    "ضعف احتفاظ الرمل بالماء",
+    "تثبيت الرمال المتحركة"
+   ],
+   "deploy": [
+    {
+     "t": "liwa_dune",
+     "surv": 62.3,
+     "bestSingle": 52.2,
+     "margin": 10.1
+    }
+   ]
+  }
+ ]
+}

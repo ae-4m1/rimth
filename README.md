@@ -1,141 +1,207 @@
 # rimth
 
-**Autonomous Physics-Governed Desert Afforestation Digital Twin for Liwa, UAE**
+**Physics-governed desert afforestation digital twin for Liwa, UAE, with a NEAT neuroevolution controller, a GPU screening worker, and a map-based planning dashboard (TestRimth).**
 
-> **Status: Early Stage — Actively Under Development**
-> Part 1: Core Physics & Architecture · Part 2: Engineered Masterplan & Phased Anti-Desertification Logic · version `v0.2.0-alpha`
-> APIs, file layout and parameter values will change. Not ready for operational use.
+> **Status: research prototype.** Scope is restricted to the Liwa / Mzaira'a sector (a 16 x 16 km grid at 100 m resolution).
+> All parameter values are model calibrations and literature estimates, not field measurements. Results are exploratory.
 
 ---
 
-## Project Overview
+## Contents
 
-Liwa, on the northern edge of the Rub' al Khali, sits among some of the tallest mobile dunes on Earth. Planting there often relies on fixed irrigation calendars and generic rules. These tend to fail in three ways:
+1. [Overview](#overview)
+2. [What is in this repository](#what-is-in-this-repository)
+3. [TestRimth: the primary dashboard](#testrimth-the-primary-dashboard)
+4. [Liwa physics engine](#liwa-physics-engine)
+5. [NEAT neuroevolution and the generation 8093 champion](#neat-neuroevolution-and-the-generation-8093-champion)
+6. [GPU worker architecture](#gpu-worker-architecture)
+7. [Verification gate and simulation receipts](#verification-gate-and-simulation-receipts)
+8. [Data sources and the DEM GeoTIFF](#data-sources-and-the-dem-geotiff)
+9. [Getting started](#getting-started)
+10. [Configuration](#configuration)
+11. [Python engine (src/)](#python-engine-src)
+12. [Repository layout](#repository-layout)
+13. [Roadmap](#roadmap)
+14. [Assumptions and limitations](#assumptions-and-limitations)
 
-- **Water is wasted** in cool months and runs short in summer heat waves.
-- **Salt builds up** in the root zone when brackish groundwater is used without leaching.
-- **Seedlings are buried or sand-blasted** where dunes are still mobile.
+## Overview
 
-**rimth** takes a different approach. Every planting, irrigation and water-network decision is tested in a simulation governed by physical conservation laws (water mass, salt mass, sand flux, hydraulic energy) before it is trusted. The long-term goal is an autonomous controller that *learns* management strategies inside this physics, rather than following static rules.
+Liwa, on the northern edge of the Rub' al Khali, sits among some of the tallest mobile dunes on Earth. Planting there fails for three recurring reasons:
 
-## Problem Statement
+- **Sand:** seedlings are buried or sand-blasted where dunes are still mobile.
+- **Salt:** brackish groundwater builds salt in the root zone without leaching.
+- **Water:** fixed irrigation calendars waste water in cool months and run short in heat waves.
 
-- Desertification and dune encroachment threaten roads, farms and settlements around Liwa.
-- Groundwater is deep, limited and often saline, so every litre and every dS/m matters.
-- Field trials are slow (years) and expensive; a credible digital twin lets strategies be compared first.
+rimth tests every planting decision in a simulation before anything is recommended. A neural network chooses species, density, timing and irrigation for each site inside a physics engine. Thousands of climate, soil and crisis scenarios then stress-test the result. Every number shown to a user comes from a stored simulation receipt; the language model only narrates.
 
-## Planned System Architecture
+## What is in this repository
 
-The system is designed as three modular layers:
-
-```mermaid
-flowchart TB
-    subgraph L3["3. Geospatial Web Digital Twin Interface  (planned / WIP)"]
-        UI["Interactive map · timeline · decision log"]
-    end
-    subgraph L2["2. Evolutionary Neural Decision Controller  (planned / WIP)"]
-        NEAT["NEAT population · speciation · fitness evaluation"]
-    end
-    subgraph L1["1. Biophysical & Hydraulic Simulation Engine  (Milestone 1)"]
-        SW["Soil water balance"]
-        SA["Salinity mass balance"]
-        SD["Bagnold sand transport"]
-        HY["Darcy-Weisbach hydraulics"]
-        ENV["Terrain & climate configuration (stubs)"]
-    end
-    ENV --> SW & SA & SD & HY
-    L1 -- "sensors: water, salt, drift, weather, budget" --> L2
-    L2 -- "decisions: plant, irrigate, leach, fence, route pipes" --> L1
-    L1 -- "state & metrics" --> L3
-```
-
-ASCII view:
-
-```
-+-----------------------------------------------------------+
-| 3. Geospatial Web Digital Twin Interface      [planned]   |
-+-----------------------------^-----------------------------+
-                              | state / metrics
-+-----------------------------+-----------------------------+
-| 2. Evolutionary Neural Decision Controller    [planned]   |
-+--------------+------------------------------^-------------+
-     decisions |                              | sensors
-+--------------v------------------------------+-------------+
-| 1. Biophysical & Hydraulic Simulation Engine  [Milestone 1]|
-|    soil water | salinity | sand transport | hydraulics     |
-|    terrain & climate configuration (stubs)                 |
-+-----------------------------------------------------------+
-```
-
-See [`docs/architecture.md`](docs/architecture.md) for the full blueprint.
-
-## Part 2: Engineered Masterplan & Phased Anti-Desertification Logic
-
-Part 1 gives the physics. Part 2 decides **where** water infrastructure and planting go, and **in what order**. It lives in `src/planning/`.
-
-**Hydraulic topology** (`topology.py`): every network is a clean spine-and-branch tree.
-- Wells are at least **1,500 m** apart, so drawdown cones do not overlap. A new well inside that radius is refused, and a branch is laid from the network instead.
-- Each new demand point links to exactly **one** node: the nearest node that passes every rule.
-- A node takes at most **3 pipes**, as a T junction.
-- No two pipes may cross.
-- No branch may leave a node at an angle under **30°**.
-- A demand point within 300 m of an existing node reuses that node as a tap point.
-
-`metrics()` reports irrigated **hectares per km of pipe**, crossings, redundant lines, cycles, sharp angles and spacing violations.
-
-**Phased planning, A → B → C** (`phasing.py`), laid out per sector in a wind-aligned frame:
-
-| Phase | What happens | Gate to the next phase |
+| Path | Component | Language |
 |---|---|---|
-| **A: infrastructure first** | 2–3 wells, 2 km apart, on one main spine perpendicular to the wind; tap points every 500 m; isolation valves between wells; a central nursery. **No planting.** | All wells drilled, all taps built, nursery placed |
-| **B: windbreak belts** | Pioneer rows (rimth / *Haloxylon*, *Panicum*, *Calligonum* + palm-frond fencing) **upwind** of the spine, against mobile dunes. Ghaf or Samr trees are refused on unstabilised sand. | ≥ 6 belt cells stabilised (≥ 1 year, ≥ 3 % cover), and ≥ 85 % water delivery along the spine |
-| **C: sheltered infill** | Corridor and orchard trees **downwind**, only where an established belt lies upwind **and** water has arrived by pipe. | – |
+| `web/testrimth/` | **TestRimth**, the primary planning dashboard (served at `kfntest.com/testrimth`): HTTP server, job pipeline, map UI, place resolver, verification gate | Node.js 18, no npm dependencies |
+| `web/testrimth/snap/` | Sandbox snapshot of the Liwa physics engine, the NEAT implementation and the trained champion (generation 8093) | Node.js |
+| `web/testrimth/public/gpu/worker.py` | Standalone GPU screening worker (RTX-class CUDA GPU, runs entirely in RAM) | Python 3 + PyTorch |
+| `web/rimth/` | Public landing page (served at `kfntest.com/rimth`) | Static HTML/JS |
+| `src/` | Python biophysical and planning engine (Parts 1 and 2: soil water, salinity, sand transport, hydraulics, network topology, phasing) | Python 3 |
+| `docs/` | Architecture documentation | Markdown |
 
-**Shaped masterplan score** (`scoring.py`): a smooth multi-criteria signal for training planning controllers. Decision outputs pass through a soft ramp (0 at 0.3, 1 at 0.7), so a borderline mistake is partly penalised rather than ignored:
+## TestRimth: the primary dashboard
+
+TestRimth is a chat-plus-map planner. A user either draws a zone on the satellite map (circle, square grid, hex grid, free polygon) or types a request. Requests can name a place:
+
+- a named road, for example "Sheikha Salama Road";
+- the whole sector's road network ("Liwa roads");
+- a locality's roads ("Mzaira'a roads").
+
+The system then frames the zone, runs the pipeline and returns a verified plan.
+
+### Request routing
+
+- **Spatial execution by default.** Mentioning a road, street or zone frames it and runs the full simulation without asking for confirmation. Purely informational questions (what, why, how, how many) get a text answer instead.
+- **Locality boundaries.** "Roads of Mzaira'a" resolves to a locality polygon, clips the roads to it, then classifies and studies them:
+  - **Polygon:** the OpenStreetMap administrative boundary (relation 13251501) intersected with the settlement cluster. The cluster is buildings plus residential land use with a 300 m morphological closing, about 10.7 km2.
+  - **Clipping:** only road segments inside the polygon are kept. Plots outside it are rejected, so corridors never spill into the surrounding desert or neighbouring localities.
+  - **Outside names:** localities outside the simulated sector receive an explicit refusal instead of invented numbers.
+- **Multi-corridor road networks.** Main roads are split into 400 m segments and each segment is classified from the engine's upwind Fryberger drift index and dune share:
+  - **exposed** segments get an upwind dune-protection corridor;
+  - **sheltered** segments get a roadside beautification corridor (flowering front tier, shade trees behind);
+  - **blocked** segments (farms, buildings) are skipped.
+
+  Representative segments (P1..P4) are studied together in one job, in a mixed mode. Placement respects farms, buildings, road clearance and 30 m junction sightlines.
+
+### Job pipeline
 
 ```
-score = 0.25·eff + 0.20·belt + 0.30·shelter + 0.15·conn + 0.10·topo
-        − 0.35·unstab − 0.30·exposed − 0.25·viol            (clamped to [−1, 1])
+request -> zone points (strict clipping, canopy and infrastructure buffers)
+        -> Stage 1  GPU: all species configurations x short scenarios (2 years)
+        -> Stage 2  GPU: top 16 x 1000 full scenarios (5 years), ranking only
+        -> Stage 3  server: finalists x stratified scenarios with the full engine
+        -> Stage 4  server: ground preparation comparison (direct, bio-binder spray, frond fence, hybrid)
+        -> Stage 5  server: live 16-day forecast track + historical analogue years
+        -> receipt -> verification gate -> report (language model narrates verified numbers only)
 ```
 
-| Term | Meaning |
-|---|---|
-| `eff` | Hydraulic efficiency: ha per km vs a 2 ha/km reference |
-| `belt` | Pioneer belts on the strongest-drift upwind cells |
-| `shelter` | Watered, sheltered infill, unlocked progressively as the belts establish |
-| `conn` | Share of plantings served by pipe |
-| `topo` | Clean network growth |
-| `unstab` | Penalty: trees on mobile sand |
-| `exposed` | Penalty: unsheltered infill |
-| `viol` | Penalty: spacing or single-link violations |
+- **Multi-corridor fast mode.** For road networks with a GPU stage 2, the finalists are ranked on the GPU in one batch covering all corridors. The server then verifies only the single winning configuration, on 16 stratified scenarios.
+- **Caching.** Deterministic results (zone points, calibration probes) are cached, and the most common locality is pre-warmed at startup.
 
-## Repository Layout
+### Seedling layout
+
+Seedling positions inside each 50 x 50 m plot sit on an exact geodesic lattice:
+
+- `d_lat = spacing_m / 111320`, `d_lon = spacing_m / (111320 cos(lat))`;
+- along-row and cross-row spacing equal the reported spacing, and the spacing is never shrunk to fit more points;
+- offsets are stored in centimetres;
+- map dots use a zoom-adaptive true ground radius, with a minimum of 2.5 px.
+
+### Report
+
+The report has three sections: recommendation, summary cards, and application method. Technical details sit behind an expandable panel.
+
+### Voice
+
+Optional voice mode uses ElevenLabs for speech-to-text and text-to-speech. Language is detected automatically, and the assistant replies in the speaker's language. The API key is read from a server-side file and never reaches the browser.
+
+## Liwa physics engine
+
+The engine (`web/testrimth/snap/liwa/env.js` with `plants.js`, `species.js`, `plugins.js`, `strategies.js`) simulates daily physics for every planted batch over five years:
+
+- **Terrain:** a 100 m grid built from real elevation, OpenStreetMap and a groundwater lens model (`build_grid.js`):
+  - interdune sabkha with shallow, very saline water;
+  - flanks with a fresher, deeper lens;
+  - crests with deep dry sand.
+- **Sand drift:** drift potential from hourly ERA5 winds, expressed as a **Fryberger drift index**. Burial applies on lee faces and root exposure on windward faces and crests. Vegetation and palm-frond fences reduce local drift, and stabilised sites protect sites downwind of them.
+- **Water and salt:** a two-layer sandy soil with low field capacity and fast infiltration, plus a deep moisture store reached by deep-rooted natives. Capillary salt rise operates in sabkha, and leaching pulses remove salt.
+- **Plant intelligence:** each species has a small neural policy controlling stomata, growth allocation and a stress signal; the manager network senses these alarms.
+- **Phasing:** dune stabilisation first, then shade trees. Shade and cooling rewards for Ghaf and Samr unlock only on stabilised dunes.
+- **Sandbox additions (declared assumptions, not part of the champion's training):**
+  - biodegradable bio-binder spray;
+  - flowering roadside species;
+  - a low-salinity drip sub-line;
+  - a seasonal planting calendar.
+
+Note: the separate Python engine in `src/physics/sand_transport.py` implements a Bagnold-type flux for its own unit-tested module. The dashboard engine uses the Fryberger drift index described above.
+
+## NEAT neuroevolution and the generation 8093 champion
+
+- `snap/src/neat.js` is a dependency-free implementation of NeuroEvolution of Augmenting Topologies (Stanley and Miikkulainen, 2002). It includes speciation, historical innovation numbers, structural mutations, injected sense and decision nodes, and grace periods for young hidden cells.
+- `snap/liwa/data/brain.json` stores the trained population state and the hall-of-fame champion. Generation **8093**, environment `liwa_desert_v1`, is the champion used by TestRimth. Every receipt records the genome's SHA-256 hash.
+- `snap/src/brainenv*.js`, `sim.js`, `physics.js` and `nn.js` hold the training environments, the shared tree physics and a hand-written MLP with Adam.
+- `snap/liwa/strategies.js` and `plugins.js` add a sandboxed layer of evolved formulas and physics plugins. Formulas are parsed into a validated AST from a whitelisted mini-language, so no free JavaScript is ever executed.
+
+## GPU worker architecture
 
 ```
-rimth/
-├── README.md
-├── requirements.txt
-├── docs/
-│   └── architecture.md        # planned system blueprint
-├── src/
-│   ├── physics/               # Milestone 1: implemented equations
-│   │   ├── soil_water.py      # root-zone water bucket (FAO-56 demand)
-│   │   ├── salinity.py        # salt mass balance + FAO leaching requirement
-│   │   ├── sand_transport.py  # Bagnold flux, threshold, vegetation sheltering
-│   │   └── hydraulics.py      # Darcy-Weisbach / Swamee-Jain, emitter law, pump energy
-│   ├── planning/              # Part 2: engineered masterplan
-│   │   ├── topology.py        # spine-and-branch rules, 1,500 m well spacing, network metrics
-│   │   ├── phasing.py         # Phase A -> B -> C sectors, wind frame, planting gate
-│   │   └── scoring.py         # shaped multi-criteria masterplan score
-│   ├── environment/           # Liwa terrain & climate configuration (stubs)
-│   ├── controller/            # NEAT decision controller (placeholder)
-│   └── interface/             # web map interface (placeholder)
-└── tests/
-    ├── test_physics.py
-    └── test_planning.py
+Windows PC (RTX 5060)                       Server (2 cores)
+-------------------------------             ------------------------------------------
+python -B -  (script piped from server)     GET  /testrimth/gpu/worker.py
+CUDA_CACHE_DISABLE=1                        long-poll job queue (X-Worker version header)
+stateless, RAM only, 0 files written  <---> task: sites, species, configs, scenarios, weather
+stage 1 + stage 2 ranking (float16)         validates shape, ranges and selection rule
+returns scores only                         full-engine verification, receipts, report
 ```
 
-## Getting Started
+- **In-memory only.** The worker is piped into `python -B -` with `CUDA_CACHE_DISABLE=1` and `PYTHONDONTWRITEBYTECODE=1`. It writes no files on the PC.
+- **Ranking only.** The worker returns rankings, never final numbers. The server rejects malformed or inconsistent results and falls back to the CPU.
+- **Authentication.** The worker authenticates with a per-installation token. The server generates it on first start in `web/testrimth/data/gpu_token`; that file is not committed.
+
+Example launch (PowerShell, token and host are placeholders):
+
+```powershell
+$env:CUDA_CACHE_DISABLE="1"; $env:PYTHONDONTWRITEBYTECODE="1"
+$env:TR_BASE="https://your-host/testrimth"; $env:TR_TOKEN="<worker token>"
+(irm "https://your-host/testrimth/gpu/worker.py") | python -B -
+```
+
+## Verification gate and simulation receipts
+
+Every job produces a `simulation_receipt` with a checksum. Before anything reaches the UI, the gate re-checks the receipt:
+
+- marker and metric consistency;
+- row and irrigation tables;
+- the existing-canopy rule (at most 2% canopy around each plot);
+- ground-preparation quantities;
+- seedling layout:
+  - pitch equals the engine spacing;
+  - every seedling lies within 48.5 m of its plot centre;
+  - every seedling is inside the drawn or locality boundary;
+  - every seedling is outside building, road and sightline buffers.
+
+A failed gate returns no result rather than an unverified one. Receipts are stored locally in `web/testrimth/data/receipts/` and are not committed.
+
+## Data sources and the DEM GeoTIFF
+
+| Data | Source | Licence | Committed |
+|---|---|---|---|
+| Roads, buildings, farms, locality boundary | OpenStreetMap (Overpass extract, Nominatim boundary) | ODbL 1.0 | Yes (`snap/liwa/data/raw/osm.json`, `data/localities.json`) |
+| Hourly weather, drift potential | ERA5 via Open-Meteo | CC BY 4.0 | Yes (`snap/liwa/data/raw/`) |
+| Elevation grid (100 m) | SRTM 30 m via OpenTopoData | Public domain | Yes (`snap/liwa/data/grid.json`) |
+| Existing canopy (10 m) | Sentinel-2 NDVI median + ESA WorldCover 2021 | Copernicus / CC BY 4.0 | Derived only (`data/canopy/`) |
+| Crest and slope model (30 m) | Copernicus DEM GLO-30 | Copernicus licence | Derived only (`data/dem/cop30_sector.f32`) |
+
+The raw Copernicus GLO-30 tile (about 48 MB) is **not committed**. To regenerate the derived sector grid:
+
+```bash
+cd web/testrimth
+curl -o data/dem/cop30_N23_E053.tif \
+  https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N23_00_E053_00_DEM/Copernicus_DSM_COG_10_N23_00_E053_00_DEM.tif
+node tools/dem_extract.js     # writes data/dem/cop30_sector.f32 and cop30_sector.json
+```
+
+## Getting started
+
+**Dashboard (Node.js 18 or later, no npm install needed):**
+
+```bash
+cd web/testrimth
+cp ../../.env.example .env      # optional; fill in only what you use
+PORT=8399 node server.js        # serves http://127.0.0.1:8399/
+```
+
+The sandbox loads the champion and baseline on startup (about one minute on a two-core server). Without a GPU worker, every stage runs on the server CPU, which is slower but complete.
+
+**GPU worker:** see [GPU worker architecture](#gpu-worker-architecture). It requires Python 3 with PyTorch and CUDA.
+
+**Python engine:**
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -143,34 +209,86 @@ pip install -r requirements.txt
 pytest -q
 ```
 
-Parts 1 and 2 use only the Python standard library (plus `pytest` for tests).
+## Configuration
 
-## Progress & Roadmap
+Copy `.env.example` and set only the values you need:
 
-- [x] Initial repository setup and modular project structure
-- [x] Root-zone soil water balance
-- [x] Salinity mass balance and FAO leaching requirement
-- [x] Bagnold aeolian sand transport with vegetation sheltering
-- [x] Darcy-Weisbach pipe hydraulics, emitter pressure law and pump energy
-- [x] Unit tests for the core equations
-- [x] **Part 2:** spine-and-branch hydraulic topology (1,500 m well spacing, ≤ 3 pipes per node, no crossings, ≥ 30° branches)
-- [x] **Part 2:** phased A → B → C afforestation planner (infrastructure first, upwind pioneer belts, sheltered infill)
-- [x] **Part 2:** shaped masterplan score (ha/km efficiency, shelterbelts, succession penalties)
-- [ ] **In progress:** Liwa terrain grid (DEM, land class, groundwater) and climate forcing
-- [ ] **In progress:** pipe network (tree) solver with booster stations and storage tanks
-- [ ] **Upcoming:** evolutionary neural controller (NEAT) integration
-- [ ] **Upcoming:** geospatial web map visualisation
-- [ ] **Upcoming:** multi-year climate stress-testing (hottest / driest windows)
-- [ ] **Upcoming:** calibration against field observations
+- `GROQ_API_KEY`: the language-model narrator. Without it, a grounded deterministic reply is used.
+- `PORT`: the dashboard port.
+- `TR_*`: optional scenario budgets.
 
-## Assumptions & Limitations
+Two files are created at runtime and must never be committed:
 
-All parameter values are literature-typical defaults chosen for sandy desert soils. They are **not** calibrated field measurements. Results from this alpha should be treated as exploratory.
+- `web/testrimth/data/gpu_token`: generated automatically.
+- `web/testrimth/data/elevenlabs_key`: optional; place the ElevenLabs key here to enable voice.
 
-## Contributing
+## Python engine (src/)
 
-The project is at an early stage. Issues and discussion on the physics formulations are welcome.
+The Python package is an independent, unit-tested engine for the same problem.
+
+**Part 1, physics (`src/physics/`):**
+- root-zone soil water balance (FAO-56 demand);
+- salinity mass balance and FAO leaching requirement;
+- Bagnold-type aeolian sand transport with vegetation sheltering;
+- Darcy-Weisbach / Swamee-Jain pipe hydraulics, emitter law and pump energy.
+
+**Part 2, planning (`src/planning/`):**
+- **Spine-and-branch hydraulic topology:** wells at least 1,500 m apart, at most 3 pipes per node, no crossings, branches at 30 degrees or more.
+- **Phased A -> B -> C masterplan:**
+  - A: infrastructure first;
+  - B: upwind pioneer windbreak belts;
+  - C: sheltered infill once belts are established and water has arrived.
+- **Shaped multi-criteria score:** combines hectares per km of pipe, shelterbelts and succession penalties.
+
+See [`docs/architecture.md`](docs/architecture.md) for the Python blueprint, and [`docs/testrimth-architecture.md`](docs/testrimth-architecture.md) for the dashboard, engine, NEAT and GPU architecture.
+
+## Repository layout
+
+```
+rimth/
+├── README.md
+├── .env.example
+├── requirements.txt
+├── docs/
+│   ├── architecture.md              # Python engine blueprint
+│   └── testrimth-architecture.md    # dashboard, Liwa engine, NEAT, GPU worker
+├── src/                             # Python engine (physics, planning, stubs)
+├── tests/                           # Python unit tests
+└── web/
+    ├── rimth/                       # landing page (static)
+    └── testrimth/
+        ├── server.js                # HTTP server, router, job queue, gate, voice proxy
+        ├── evaluator.js             # sandbox worker: zones, configs, stages, receipts, layouts
+        ├── places.js                # place gazetteer, road networks, locality boundaries
+        ├── osm.js                   # roads, buildings, farms, clearance rules
+        ├── tools/dem_extract.js     # GLO-30 GeoTIFF -> sector Float32 grid
+        ├── data/                    # derived DEM, canopy rasters, localities.json
+        ├── public/                  # map UI (index.html), Leaflet, brand, gpu/worker.py
+        └── snap/
+            ├── liwa/                # Liwa engine, species, strategies, plugins, data, champion
+            └── src/                 # NEAT, MLP, shared physics, training environments
+```
+
+## Roadmap
+
+- [x] Liwa physics engine with Fryberger drift, groundwater lens, salinity and plant policies
+- [x] NEAT neuroevolution with the generation 8093 champion
+- [x] RTX GPU screening worker (RAM-only) with server-side verification and CPU fallback
+- [x] Map dashboard with drawn zones, named roads, road networks and locality boundaries
+- [x] Verification gate, simulation receipts and exact seedling geometry
+- [x] Python Parts 1 and 2 (physics and phased planning)
+- [ ] **Future work: aesthetic point-cloud pipeline.** Generate 3D tree point clouds per species and growth stage. Use them to train an aesthetic layout objective with NEAT, scoring visual rhythm, canopy continuity and roadside composition. Render the planted corridors in 3D. Not implemented yet.
+- [ ] Faster server verification (the two-core server is the bottleneck in multi-corridor mode)
+- [ ] Calibration against field observations from Liwa plantings
+- [ ] Additional localities beyond the Mzaira'a sector
+
+## Assumptions and limitations
+
+- The engine covers the Mzaira'a sector of Liwa only. Requests outside it are refused rather than extrapolated.
+- Species parameters, costs and the sandbox additions are estimates and declared assumptions, not field measurements.
+- Road width is not tagged in the OpenStreetMap extract; it is estimated from lanes or road class.
+- The language model never produces coordinates or numbers; all figures come from the receipt.
 
 ## License
 
-To be decided before the first public release.
+To be decided. Third-party data keeps its own licence (see [Data sources](#data-sources-and-the-dem-geotiff)).

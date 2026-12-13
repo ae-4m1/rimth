@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مشروع رِمْث — Rimth Project</title>
+<link rel="icon" href="/rimth/brand/favicon.ico?v=2" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/rimth/brand/favicon-32.png?v=2">
+<link rel="apple-touch-icon" href="/rimth/brand/apple-touch-icon.png?v=2">
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600;700&amp;family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0E13}
+html{scroll-behavior:smooth}
+a{color:#E8C27A}a:hover{color:#F5DBA6}
+.rm-root{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif}
+.rm-display{font-family:"Reem Kufi","IBM Plex Sans Arabic",sans-serif}
+.rm-root *{box-sizing:border-box}
+.rm-navlink{color:#CFC6B4;text-decoration:none;font-size:15px;padding:10px 4px;transition:color .2s}
+.rm-navlink:hover{color:#F3ECDD}
+.rm-lang{cursor:pointer;transition:background .2s,border-color .2s}
+.rm-lang:hover{background:rgba(232,194,122,.14);border-color:rgba(232,194,122,.6)}
+.rm-pill{cursor:pointer;transition:background .25s,color .25s,border-color .25s,box-shadow .25s}
+.rm-pill:hover{border-color:rgba(232,194,122,.55)}
+.rm-pill-on{background:linear-gradient(135deg,#E8C27A,#C99A45);color:#14110B;border-color:#E8C27A;box-shadow:0 0 24px rgba(232,194,122,.35)}
+.rm-pill-off{background:rgba(255,255,255,.04);color:#E9E1D0;border-color:rgba(255,255,255,.14)}
+.rm-glass{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.rm-card{transition:transform .35s ease,border-color .35s ease,box-shadow .35s ease}
+.rm-card:hover{transform:translateY(-6px);border-color:rgba(232,194,122,.5);box-shadow:0 24px 60px rgba(0,0,0,.45),0 0 40px rgba(232,194,122,.12)}
+.rm-cta{animation:rmPulse 3.2s ease-in-out infinite;transition:transform .25s ease}
+.rm-cta:hover{transform:translateY(-3px) scale(1.02);color:#FFFFFF}
+@keyframes rmPulse{0%,100%{box-shadow:0 0 0 1px rgba(232,194,122,.7),0 0 28px rgba(31,181,122,.45),0 0 70px rgba(232,194,122,.18)}50%{box-shadow:0 0 0 1px rgba(232,194,122,1),0 0 44px rgba(31,181,122,.7),0 0 110px rgba(232,194,122,.32)}}
+.rm-scroll{animation:rmBob 2.4s ease-in-out infinite}
+@keyframes rmBob{0%,100%{transform:translateY(0)}50%{transform:translateY(8px)}}
+.rm-p{position:absolute;width:3px;height:3px;border-radius:50%;background:#F1D9A4;opacity:0;animation:rmDrift linear infinite}
+@keyframes rmDrift{0%{transform:translateX(0) translateY(0);opacity:0}12%{opacity:.75}85%{opacity:.5}100%{transform:translateX(-520px) translateY(-60px);opacity:0}}
+.rm-streak{position:absolute;height:1px;background:linear-gradient(90deg,transparent,rgba(241,217,164,.45),transparent);animation:rmWind linear infinite;opacity:0}
+@keyframes rmWind{0%{transform:translateX(30vw);opacity:0}20%{opacity:.6}100%{transform:translateX(-60vw);opacity:0}}
+.rm-dune1{animation:rmSway 18s ease-in-out infinite alternate}
+.rm-dune2{animation:rmSway 26s ease-in-out infinite alternate-reverse}
+@keyframes rmSway{0%{transform:translateX(0)}100%{transform:translateX(-24px)}}
+.rm-title{animation:rmRise 1.4s cubic-bezier(.2,.7,.2,1) both}
+.rm-sub{animation:rmRise 1.4s .25s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rmRise{0%{opacity:0;transform:translateY(24px)}100%{opacity:1;transform:translateY(0)}}
+[dir="rtl"] .rm-arrow{transform:scaleX(-1)}
+@media (max-width:720px){.rm-nav{display:none}}
+@media (prefers-reduced-motion:reduce){.rm-p,.rm-streak,.rm-dune1,.rm-dune2,.rm-cta,.rm-scroll,.rm-title,.rm-sub{animation:none}.rm-p,.rm-streak{display:none}}
+</style>
+</helmet>
+<div class="rm-root" dir="{{dir}}" lang="{{lang}}" style="width: 100%; min-height: 100vh; background: #0B1220; color: #F3ECDD; overflow: hidden; position: relative">
+
+<div aria-hidden="true" style="position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #0B1220">
+<video ref="{{bgRef}}" src="./assets/bb96005382a8d20b1c34fd5868d59878.mp4" poster="./assets/0e5a6396afe57f64f6cf315d0c760534.jpg" muted="muted" playsinline="playsinline" preload="auto" tabindex="-1" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block"></video>
+<div style="position: absolute; inset: 0; background: radial-gradient(ellipse 80% 70% at 50% 50%, rgba(8,11,16,.38) 0%, rgba(8,11,16,.72) 100%)"></div>
+</div>
+
+<header style="position: absolute; top: 0; left: 0; right: 0; z-index: 20; padding: 22px clamp(20px, 4vw, 56px); display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap">
+<a href="#top" style="display: flex; align-items: center; gap: 12px; text-decoration: none; color: #F3ECDD">
+<img src="/rimth/brand/rimth-logo-128.png?v=2" alt="" width="46" height="46" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))">
+<span class="rm-display" style="font-size: 22px; font-weight: 700; letter-spacing: 0.01em">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">رِمْث</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Rimth</sc-if>
+</span>
+</a>
+<nav class="rm-nav" style="display: flex; align-items: center; gap: 28px">
+<a class="rm-navlink" href="#showcase"><sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">العرض المرئي</sc-if><sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Showcase</sc-if></a>
+<a class="rm-navlink" href="#founders"><sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">المؤسسون</sc-if><sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Founders</sc-if></a>
+</nav>
+<button class="rm-lang" type="button" onClick="{{toggleLang}}" aria-label="{{langLabel}}" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(232,194,122,.35); background: rgba(10,14,19,.55); color: #F3ECDD; font: inherit; font-size: 15px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E8C27A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"></path></svg>
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}"><span lang="en">English</span></sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}"><span lang="ar">العربية</span></sc-if>
+</button>
+</header>
+
+<section id="top" style="position: relative; height: clamp(640px, 100vh, 960px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 120px 24px 200px; background: linear-gradient(180deg, rgba(8,11,16,.35) 0%, rgba(8,11,16,.15) 60%, rgba(8,11,16,.55) 100%); isolation: isolate">
+
+<svg aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0; width: 100%; height: 100%; z-index: -3; opacity: .55">
+<g fill="none" stroke="rgba(232,194,122,.10)" stroke-width="1">
+<path d="M-50 210 C 220 150, 420 260, 720 200 S 1200 150, 1500 230"></path>
+<path d="M-50 250 C 230 190, 430 300, 720 240 S 1210 190, 1500 270"></path>
+<path d="M-50 290 C 240 230, 440 340, 720 280 S 1220 230, 1500 310"></path>
+<path d="M-50 330 C 250 275, 450 380, 720 322 S 1230 270, 1500 350"></path>
+<path d="M-50 372 C 260 320, 460 420, 720 364 S 1240 312, 1500 392"></path>
+<path d="M-50 414 C 270 366, 470 460, 720 406 S 1250 356, 1500 434"></path>
+<ellipse cx="1180" cy="170" rx="120" ry="46"></ellipse>
+<ellipse cx="1180" cy="170" rx="180" ry="72"></ellipse>
+<ellipse cx="1180" cy="170" rx="240" ry="98"></ellipse>
+<ellipse cx="260" cy="120" rx="90" ry="34"></ellipse>
+<ellipse cx="260" cy="120" rx="150" ry="58"></ellipse>
+</g>
+</svg>
+
+
+
+<div aria-hidden="true" style="position: absolute; inset: 0; z-index: -1; pointer-events: none">
+<span class="rm-p" style="top: 30%; left: 92%; animation-duration: 14s; animation-delay: 0s"></span>
+<span class="rm-p" style="top: 42%; left: 80%; animation-duration: 18s; animation-delay: 2s"></span>
+<span class="rm-p" style="top: 55%; left: 97%; animation-duration: 12s; animation-delay: 4s"></span>
+<span class="rm-p" style="top: 22%; left: 70%; animation-duration: 20s; animation-delay: 1s"></span>
+<span class="rm-p" style="top: 64%; left: 88%; animation-duration: 16s; animation-delay: 6s"></span>
+<span class="rm-p" style="top: 48%; left: 60%; animation-duration: 15s; animation-delay: 3s"></span>
+<span class="rm-p" style="top: 36%; left: 45%; animation-duration: 19s; animation-delay: 7s"></span>
+<span class="rm-p" style="top: 70%; left: 75%; animation-duration: 13s; animation-delay: 5s"></span>
+<span class="rm-p" style="top: 26%; left: 35%; animation-duration: 17s; animation-delay: 9s"></span>
+<span class="rm-p" style="top: 58%; left: 52%; animation-duration: 21s; animation-delay: 8s"></span>
+<span class="rm-p" style="top: 44%; left: 25%; animation-duration: 16s; animation-delay: 10s"></span>
+<span class="rm-p" style="top: 66%; left: 40%; animation-duration: 14s; animation-delay: 11s"></span>
+<span class="rm-streak" style="top: 38%; left: 50%; width: 180px; animation-duration: 9s; animation-delay: 1s"></span>
+<span class="rm-streak" style="top: 57%; left: 60%; width: 240px; animation-duration: 12s; animation-delay: 4s"></span>
+<span class="rm-streak" style="top: 68%; left: 40%; width: 140px; animation-duration: 10s; animation-delay: 7s"></span>
+</div>
+
+
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(47,208,143,.35); background: rgba(47,208,143,.08); color: #8FE8C1; font-size: 14px; margin-bottom: 28px" class="rm-sub">
+<span style="width: 7px; height: 7px; border-radius: 50%; background: #2FD08F; box-shadow: 0 0 10px #2FD08F"></span>
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">نحو واحاتٍ خضراء من قلب الصحراء</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Turning desert into green oases</sc-if>
+</div>
+
+<h1 class="rm-display rm-title" style="margin: 0; font-size: clamp(56px, 9vw, 128px); line-height: 1.1; font-weight: 700; color: #F6E6C2; text-shadow: 0 2px 24px rgba(5,8,12,.85), 0 0 60px rgba(232,194,122,.25)">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">مشروع رِمْث</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Rimth Project</sc-if>
+</h1>
+<p class="rm-sub" style="margin: 18px 0 0; font-size: clamp(18px, 2.2vw, 26px); font-weight: 400; color: #E4DACA; max-width: 760px; line-height: 1.6; text-shadow: 0 2px 16px rgba(5,8,12,.9)">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">(مشروع التشجير ومكافحة التصحر)</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">(Afforestation &amp; Desertification Control Project)</sc-if>
+</p>
+
+<a href="#showcase" class="rm-scroll" style="position: absolute; bottom: 36px; left: 50%; margin-left: -90px; width: 180px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; color: #F3ECDD; font-size: 15px; font-weight: 500; z-index: 2">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}"><span>اكتشف المزيد ↓</span></sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}"><span>Discover more ↓</span></sc-if>
+<span style="width: 24px; height: 38px; border-radius: 14px; border: 1.5px solid rgba(243,236,221,.6); display: flex; justify-content: center; padding-top: 7px"><span style="width: 3px; height: 8px; border-radius: 2px; background: #E8C27A"></span></span>
+</a>
+</section>
+
+<section id="showcase" style="position: relative; padding: 120px clamp(20px, 5vw, 64px) 110px; background: linear-gradient(180deg, rgba(10,14,19,.55) 0%, rgba(14,20,27,.72) 100%)">
+<div style="max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 36px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+<span style="font-size: 14px; letter-spacing: .12em; color: #E8C27A; font-weight: 500">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">العرض المرئي</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">VIDEO SHOWCASE</sc-if>
+</span>
+<h2 class="rm-display" style="margin: 0; font-size: clamp(32px, 4vw, 48px); font-weight: 600; color: #F3ECDD">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">شاهد رِمْث في الميدان</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">See Rimth in the field</sc-if>
+</h2>
+</div>
+
+<div class="rm-glass" style="width: 100%; padding: 14px; border-radius: 28px; border: 1px solid rgba(232,194,122,.35); box-shadow: 0 0 0 1px rgba(232,194,122,.08), 0 0 60px rgba(232,194,122,.16), 0 40px 90px rgba(0,0,0,.55)">
+<div ref="{{frameRef}}" style="position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #05080B">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">
+<video ref="{{videoRef}}" src="./assets/c4aec83f7d82ea25ee83b80b8812eee7.mp4" controls="controls" playsinline="playsinline" preload="auto" aria-label="فيديو مشروع رِمْث بالعربية" style="width: 100%; height: 100%; display: block; object-fit: cover; background: #05080B"></video>
+</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">
+<video ref="{{videoRef}}" src="./assets/3d75076df57e81296852f7d970446b2f.mp4" controls="controls" playsinline="playsinline" preload="auto" aria-label="Rimth Project video in English" style="width: 100%; height: 100%; display: block; object-fit: cover; background: #05080B"></video>
+</sc-if>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 10px 4px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #2FD08F; box-shadow: 0 0 10px #2FD08F"></span>
+<span style="font-size: 16px; font-weight: 500; color: #F3ECDD">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">نظرة عامة على المشروع</sc-if><sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Project Overview</sc-if>
+</span>
+</div>
+<span style="display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(232,194,122,.3); font-size: 14px; color: #E8C27A"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"></path></svg><sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">النسخة العربية</sc-if><sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">English version</sc-if></span>
+</div>
+</div>
+</div>
+</section>
+
+<section id="founders" style="position: relative; padding: 110px clamp(20px, 5vw, 64px); background: rgba(14,20,27,.72)">
+<div style="max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 48px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+<span style="font-size: 14px; letter-spacing: .12em; color: #E8C27A; font-weight: 500">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">الفريق</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">THE TEAM</sc-if>
+</span>
+<h2 class="rm-display" style="margin: 0; font-size: clamp(32px, 4vw, 48px); font-weight: 600; color: #F3ECDD">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">المؤسسون</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Founders</sc-if>
+</h2>
+</div>
+
+<div style="width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 28px">
+<article class="rm-glass rm-card" style="display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; padding: 44px 32px; border-radius: 28px; border: 1px solid rgba(255,255,255,.10)">
+<div style="width: 104px; height: 104px; border-radius: 50%; padding: 3px; background: linear-gradient(135deg, #E8C27A, #1FB57A)">
+<div class="rm-display" style="width: 100%; height: 100%; border-radius: 50%; background: #111821; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 700; color: #F6E6C2">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">ع</sc-if><sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">AA</sc-if>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h3 class="rm-display" style="margin: 0; font-size: 26px; font-weight: 600; color: #F3ECDD">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">علي أحمد الملا</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Ali Ahmed Almulla</sc-if>
+</h3>
+<p style="margin: 0; font-size: 16px; color: #8FE8C1; font-weight: 500">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">المؤسس ومهندس البرمجيات</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Founder &amp; Software Engineer</sc-if>
+</p>
+</div>
+<span style="width: 48px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #E8C27A, transparent)"></span>
+</article>
+
+<article class="rm-glass rm-card" style="display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; padding: 44px 32px; border-radius: 28px; border: 1px solid rgba(255,255,255,.10)">
+<div style="width: 104px; height: 104px; border-radius: 50%; padding: 3px; background: linear-gradient(135deg, #1FB57A, #E8C27A)">
+<div class="rm-display" style="width: 100%; height: 100%; border-radius: 50%; background: #111821; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 700; color: #F6E6C2">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">س</sc-if><sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">SA</sc-if>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h3 class="rm-display" style="margin: 0; font-size: 26px; font-weight: 600; color: #F3ECDD">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">سيف عبدالله الحميدي</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Saif Abdulla Alhumaidi</sc-if>
+</h3>
+<p style="margin: 0; font-size: 16px; color: #8FE8C1; font-weight: 500">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">الشريك المؤسس ومهندس واجهات وتجربة المستخدم</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Co-Founder &amp; UI/UX Engineer</sc-if>
+</p>
+</div>
+<span style="width: 48px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #E8C27A, transparent)"></span>
+</article>
+</div>
+</div>
+</section>
+
+
+<section style="position: relative; display: flex; justify-content: center; padding: 8px clamp(20px, 5vw, 64px) 72px">
+<a href="/testrimth/" class="rm-dash" style="display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 56px; padding: 0 38px; border-radius: 999px; text-decoration: none; font-size: 18px; font-weight: 600; color: #0B1410; background: linear-gradient(135deg, #8FE8C1, #1FB57A 55%, #E8C27A); box-shadow: 0 14px 34px -12px rgba(31,181,122,.55), inset 0 1px 0 rgba(255,255,255,.45); transition: transform .2s, box-shadow .2s, filter .2s">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">الانتقال إلى لوحة التحكم</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">Go to Dashboard</sc-if>
+</a>
+<style>.rm-dash:hover{transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 18px 40px -12px rgba(31,181,122,.7),inset 0 1px 0 rgba(255,255,255,.5)}.rm-dash:focus-visible{outline:3px solid #E8C27A;outline-offset:3px}</style>
+</section>
+
+
+<footer style="position: relative; background: rgba(8,11,16,.8); padding: 28px clamp(20px, 5vw, 64px); border-top: 1px solid rgba(255,255,255,.06); display: flex; justify-content: center; text-align: center; font-size: 14px; color: #9C9483">
+<sc-if value="{{isAr}}" hint-placeholder-val="{{ true }}">© 2026 مشروع رِمْث — جميع الحقوق محفوظة</sc-if>
+<sc-if value="{{isEn}}" hint-placeholder-val="{{ false }}">© 2026 Rimth Project — All rights reserved</sc-if>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startLang":{"editor":"enum","options":["ar","en"],"default":"ar","section":"Language"},"$preview":{"width":1440,"height":3200}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { lang: null };
+    this.inView = false;
+    this.resumeAt = 0;
+    this.frameRef = (el) => {
+      if (this.io && this.frame) this.io.unobserve(this.frame);
+      this.frame = el;
+      if (this.io && el) this.io.observe(el);
+    };
+    this.bgRef = (el) => {
+      if (!el) return;
+      this.bg = el;
+      el.muted = true;
+      el.pause();
+      const prime = () => {
+        const p = el.play();
+        if (p && p.then) p.then(() => el.pause()).catch(() => {});
+        else el.pause();
+      };
+      if (el.readyState >= 1) prime(); else el.addEventListener('loadedmetadata', prime, { once: true });
+    };
+    this.videoRef = (el) => {
+      if (!el) return;
+      this.vid = el;
+      const t = this.resumeAt;
+      if (t > 0) {
+        const seek = () => { try { el.currentTime = t; } catch (e) {} };
+        if (el.readyState >= 1) seek(); else el.addEventListener('loadedmetadata', seek, { once: true });
+        this.resumeAt = 0;
+      }
+      this.sync();
+    };
+  }
+  componentDidMount() {
+    this.scroller = null;
+    this.onScroll = (e) => { this.scroller = e.target; };
+    document.addEventListener('scroll', this.onScroll, true);
+    this.cur = 0;
+    const progress = () => {
+      const t = this.scroller;
+      if (t && t.nodeType === 1 && t !== document.documentElement && t !== document.body) {
+        const m = t.scrollHeight - t.clientHeight;
+        return m > 0 ? t.scrollTop / m : 0;
+      }
+      const se = document.scrollingElement || document.documentElement;
+      const m = se.scrollHeight - window.innerHeight;
+      return m > 0 ? (window.scrollY || se.scrollTop) / m : 0;
+    };
+    const tick = () => {
+      const v = this.bg;
+      if (v && v.duration && isFinite(v.duration)) {
+        const p = Math.min(1, Math.max(0, progress()));
+        const target = p * (v.duration - 0.05);
+        this.cur += (target - this.cur) * 0.14;
+        if (Math.abs(target - this.cur) < 0.005) this.cur = target;
+        if (!v.seeking && Math.abs(v.currentTime - this.cur) > 0.02) v.currentTime = this.cur;
+      }
+      this.raf = requestAnimationFrame(tick);
+    };
+    this.raf = requestAnimationFrame(tick);
+    if (typeof IntersectionObserver === 'undefined') return;
+    this.io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { this.inView = e.isIntersecting && e.intersectionRatio >= 0.5; });
+      this.sync();
+    }, { threshold: [0, 0.5, 0.75] });
+    if (this.frame) this.io.observe(this.frame);
+  }
+  componentWillUnmount() {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.onScroll) document.removeEventListener('scroll', this.onScroll, true);
+    if (this.io) this.io.disconnect();
+  }
+  sync() {
+    const v = this.vid;
+    if (!v || !v.isConnected) return;
+    if (this.inView) {
+      if (v.paused && !v.ended) {
+        const p = v.play();
+        if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
+      }
+    } else if (!v.paused) {
+      v.pause();
+    }
+  }
+  renderVals() {
+    const lang = this.state.lang || this.props.startLang || 'ar';
+    const isAr = lang === 'ar';
+    return {
+      lang: lang,
+      dir: isAr ? 'rtl' : 'ltr',
+      isAr: isAr,
+      isEn: !isAr,
+      langLabel: isAr ? 'Switch to English' : 'التبديل إلى العربية',
+      toggleLang: () => {
+        if (this.vid) this.resumeAt = this.vid.currentTime || 0;
+        this.setState({ lang: isAr ? 'en' : 'ar' });
+      },
+      frameRef: this.frameRef,
+      bgRef: this.bgRef,
+      videoRef: this.videoRef
+    };
+  }
+}
+</script>
+</body>
+</html>

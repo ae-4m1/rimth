@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "note": "سجل موارد محلية إماراتية للخلايا البحثية. القيم الكيميائية والتشغيلية قيم نموذجية من الأدبيات (أفيوليت سمائل، مخلفات النخيل، مناخ الساحل الشرقي) وليست عينات ميدانية.",
+  "resources": [
+    { "id": "kf_gabbro_fines", "ar": "ناعم صخر الغابرو من محاجر خورفكان والفجيرة", "en": "Khor Fakkan / Fujairah gabbro quarry fines", "type": "mineral", "mech": ["silicate_weathering"], "region": "الساحل الشرقي", "availability": "مخلفات تكسير المحاجر — متوفرة بكميات كبيرة", "chem": { "ca": 79000, "mg": 48000, "ni": 150 }, "aed_per_t": 40 },
+    { "id": "kf_peridotite_fines", "ar": "ناعم صخر البيريدوتيت (الأفيوليت) من جبال الحجر", "en": "Hajar ophiolite peridotite fines", "type": "mineral", "mech": ["silicate_weathering"], "region": "الساحل الشرقي", "availability": "متوفر — لكنه غني بالنيكل والمغنيسيوم", "chem": { "ca": 7000, "mg": 240000, "ni": 2000 }, "aed_per_t": 35 },
+    { "id": "palm_frond_biochar", "ar": "فحم حيوي من سعف ومخلفات النخيل", "en": "Date-palm frond biochar", "type": "organic", "mech": ["biochar", "mulch"], "region": "كل الإمارات", "availability": "عشرات الملايين من أشجار النخيل تنتج سعفًا مقلّمًا سنويًا", "chem": { "ca": 30000, "mg": 6000, "ni": 5 }, "aed_per_t": 600 },
+    { "id": "palm_frond_mulch", "ar": "سعف نخيل مفروم كغطاء سطحي", "en": "Shredded palm-frond mulch", "type": "organic", "mech": ["mulch", "straw_checker"], "region": "كل الإمارات", "availability": "متوفر محليًا بكلفة منخفضة", "aed_per_t": 120 },
+    { "id": "coastal_night_humidity", "ar": "الرطوبة الليلية الساحلية (الساحل الشرقي)", "en": "Nocturnal coastal humidity", "type": "atmospheric", "mech": ["dew"], "region": "خورفكان والساحل الشرقي", "availability": "رطوبة ليلية مرتفعة صيفًا — إمكان ندى نموذجي 0.1–0.3 لتر/م²/ليلة", "aed_per_t": 0 },
+    { "id": "liwa_biocrust_inoculum", "ar": "لقاح قشرة حيوية من ممرات كثبان ليوا", "en": "Native Liwa biocrust inoculum", "type": "microbial", "mech": ["biocrust"], "region": "ليوا", "availability": "يُجمع ويُكثّر من القشور الطبيعية في الممرات بين الكثبان", "aed_per_t": 900 },
+    { "id": "ghaf_rhizobacteria", "ar": "بكتيريا جذور محلية معزولة من محيط الغاف", "en": "Native rhizobacteria from Ghaf rhizosphere", "type": "microbial", "mech": ["pgpr"], "region": "كل الإمارات", "availability": "تحتاج عزلًا وإكثارًا مخبريًا", "aed_per_t": 1500 },
+    { "id": "native_amf", "ar": "فطريات جذرية محلية (مايكورايزا)", "en": "Native arbuscular mycorrhizal fungi", "type": "microbial", "mech": ["amf"], "region": "كل الإمارات", "availability": "تُكثَّر من تربة جذور النباتات المحلية", "aed_per_t": 1200 },
+    { "id": "moringa_peregrina", "ar": "الشوع", "en": "Moringa peregrina", "type": "plant", "mech": ["nurse_plant"], "region": "جبال الحجر", "plant": { "root": 4, "salt": 5, "drought": 0.85, "burial": 0.15, "rock": 0.9, "caMg": 0.4, "ni": 250 } },
+    { "id": "prosopis_cineraria", "ar": "الغاف", "en": "Prosopis cineraria", "type": "plant", "mech": ["nurse_plant"], "region": "كل الإمارات", "plant": { "root": 25, "salt": 12, "drought": 0.85, "burial": 0.4, "rock": 0.3, "caMg": 0.8, "ni": 120 } },
+    { "id": "euphorbia_larica", "ar": "العصلاء", "en": "Euphorbia larica", "type": "plant", "mech": [], "region": "جبال الحجر (صخور الأفيوليت)", "plant": { "root": 2, "salt": 6, "drought": 0.95, "burial": 0.1, "rock": 0.95, "caMg": 0.25, "ni": 1500 } },
+    { "id": "haloxylon_salicornicum", "ar": "الرِّمْث", "en": "Haloxylon salicornicum", "type": "plant", "mech": ["nurse_plant"], "region": "ليوا والمناطق الرملية", "plant": { "root": 4, "salt": 25, "drought": 0.95, "burial": 0.85, "rock": 0.3, "caMg": 0.5, "ni": 150 } }
+  ]
+}

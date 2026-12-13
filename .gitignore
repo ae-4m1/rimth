@@ -7,8 +7,19 @@ venv/
 .env.*
 *.key
 *.pem
-data/
-checkpoints/
+/data/
+/checkpoints/
 *.ckpt
 *.log
 .DS_Store
+
+# Web dashboard (web/testrimth): runtime state and credentials are never committed
+node_modules/
+*.bak*
+*.orig*
+*.tif
+web/testrimth/data/receipts/
+web/testrimth/data/gpu_token
+web/testrimth/data/elevenlabs_key
+web/testrimth/data/approved.json
+web/testrimth/snap/archive/

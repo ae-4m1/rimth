@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Rimth Dashboard — لوحة رِمْث</title>
+<link rel="icon" href="brand/favicon.ico?v=2" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png?v=2">
+<link rel="apple-touch-icon" href="brand/apple-touch-icon.png?v=2">
+<meta name="theme-color" content="#0A0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+:root{
+  color-scheme:dark;
+  --glass:rgba(24,28,34,.62);--glass-2:rgba(24,28,34,.48);--glass-hi:rgba(255,255,255,.06);
+  --edge:rgba(255,255,255,.12);--edge-hi:rgba(255,255,255,.2);
+  --blur:blur(18px) saturate(140%);
+  --ink:#eef6f5;--mute:#9fb0b3;--faint:#6f7f84;
+  --mint:#A8FFEA;--cyan:#22E1FF;--teal:#00C9A7;
+  --grad:linear-gradient(135deg,#A8FFEA 0%,#22E1FF 50%,#00C9A7 100%);
+  --active:rgba(34,225,255,.14);--active-edge:rgba(120,240,230,.45);
+  --crimson:rgba(214,64,92,.28);--crimson-edge:rgba(255,120,140,.42);
+  --shadow:0 18px 50px rgba(0,0,0,.42),0 2px 8px rgba(0,0,0,.25);
+  --inner:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.02);
+  --tint:brightness(.62) saturate(.85) contrast(1.05);
+  --side:400px;--hdr:48px;--gap:14px;
+}
+body.light{
+  --glass:rgba(238,244,244,.6);--glass-2:rgba(238,244,244,.46);--glass-hi:rgba(0,0,0,.04);
+  --edge:rgba(255,255,255,.55);--edge-hi:rgba(255,255,255,.8);
+  --ink:#0d2226;--mute:#40585d;--faint:#6b8186;
+  --active:rgba(0,170,200,.14);--active-edge:rgba(0,150,170,.45);
+  --tint:brightness(.95) saturate(.95);
+  --shadow:0 18px 50px rgba(10,40,50,.22),0 2px 8px rgba(10,40,50,.12);
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#0b0e12;color:var(--ink);font:15px/1.6 "IBM Plex Sans Arabic","Inter",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* -- Map in the background: every glass surface floats above it -- */
+#map{position:fixed;inset:0;z-index:0;background:#14110c}
+#map .leaflet-tile-pane{filter:var(--tint);transition:filter .4s}
+.leaflet-container{font:inherit;background:#14110c}
+.leaflet-control-attribution{background:rgba(10,12,16,.5)!important;color:#9aa!important;font-size:10px;backdrop-filter:blur(6px)}
+.leaflet-control-attribution a{color:#bcd!important}
+
+.glass{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);box-shadow:var(--shadow),var(--inner)}
+.pill{border-radius:999px}
+
+/* -- Project name only -- */
+#brand{position:fixed;z-index:20;top:var(--gap);left:var(--gap);height:var(--hdr);display:flex;align-items:center;gap:10px;padding:0 18px 0 10px;border-radius:999px;direction:ltr}
+#brand img{width:38px;height:38px;object-fit:contain;filter:drop-shadow(0 1px 4px rgba(0,0,0,.5))}
+#brand b{font:700 16px/1 Inter,sans-serif;letter-spacing:.2px}
+@keyframes pulse{50%{opacity:.35}}
+
+/* -- Side bar (left) -- */
+#side{position:fixed;z-index:15;left:var(--gap);top:calc(var(--hdr) + var(--gap)*2);bottom:var(--gap);width:var(--side);border-radius:30px;overflow:hidden;display:flex;flex-direction:column}
+#side::before{content:"";position:absolute;inset:-30% -40% auto -40%;height:70%;background:radial-gradient(closest-side,rgba(34,225,255,.16),rgba(0,201,167,.07) 55%,transparent);pointer-events:none;z-index:0}
+.view{position:absolute;inset:0;display:flex;flex-direction:column;padding:16px;z-index:1;transition:opacity .35s,transform .35s}
+.view[hidden]{display:flex!important;opacity:0;pointer-events:none;transform:scale(.98)}
+.bar{display:flex;align-items:center;gap:0;flex:none;position:relative;z-index:3;margin:-16px -16px 0;padding:16px 16px 10px;background:rgba(12,18,23,.86);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid rgba(255,255,255,.09)}.bar>.ib{flex:none}
+.ib{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass-hi);border:1px solid var(--edge);box-shadow:var(--inner);transition:.2s}
+.ib:hover{border-color:var(--edge-hi);background:rgba(255,255,255,.1)}
+.ib svg{width:20px;height:20px}
+.ib.glow{border-color:var(--active-edge);background:var(--active);box-shadow:0 0 18px rgba(34,225,255,.35),var(--inner);color:var(--mint)}
+.ib.x{background:var(--crimson);border-color:var(--crimson-edge);color:#ffd5dc}
+.ib.rec{border-color:var(--crimson-edge);color:#ff9fb0;animation:pulse 1.2s infinite}
+.title{flex:1;min-width:0;margin:0 8px;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:22px;background:var(--glass-hi);border:1px solid var(--edge);font-weight:600;padding:6px 16px;box-shadow:var(--inner);text-align:center}.title .tt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.4;max-width:100%}
+
+#msgs{flex:1;overflow-y:auto;padding:22px 4px 12px;display:flex;flex-direction:column;gap:16px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
+.u{align-self:flex-start;max-width:86%;padding:11px 20px;border-radius:22px;background:linear-gradient(180deg,rgba(80,110,140,.42),rgba(50,70,95,.42));border:1px solid var(--edge-hi);box-shadow:var(--inner),0 6px 18px rgba(0,0,0,.2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);font-weight:500;white-space:pre-wrap}
+body.light .u{background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(225,240,245,.6))}
+.a{padding:0 4px;color:var(--ink);white-space:pre-wrap;line-height:1.75}
+.a.err{color:#ffb4c0}
+.a .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.show{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:var(--active);border:1px solid var(--active-edge);color:var(--mint);font-size:13px}
+body.light .show{color:#007b8a}
+.typing{display:inline-flex;gap:5px;padding:8px 4px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--cyan);opacity:.3;animation:ty 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes ty{30%{opacity:1;transform:translateY(-3px)}}
+.empty{margin:auto 0;text-align:center;color:var(--mute);padding:10px}
+.empty h3{color:var(--ink);margin:12px 0 4px;font-size:19px}
+.empty canvas{width:120px;height:120px}
+.sugg{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.sugg button{padding:10px 16px;border-radius:999px;background:var(--glass-hi);border:1px solid var(--edge);text-align:start;transition:.2s}
+.sugg button:hover{background:var(--active);border-color:var(--active-edge)}
+
+.inbar{display:flex;align-items:flex-end;gap:10px;flex:none;padding-top:8px}.inbar>.ib{flex:none}
+.inp{flex:1;min-width:0;min-height:46px;border-radius:23px;align-self:flex-end;background:var(--glass-hi);border:1px solid var(--edge);box-shadow:var(--inner);display:flex;align-items:flex-end;gap:6px;padding:5px 6px 5px 18px}
+.inp textarea{flex:1;min-width:0;display:block;height:34px;max-height:110px;overflow-y:hidden;resize:none;line-height:1.45;padding:6px 0;margin:0;border:0;background:none;color:var(--ink);font:inherit;outline:none;text-align:center;transition:height .12s ease;scrollbar-width:thin}
+.inp textarea::placeholder{color:var(--faint)}
+.inp:focus-within{border-color:var(--active-edge);box-shadow:0 0 0 3px rgba(34,225,255,.12),var(--inner)}
+.send{width:34px;height:34px;border-radius:50%;border:0;background:var(--grad);color:#05211f;display:none;place-items:center}
+.inp.has .send{display:grid}
+.inp.has textarea{text-align:start}.send{flex:none}
+
+/* Voice mode */
+#voice .stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.orbw{position:relative;width:min(300px,78%);aspect-ratio:1;display:grid;place-items:center}
+.orbw canvas{width:100%;height:100%}
+.ring{position:absolute;inset:6%;border-radius:50%;border:1px solid rgba(168,255,234,.28);animation:halo 4.5s ease-in-out infinite}
+.ring:nth-of-type(2){inset:2%;border-color:rgba(34,225,255,.22);animation-delay:-1.5s}
+.ring:nth-of-type(3){inset:-2%;border-color:rgba(0,201,167,.18);animation-delay:-3s}
+@keyframes halo{0%,100%{transform:scale(.97);opacity:.55}50%{transform:scale(1.03);opacity:1}}
+#voice[data-s=listen] .ring{animation-duration:1.8s}
+#voice[data-s=speak] .ring{animation-duration:1.1s}
+#voice[data-s=think] .ring{animation:spin 6s linear infinite;border-style:dashed}
+@keyframes spin{to{transform:rotate(360deg)}}
+.vst{font:600 22px/1.2 Inter,"IBM Plex Sans Arabic";margin-top:6px}
+.vsub{color:var(--mute);font-size:14px;text-align:center;max-width:90%;min-height:44px}
+.wave{flex:1;height:46px;border-radius:999px;background:var(--glass-hi);border:1px solid var(--edge);display:flex;align-items:center;justify-content:center;gap:12px;box-shadow:var(--inner);font:600 16px Inter;direction:ltr}
+.bars{display:flex;align-items:center;gap:2px;height:18px}
+.bars i{width:2px;border-radius:2px;background:var(--mint);height:30%;transition:height .12s}
+.mini{opacity:.8}
+
+/* Sliding drawer */
+#drawer{position:absolute;inset:0 18% 0 0;z-index:5;padding:16px;display:flex;flex-direction:column;gap:10px;border-radius:30px;transform:translateX(-104%);transition:transform .38s cubic-bezier(.2,.8,.2,1);background:rgba(14,24,21,.94);-webkit-backdrop-filter:blur(28px) saturate(160%);backdrop-filter:blur(28px) saturate(160%);border:1px solid var(--edge);box-shadow:20px 0 40px rgba(0,0,0,.35),var(--inner)}
+body.light #drawer{background:rgba(240,246,246,.96)}
+#drawer.open{transform:none}
+#scrim{position:absolute;inset:0;z-index:4;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:.3s}
+#scrim.on{opacity:1;pointer-events:auto}
+.search{flex:1;height:44px;border-radius:999px;background:var(--glass-hi);border:1px solid var(--edge);display:flex;align-items:center;padding:0 14px 0 14px;box-shadow:var(--inner);position:relative}
+.search svg{position:absolute;right:14px;top:50%;transform:translateY(-50%);pointer-events:none}
+.search input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:inherit;outline:none;padding-right:38px;padding-left:4px;line-height:1.45}
+.big{height:48px;border-radius:999px;background:var(--glass-hi);border:1px solid var(--edge);display:flex;align-items:center;gap:12px;padding:0 18px;font-weight:600;font-size:16px;box-shadow:var(--inner);transition:.2s}
+.big:hover{border-color:var(--active-edge);background:var(--active)}
+.big svg{width:20px;height:20px}
+.rec-h{color:var(--faint);font-size:13px;margin:8px 6px 0}
+#recent{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:3px;scrollbar-width:thin;padding-block:2px}
+#recent button{flex:none;min-height:40px;padding:9px 14px;line-height:1.45;display:flex;align-items:center;border:1px solid transparent;background:none;text-align:start;border-radius:20px;color:var(--ink);opacity:.92;font:inherit}
+#recent button>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-block:1px}
+#recent button:hover{background:var(--glass-hi)}
+#recent button.on{background:var(--active);border-color:var(--active-edge);opacity:1;box-shadow:0 0 14px rgba(34,225,255,.15)}
+.foot{border-top:1px solid var(--edge);padding-top:12px;display:flex;align-items:center;gap:12px}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#06302b;font-weight:700}
+.foot b{flex:1}
+
+/* Neural network study card */
+.study{margin-top:12px;border-radius:20px;padding:12px 14px;background:rgba(255,255,255,.04);border:1px solid var(--edge);box-shadow:var(--inner);white-space:normal;font-size:13.5px;line-height:1.6}
+.study h5{margin:0 0 8px;font-size:13px;color:var(--mint);display:flex;gap:6px;align-items:center;font-weight:600}
+body.light .study h5{color:#00798a}
+.study .verdict{font-weight:600;margin-bottom:8px}
+.mt{display:grid;grid-template-columns:1fr auto auto;gap:2px 10px;font-size:12.5px;margin-bottom:10px}
+.mt span{color:var(--mute)}.mt b{font:600 12.5px Inter,"IBM Plex Sans Arabic";text-align:end}
+.mt .up{color:#7CF5C8}.mt .dn{color:#ff9fb0}
+body.light .mt .up{color:#00866e}body.light .mt .dn{color:#c2334f}
+.mt .hd{color:var(--faint);font-size:11px}
+.pc{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:5px}
+.pc li{padding:6px 10px;border-radius:12px;display:flex;gap:7px}
+.pc.pro li{background:rgba(0,201,167,.1);border:1px solid rgba(0,201,167,.25)}
+.pc.con li{background:var(--crimson);border:1px solid var(--crimson-edge);background:rgba(214,64,92,.12)}
+.pc li::before{flex:none;font-weight:700}
+.pc.pro li::before{content:"＋";color:#7CF5C8}.pc.con li::before{content:"－";color:#ff9fb0}
+.tip{color:var(--mute);font-size:12.5px;margin-top:4px}
+.wins{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px}
+.wins span{font-size:11.5px;color:var(--mute);padding:3px 9px;border-radius:999px;border:1px solid var(--edge)}
+.pm.fail b{border-color:#ff7d95;box-shadow:0 0 14px #ff7d95}
+.pm.fail::before{background:#ff7d95}
+.gt .nn{display:block;margin-top:4px;font-size:12px;color:var(--mint)}
+.gt .nn.bad{color:#ff9fb0}
+
+/* -- Floating map tools -- */
+#mapctl{position:fixed;z-index:12;right:var(--gap);top:var(--gap);display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:24px}
+#mapctl .ib{width:40px;height:40px}
+#mapctl .ib.on{background:var(--active);border-color:var(--active-edge);color:var(--mint)}
+#legend{position:fixed;z-index:12;right:calc(var(--gap) + 72px);top:var(--gap);padding:8px 14px;border-radius:999px;display:flex;gap:12px;font-size:12.5px;color:var(--mute);direction:rtl}
+#legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#legend i{width:10px;height:10px;border-radius:50%}
+
+/* Idea card plus approve button */
+#plan{position:fixed;z-index:13;right:var(--gap);bottom:calc(var(--gap) + 18px);width:min(360px,calc(100vw - var(--side) - var(--gap)*4));border-radius:26px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;transform:translateY(20px);opacity:0;pointer-events:none;transition:.35s}
+#plan.on{transform:none;opacity:1;pointer-events:auto}
+#plan h4{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+#plan h4 small{color:var(--mute);font-weight:500;margin-inline-start:auto}
+#plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:auto;font-size:13px;color:var(--mute)}
+#plan li{display:flex;gap:8px;align-items:baseline;cursor:pointer;padding:2px 4px;border-radius:8px}
+#plan li:hover{background:var(--glass-hi)}
+#plan li b{color:var(--ink);flex:none}
+#plan li i{width:8px;height:8px;border-radius:50%;flex:none;transform:translateY(-1px)}
+.approve{height:46px;border-radius:999px;border:1px solid var(--active-edge);background:linear-gradient(135deg,rgba(168,255,234,.22),rgba(34,225,255,.2) 50%,rgba(0,201,167,.24));-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:#eafffb;font-weight:700;font-size:16px;box-shadow:0 0 24px rgba(34,225,255,.28),var(--inner);transition:.25s;display:flex;align-items:center;justify-content:center;gap:8px}
+body.light .approve{color:#004d56}
+.approve:hover{box-shadow:0 0 34px rgba(34,225,255,.45),var(--inner);transform:translateY(-1px)}
+.approve.done{background:rgba(0,201,167,.28);cursor:default}
+
+/* Plant markers */
+.pm{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;position:relative}
+.pm::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--c);opacity:.22;animation:ping 2.4s ease-out infinite}
+.pm b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(15,20,24,.7);border:1.5px solid var(--c);box-shadow:0 0 14px var(--c);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:13px}
+.pm.drop{animation:drop .6s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes drop{from{transform:translateY(-26px) scale(.4);opacity:0}}
+@keyframes ping{0%{transform:scale(.7);opacity:.5}100%{transform:scale(1.9);opacity:0}}
+.cur{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.4)}
+.leaflet-tooltip.gt{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);color:var(--ink);border-radius:16px;box-shadow:var(--shadow),var(--inner);padding:8px 12px;font:13px/1.5 "IBM Plex Sans Arabic";width:250px;max-width:70vw;white-space:normal;direction:rtl}
+.leaflet-tooltip.gt::before{display:none}
+.gt b{font-size:14px}
+.gt em{display:block;color:var(--mute);font-style:normal;font-size:11.5px;direction:ltr;text-align:right}
+.toast{position:fixed;z-index:40;left:50%;top:calc(var(--hdr) + 30px);transform:translateX(-50%);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.3s;pointer-events:none}
+.toast.on{opacity:1}
+
+/* Zone and verification tools */
+#zones{position:fixed;z-index:13;left:calc(var(--side) + var(--gap)*2);bottom:calc(var(--gap) + 18px);display:flex;align-items:center;gap:6px;padding:6px;border-radius:999px;flex-wrap:wrap;max-width:calc(100vw - var(--side) - 420px)}
+.zt{display:flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;background:var(--glass-hi);border:1px solid var(--edge);font-size:13px;box-shadow:var(--inner);transition:.2s}
+.zt svg{width:18px;height:18px}
+.zt.on{background:var(--active);border-color:var(--active-edge);color:var(--mint);box-shadow:0 0 14px rgba(34,225,255,.25),var(--inner)}
+.zt.fin{background:var(--grad);color:#05211f;border:0;font-weight:700}
+#zHint{font-size:12px;color:var(--mute);padding:0 10px}
+#engine{position:fixed;z-index:12;right:var(--gap);bottom:var(--gap);padding:4px 12px;border-radius:999px;font-size:11.5px;color:var(--mute);display:none}
+#engine:not(:empty){display:block}
+#plan{bottom:calc(var(--gap) + 40px)!important}
+.audit{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:6px 12px;border-radius:14px;background:rgba(34,225,255,.07);border:1px solid var(--active-edge);font:500 11.5px Inter,"IBM Plex Sans Arabic";color:var(--mute);margin-bottom:10px;direction:ltr;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.audit b{color:var(--mint);font-weight:600;font-family:ui-monospace,Menlo,monospace}
+body.light .audit b{color:#00798a}
+.audit a{color:var(--cyan);margin-inline-start:auto;text-decoration:none}
+#planBadge .audit{margin:0}
+.rej{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(200,210,215,.8);background:rgba(20,24,28,.35)}
+.errc{border-radius:16px;padding:10px 14px;background:rgba(214,64,92,.12);border:1px solid var(--crimson-edge);display:flex;flex-direction:column;gap:2px}
+.errc b{color:#ffb4c0}.errc small{color:var(--faint);font:11px ui-monospace,monospace;direction:ltr;text-align:right}
+.gnote{margin-top:8px;font-size:11.5px;color:var(--faint)}
+.src{margin-top:6px;font-size:11px;color:var(--faint)}
+.risks{margin-top:6px;font-size:12.5px;color:var(--mute)}.risks summary{cursor:pointer}.risks ul{margin:6px 0 0;padding-inline-start:18px}
+.pm b{font:700 13px "IBM Plex Sans Arabic";color:var(--c)}
+.prog{display:flex;flex-direction:column;gap:4px;padding:10px 14px;border-radius:16px;background:var(--glass-hi);border:1px solid var(--edge);font-size:13px}
+.prog span{color:var(--mute)}.prog .mono{font:12px Inter,ui-monospace,monospace;direction:ltr;text-align:right}
+.bar2{height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}.bar2 i{display:block;height:100%;background:var(--grad);border-radius:999px;transition:width .6s}
+.study h6{margin:12px 0 6px;font-size:13px;color:var(--ink)}.study p{margin:0;color:var(--mute)}
+.study .mode{font-size:12.5px;color:var(--mute);margin-bottom:6px}.study .mode b{color:var(--ink)}
+.bd{margin:0;padding-inline-start:18px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+.lb{margin:6px 0 0;padding-inline-start:18px;display:flex;flex-direction:column;gap:6px}.lb li span{display:block;color:var(--ink)}.lb li b{font-weight:500;font-size:12px}
+.gt .ph{display:block;color:var(--mint);font-size:12px;margin:2px 0}
+.pm em{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);font:600 10px Inter,sans-serif;font-style:normal;color:var(--ink);background:rgba(15,20,24,.75);border:1px solid var(--edge);border-radius:8px;padding:0 4px;white-space:nowrap}
+.rowtag{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 12px Inter,sans-serif;color:#0b1116;background:var(--c);box-shadow:0 0 14px var(--c);cursor:pointer}
+.gp .leaflet-popup-content-wrapper{background:rgba(14,20,25,.86);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--edge);color:var(--ink);border-radius:18px;box-shadow:var(--shadow),var(--inner)}
+.gp .leaflet-popup-tip{background:rgba(14,20,25,.86)}.gp .leaflet-popup-content{margin:12px 14px;font:13px/1.5 "IBM Plex Sans Arabic";direction:rtl}
+.gp a.leaflet-popup-close-button{color:var(--mute)}
+.rc{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin-top:8px}.rc span{color:var(--mute);font-size:12px}.rc b{font-size:12.5px;font-weight:600}
+.boqw{overflow-x:auto;margin:4px 0}.boq{width:100%;border-collapse:collapse;font-size:12.5px;min-width:430px}
+.boq th,.boq td{padding:6px 8px;border-bottom:1px solid var(--edge);text-align:right;white-space:nowrap}.boq th{color:var(--mute);font-weight:500}
+.boq tfoot td{font-weight:700;border-bottom:0}.boq tr.off td{opacity:.45}
+.wx{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px}.wx span{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;padding:4px 6px;border-radius:10px;background:rgba(255,255,255,.05);font:11px Inter,sans-serif;color:var(--mute)}.wx span b{color:var(--ink);font-weight:600}.wx span.hot{background:rgba(255,107,129,.18);color:#ffc2cc}
+.rep h5{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:15px;color:var(--ink)}.rep h5 i{font:700 12px Inter,sans-serif;font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#0b1116}
+.ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}.ex div{padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--edge)}.ex span{display:block;font-size:11.5px;color:var(--mute)}.ex b{font-size:14px}.ex small{color:var(--mute);font-weight:400}
+.dec{padding:10px 12px;border-radius:14px;border:1px solid var(--edge)}.dec b{font-size:15px}.dec p{margin:4px 0 0}.dec.yes{background:rgba(31,181,122,.16);border-color:rgba(31,181,122,.5)}.dec.conditional{background:rgba(227,163,59,.14);border-color:rgba(227,163,59,.5)}.dec.no{background:rgba(229,83,75,.15);border-color:rgba(229,83,75,.5)}
+.snap{width:26px;height:26px;border-radius:50%;border:2px solid #22E1FF;background:rgba(34,225,255,.15);box-shadow:0 0 0 4px rgba(34,225,255,.12);transition:transform .15s,background .15s;cursor:pointer}.snap.hot{transform:scale(1.35);background:rgba(34,225,255,.45);box-shadow:0 0 16px #22E1FF}
+.rpill{transform:translate(-50%,calc(-100% - 12px));display:flex;gap:6px;align-items:center;white-space:nowrap;padding:4px 10px;border-radius:999px;background:rgba(12,18,23,.62);-webkit-backdrop-filter:blur(10px) saturate(140%);backdrop-filter:blur(10px) saturate(140%);border:1px solid rgba(255,255,255,.18);border-inline-start:3px solid var(--c);font:12px "IBM Plex Sans Arabic";color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;direction:rtl}.rpill b{color:var(--c)}.rpill span{color:var(--mute)}.rpill span+span::before{content:"·";margin-inline-end:6px;color:var(--faint)}
+.pm.sm{width:20px;height:20px}.pm.sm b{width:16px;height:16px;font-size:10px}
+ #hud{position:fixed;z-index:12;right:calc(var(--gap) + 72px);top:calc(var(--gap) + 46px);padding:6px 14px;border-radius:999px;display:flex;gap:12px;font-size:12px;color:var(--mute);direction:ltr;font-family:Inter,"IBM Plex Sans Arabic",sans-serif}#hud b{color:var(--ink)}#hud span+span{border-left:1px solid var(--edge);padding-left:12px}#hud .on{color:#7CF5C8}
+.site{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.site div{padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--edge)}.site span{display:block;font-size:10.5px;color:var(--mute)}.site b{font:600 13px Inter,"IBM Plex Sans Arabic",sans-serif}
+.apr{display:flex;gap:10px;align-items:center}.apr .approve{flex:1}.compass{width:52px;height:52px;flex:0 0 52px}
+@media (max-width:760px){#hud{display:none}.site{grid-template-columns:repeat(2,1fr)}}
+#zFinish[hidden]{display:none!important}
+.rep h5{margin:14px 0 8px;font-size:14px;color:var(--mint);letter-spacing:.2px}.rep h5:first-child{margin-top:2px}
+.rpill.side{transform:translate(-50%,-50%);padding:3px 9px;font-size:11.5px}.rpill.exp{border-color:rgba(255,107,129,.6)}
+.cpill{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;padding:3px 10px;border-radius:999px;background:rgba(14,20,25,.72);backdrop-filter:blur(8px);color:#bfe6c6;font-size:11.5px;border:1px solid rgba(150,214,160,.35)}
+.rep .dec ul.cn{color:#bfe6c6;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}
+.rep .dec ul{margin:6px 0 0;padding-inline-start:18px;color:var(--mute);font-size:13px}
+.rep .dec ul.rs{color:var(--ink);font-size:13.5px;line-height:1.7}.rep .dec ul.rs li{margin:2px 0}.rep .dec small.cnd{display:block;margin-top:4px;color:#ffd27a;font-size:12.5px;line-height:1.5}
+.rep .ex b small{display:block;font-weight:400;font-size:11px;opacity:.7;margin-top:2px}
+.rep p.ln{margin:4px 0;font-size:13px;line-height:1.7}.rep .t td small{display:block;font-size:11px;opacity:.7;margin-top:2px;line-height:1.4}.rep .t.ir tr.avg td{opacity:.85;border-top:0}.rep .t.ir{font-size:12px;width:100%}.rep .t.ir th,.rep .t.ir td{padding:6px 5px}.rep .t.ir td small{white-space:normal}
+.rep details.more h6{margin:12px 0 4px}
+.ex .w2{grid-column:1/-1}.ex{grid-template-columns:repeat(2,1fr)}
+.n{font-family:Inter,sans-serif;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:12px}.steps>li{counter-increment:s;position:relative;padding-inline-start:30px}.steps>li::before{content:counter(s);position:absolute;inset-inline-start:0;top:0;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#0b1116;font:700 12px Inter,sans-serif}.steps>li>b{display:block;margin-bottom:6px;font-size:13.5px}
+.kv{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}.kv li{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 10px;border-radius:10px;background:rgba(255,255,255,.04)}.kv span{color:var(--mute)}.kv em{font-style:normal;text-align:left}.steps .sm{font-size:11.5px;color:var(--mute);margin:6px 2px 0;line-height:1.6}.kv .pw em small{display:block;color:var(--mute);font-size:11.5px;margin-top:2px}.kv li.pw{align-items:flex-start}
+.tw{border-radius:12px;overflow:hidden;border:1px solid var(--edge)}.t{width:100%;border-collapse:collapse;font-size:12.5px}.t th{background:rgba(255,255,255,.06);color:var(--mute);font-weight:500;padding:7px 8px;text-align:right}.t td{padding:7px 8px;border-top:1px solid rgba(255,255,255,.06)}.t tbody tr:nth-child(even) td{background:rgba(255,255,255,.025)}.t tfoot td{font-weight:600;background:rgba(255,255,255,.05)}
+.t .nw,.d{white-space:nowrap}.t .mut{color:var(--mute)}.t td:nth-child(n+3),.t th:nth-child(n+3){white-space:nowrap}
+.rn{font-style:normal;display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.08);font:600 11.5px Inter,sans-serif}
+.more{margin-top:12px}
+.study .lim{font-size:11.5px;color:var(--mute);margin-top:6px}
+
+/* -- Mobile: map on top, assistant as a bottom sheet -- */
+@media (max-width:820px){
+  :root{--hdr:42px;--gap:10px}
+  #brand{height:42px;padding:0 14px 0 8px}#brand img{width:28px;height:28px}#brand b{font-size:14px}
+  #side{left:var(--gap);right:var(--gap);width:auto;top:auto;height:56vh;height:56dvh;border-radius:26px}
+  #mapctl{flex-direction:row;padding:6px;border-radius:999px}
+  #mapctl .ib{width:36px;height:36px}
+  #legend{display:none}
+  #plan{left:var(--gap);right:var(--gap);width:auto;bottom:calc(56dvh + var(--gap)*2);padding:10px 12px;border-radius:22px}
+  #plan ul{display:none}
+  #zones{left:var(--gap);right:var(--gap);max-width:none;top:calc(var(--hdr) + var(--gap)*2);bottom:auto;justify-content:center}.zt span{display:none}#zHint{display:none}#engine{display:none!important}
+  #plan{bottom:calc(56dvh + var(--gap)*2)!important}
+  .orbw{width:min(220px,60%)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* -- Optical glass: colour vibrancy, 135 deg glossy rim, surface sheen and fine grain, graded elevation -- */
+:root{
+  --og-blur:blur(28px) saturate(195%) contrast(1.04);
+  --og-tint:rgba(16,20,18,.46);--og-tint-deep:rgba(16,20,18,.58);--og-card:rgba(255,255,255,.065);
+  --og-sheen:linear-gradient(125deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 42%);
+  --og-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.025'/%3E%3C/svg%3E");
+  --og-rim:linear-gradient(135deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.08) 45%,rgba(255,255,255,.03) 75%,rgba(255,255,255,.18) 100%);
+  --og-rim-hi:linear-gradient(135deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.14) 45%,rgba(255,255,255,.05) 75%,rgba(255,255,255,.26) 100%);
+  --og-shadow:inset 0 1px .5px rgba(255,255,255,.30),inset 0 -1px 0 rgba(0,0,0,.25),0 18px 42px rgba(0,0,0,.42);
+  --og-ease:all .22s cubic-bezier(.22,1,.36,1);
+}
+body.light{--og-tint:rgba(244,248,246,.50);--og-tint-deep:rgba(244,248,246,.64);--og-card:rgba(255,255,255,.42)}
+.glass,.rpill,.cpill,.leaflet-tooltip.gt,.gp .leaflet-popup-content-wrapper{
+  background:var(--og-sheen),var(--og-grain),var(--og-tint);
+  -webkit-backdrop-filter:var(--og-blur);backdrop-filter:var(--og-blur);
+  border:1px solid rgba(255,255,255,.16);box-shadow:var(--og-shadow)}
+#side,.gp .leaflet-popup-content-wrapper{background:var(--og-sheen),var(--og-grain),var(--og-tint-deep)}
+.toast.glass{position:fixed}
+/* Glossy rim: a 135 deg gradient border via a mask (does not capture clicks) */
+.glass::after,.rpill::after,.cpill::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--og-rim);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+  pointer-events:none;z-index:6;transition:opacity .22s cubic-bezier(.22,1,.36,1)}
+.rpill,.cpill{position:relative}.cpill{position:absolute}
+.rpill{transition:var(--og-ease)}.rpill:hover{box-shadow:inset 0 1px .5px rgba(255,255,255,.5),inset 0 -1px 0 rgba(0,0,0,.25),0 14px 32px rgba(0,0,0,.45);filter:brightness(1.08)}
+.rpill:hover::after{background:var(--og-rim-hi)}
+/* Nested cards (metrics, tables, report) */
+.site div,.tw,.kv li,.rep .dec,.audit,.a .card,.rc{background-color:var(--og-card)}
+.tw{box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+#msgs .a,#msgs .t td,#msgs .kv li{text-shadow:0 1px 1px rgba(0,0,0,.25)}
+/* Buttons and input field: the top-edge sheen brightens on hover and focus */
+.ib,.title,.inp,.zt,.approve,.sugg button,.chip{transition:var(--og-ease)}
+.ib,.inp,.title{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px .5px rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.2)}
+.ib:hover,.zt:hover,.sugg button:hover{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border-color:rgba(255,255,255,.28);box-shadow:inset 0 1px .5px rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.2),0 6px 16px rgba(0,0,0,.25)}
+.inp:focus-within{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.05));border-color:rgba(168,255,234,.45);box-shadow:inset 0 1px .5px rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.2),0 0 0 3px rgba(34,225,255,.12)}
+.ib.glow{background:linear-gradient(180deg,rgba(168,255,234,.22),rgba(34,225,255,.10));box-shadow:inset 0 1px .5px rgba(255,255,255,.4),0 0 18px rgba(34,225,255,.30)}
+.bar{background:var(--og-sheen),var(--og-grain),rgba(14,18,16,.72);-webkit-backdrop-filter:var(--og-blur);backdrop-filter:var(--og-blur);border-bottom:1px solid rgba(255,255,255,.10);box-shadow:inset 0 -1px 0 rgba(0,0,0,.25)}
+body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass,.rpill,.cpill{background:rgba(16,20,18,.9)}}
+
+/* -- Fit every screen -- */
+@media (min-width:1600px){:root{--side:440px}}
+@media (min-width:821px) and (max-width:1180px){
+  :root{--side:340px;--gap:12px}
+  #legend{flex-wrap:wrap;row-gap:4px;max-width:calc(100vw - var(--side) - 150px);border-radius:18px;font-size:11.5px;gap:8px}
+  #zones{left:calc(var(--side) + var(--gap)*2);right:calc(var(--gap)*2 + 60px);max-width:none;bottom:auto;top:calc(var(--hdr) + var(--gap)*2);justify-content:center}
+  #plan{width:min(330px,calc(100vw - var(--side) - var(--gap)*3))}
+  #hud{display:none}
+}
+@media (min-width:821px) and (max-height:620px){
+  #side{top:calc(var(--hdr) + var(--gap)*2);bottom:var(--gap)}
+  .view{padding:12px}.bar{margin:-12px -12px 0;padding:12px 12px 8px}
+  #plan{max-height:calc(100dvh - var(--hdr) - var(--gap)*4);overflow:auto}
+}
+@media (max-width:820px){
+  .title{min-height:40px;padding:4px 12px}.ib{width:40px;height:40px}
+  .view{padding:12px}.bar{margin:-12px -12px 0;padding:12px 12px 8px}
+  .rpill.side{font-size:10.5px;padding:2px 7px}.rpill.side span:nth-child(4){display:none}
+}
+@media (min-width:821px) and (max-height:520px){
+  #mapctl{flex-direction:row;padding:5px;border-radius:999px}#mapctl .ib{width:36px;height:36px}
+  #legend{right:calc(var(--gap)*2 + 176px);max-width:calc(100vw - var(--side) - 220px);font-size:11px;gap:8px;padding:5px 10px}
+  #zones{top:auto;bottom:var(--gap);right:var(--gap);left:calc(var(--side) + var(--gap)*2)}.zt span{display:none}#zHint{display:none}
+  #plan{bottom:calc(var(--gap) + 64px)!important;max-height:calc(100dvh - 140px)}
+  .inp textarea{max-height:72px}
+  #engine{display:none!important}
+}
+@media (max-width:820px) and (orientation:landscape) and (max-height:500px){
+  #side{top:var(--gap);bottom:var(--gap);left:var(--gap);right:auto;width:min(46vw,380px);height:auto}
+  #brand{left:calc(min(46vw,380px) + var(--gap)*2)}
+  #plan{left:calc(min(46vw,380px) + var(--gap)*2);right:var(--gap);bottom:var(--gap)!important;width:auto}
+  #zones{left:calc(min(46vw,380px) + var(--gap)*2);right:var(--gap)}
+}
+@media (max-width:380px){
+  :root{--gap:8px}
+  #brand b{font-size:13px}
+  .inbar{gap:6px}.inp{padding-inline:12px 4px}
+  .site{gap:4px}.site div{padding:5px 6px}
+}
+.pvban{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.45);color:#ffe3a3;font-size:12.5px;line-height:1.6}.pvnote{font-size:12px;color:#ffe3a3;margin-bottom:6px}.tline{font-size:11.5px;color:var(--mute);margin-top:6px}
+.gpl{margin:6px 0 0;font-size:13px;color:var(--ink)}.gpl.aes b{color:#F9A8D4}.gpl b{color:var(--mint)}.t tr.sel td{background:rgba(168,255,234,.10);font-weight:600}
+
+/* welcome card + input bar refinement */
+.empty{display:flex;flex-direction:column;align-items:center;padding:14px 6px}
+.orbwrap{position:relative;width:132px;height:132px;display:grid;place-items:center}
+.orbwrap::before{content:"";position:absolute;inset:-46px;border-radius:50%;background:radial-gradient(closest-side,rgba(34,225,255,.26),rgba(34,225,255,.10) 45%,rgba(16,80,64,.08) 70%,transparent 100%);filter:blur(6px);animation:halo 6.5s ease-in-out infinite;pointer-events:none}
+.orbwrap canvas{position:relative;width:120px;height:120px}
+@keyframes halo{0%,100%{transform:scale(.9);opacity:.6}50%{transform:scale(1.08);opacity:1}}
+.empty h3{font-size:21px;margin:14px 0 6px;letter-spacing:0}
+.empty .sub{margin:0 auto;max-width:330px;line-height:1.75;font-size:14px;color:rgba(232,245,240,.78)}
+.stpill{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:5px 12px;border-radius:999px;font-size:12px;color:rgba(232,245,240,.86);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.stpill i{width:7px;height:7px;border-radius:50%;background:#34e3a4;box-shadow:0 0 8px rgba(52,227,164,.8)}
+.stpill.wait i{background:#f5c46b;box-shadow:0 0 8px rgba(245,196,107,.7)}
+.empty .sugg{width:100%;max-width:340px;margin-top:18px;gap:9px}
+.empty .sugg button{color:rgba(232,245,240,.9);font-size:13.5px;line-height:1.4;padding:11px 16px;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s,border-color .22s,background .22s}
+.empty .sugg button:hover,.empty .sugg button:focus-visible{transform:translateY(-2px);border-color:rgba(34,225,255,.55);box-shadow:0 6px 18px rgba(0,0,0,.28),0 0 0 1px rgba(34,225,255,.25),0 0 16px rgba(34,225,255,.18);outline:none}
+.empty .sugg button:active{transform:translateY(0)}
+.inp{padding:5px 6px 5px 14px}
+.inp .mic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:0;background:transparent;color:rgba(232,245,240,.72);cursor:pointer;transition:background .2s,color .2s}
+.inp .mic:hover{background:rgba(255,255,255,.08);color:var(--ink)}
+.inp .mic svg{width:19px;height:19px}
+.inp .mic.rec{color:#ff9fb0;animation:pulse 1.2s infinite}
+.inp textarea::placeholder{color:rgba(232,245,240,.62)}
+@media (prefers-reduced-motion:reduce){.orbwrap::before{animation:none}.empty .sugg button{transition:none}}
+
+/* report tables in the narrow chat panel: fixed proportional columns, wrapping, no clipping */
+#msgs .rep .t.pl,#msgs .rep .t.ir{table-layout:fixed;width:100%;font-size:13px}
+#msgs .rep .t.pl th,#msgs .rep .t.pl td,#msgs .rep .t.ir th,#msgs .rep .t.ir td{padding:8px 6px;white-space:normal;overflow-wrap:anywhere;word-break:normal;overflow:visible;text-overflow:clip;vertical-align:top}
+#msgs .rep .t.pl .nw,#msgs .rep .t.pl .d,#msgs .rep .t.ir .nw,#msgs .rep .t.ir .d{white-space:normal}
+#msgs .rep .t.pl small,#msgs .rep .t.ir small{font-size:12px;line-height:1.5}
+#msgs .rep .t.pl th,#msgs .rep .t.ir th{font-size:12px;line-height:1.35}
+#msgs .rep .tw{overflow:visible}
+#msgs .rep .tw>.t{border-radius:12px;overflow:hidden}
+#msgs .rep .t.pl th,#msgs .rep .t.ir th{overflow-wrap:normal;padding:8px 4px}
+#msgs .rep .t td.nm{white-space:nowrap;overflow-wrap:normal;padding-inline:2px;font-variant-numeric:tabular-nums;font-size:12.5px;letter-spacing:-.2px}
+#msgs .rep .t.pl td:nth-child(4),#msgs .rep .t.ir tbody tr:not(.avg) td:nth-child(3),#msgs .rep .t.ir tr.avg td:first-child{font-size:12px;line-height:1.5}
+#msgs .rep .t.pl td:nth-child(3){overflow-wrap:normal}#msgs .rep .t.pl td:nth-child(3) bdi{white-space:normal}
+#msgs .rep .t.ir td:first-child,#msgs .rep .t.ir th:first-child{padding-inline:2px;text-align:center}#msgs .rep .t.ir .rn{min-width:18px;height:18px;font-size:11px}
+#msgs .rep .t.ir tbody tr:not(.avg) td:nth-child(2),#msgs .rep .t.pl td:first-child{overflow-wrap:normal;word-break:keep-all;font-size:12.5px;padding-inline:4px}
+#msgs .rep table.t.ir thead th:first-child{padding-inline:0;text-align:center}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="خريطة ليوا"></div>
+
+<div id="brand" class="glass"><img id="logoImg" src="brand/rimth-logo-128.png?v=2" alt="" width="34" height="34"><b>Rimth Dashboard</b></div>
+
+<aside id="side" class="glass" aria-label="مساعد رِمْث">
+  <!-- 1) Text chat -->
+  <section class="view" id="chat">
+    <div class="bar">
+      <button class="ib" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+      <div class="title"><span class="tt" id="chatName">محادثة جديدة</span></div>
+      <button class="ib" id="newBtn" aria-label="محادثة جديدة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div id="msgs" aria-live="polite"></div>
+    <div class="inbar">
+      <form class="inp" id="form"><button type="button" class="mic" id="dictBtn" aria-label="إملاء صوتي" title="إملاء صوتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><textarea id="q" rows="1" autocomplete="off" placeholder="اكتب هنا…" aria-label="رسالتك" enterkeyhint="send"></textarea><button class="send" aria-label="إرسال"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></form>
+      <button class="ib glow" id="voiceBtn" aria-label="الموجة الصوتية" title="الموجة الصوتية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
+    </div>
+  </section>
+
+  <!-- 2) Voice mode -->
+  <section class="view" id="voice" hidden data-s="idle">
+    <div class="bar">
+      <button class="ib" id="menuBtn2" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+      <div class="title"><span class="tt">الوضع الصوتي</span></div>
+    </div>
+    <div class="stage">
+      <div class="orbw"><span class="ring"></span><span class="ring"></span><span class="ring"></span><canvas id="orb"></canvas></div>
+      <div class="vst" id="vst">Listening…</div>
+      <div class="vsub" id="vsub">تفضّل، أنا أسمعك</div>
+    </div>
+    <div class="inbar">
+      <button class="ib" id="vMic" aria-label="كتم الميكروفون"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div class="wave"><span class="bars" id="bars"></span><span id="clock">00:00</span></div>
+      <button class="ib x" id="vExit" aria-label="إنهاء الوضع الصوتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </section>
+
+  <!-- 3) Drawer -->
+  <div id="scrim"></div>
+  <nav id="drawer" aria-label="المحادثات">
+    <div class="bar">
+      <label class="search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="opacity:.6"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="find" placeholder="بحث" aria-label="بحث في المحادثات"></label>
+      <button class="ib" id="closeDrawer" aria-label="إغلاق القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+    </div>
+    <button class="big" id="dNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>محادثة جديدة</button>
+    <button class="big" id="dVoice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>الوضع الصوتي</button>
+    <div class="rec-h">الأخيرة</div>
+    <div id="recent"></div>
+    <div class="foot"><span class="av">ر</span><b>حسابي</b><button class="ib" id="theme" aria-label="تبديل المظهر"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>
+  </nav>
+</aside>
+
+<div id="mapctl" class="glass">
+  <button class="ib" id="zin" aria-label="تكبير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="ib" id="zout" aria-label="تصغير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+  <button class="ib" id="home" aria-label="عرض المنطقة كاملة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="ib" id="curBtn" aria-label="المواقع المزروعة حاليًا في المحاكاة" title="المواقع المزروعة حاليًا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="8" r="2"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="16" r="2"/><circle cx="18" cy="16" r="2"/></svg></button>
+</div>
+<div id="legend" class="glass"></div>
+<div id="hud" class="glass" aria-live="polite"><span>NEAT gen <b id="hGen">8093</b></span><span id="hDev">GPU</span><span id="hWx">الطقس…</span></div>
+
+<div id="plan" class="glass" aria-live="polite">
+  <h4><span id="planT">خطة مدروسة</span><small id="planN"></small></h4>
+  <div id="site" class="site"></div>
+  <div id="planBadge"></div>
+  <ul id="planL"></ul>
+  <div class="apr"><div id="compass" class="compass" title="اتجاه الريح"></div><button class="approve" id="approve">اعتماد الخطة</button></div>
+</div>
+<div id="zones" class="glass" role="toolbar" aria-label="أدوات المناطق">
+  <button class="zt" data-t="circle" aria-label="دائرة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg><span>دائرة</span></button>
+  <button class="zt" data-t="square" aria-label="شبكة مربعة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg><span>شبكة مربعة</span></button>
+  <button class="zt" data-t="hex" aria-label="شبكة سداسية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 8.5l3 1.75v3.5L12 15.5l-3-1.75v-3.5z"/></svg><span>شبكة سداسية</span></button>
+  <button class="zt" data-t="polygon" aria-label="مضلع حر"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 7l8-3 6 6-3 9-9-2z"/></svg><span>مضلع حر</span></button>
+  <button class="zt fin" id="zFinish" hidden>إنهاء</button>
+  <div id="zHint"></div>
+</div>
+<div id="engine" class="glass"></div>
+<div class="toast glass" id="toast"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SP = { ghaf: { ar: 'الغاف', c: '#5FF2A6' }, samr: { ar: 'السمر', c: '#2AA8FF' }, rimth: { ar: 'الرمث', c: '#B98CFF' }, thumam: { ar: 'الثمام', c: '#E9F59A' }, arta: { ar: 'الأرطى', c: '#FF8A65' }, nakhl: { ar: 'النخيل', c: '#FFD166' }, sidr: { ar: 'السدر', c: '#F1F5F9' }, ward: { ar: 'الجهنمية', c: '#F472B6' }, dafla: { ar: 'الدفلة', c: '#F472B6' }, plumeria: { ar: 'الياسمين الهندي', c: '#F472B6' } };
+const FLOWER_KEYS = ['ward', 'dafla', 'plumeria'];
+const mobile = () => matchMedia('(max-width:820px)').matches;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
+
+/* -- Halo (from the AI Orb design, mint and cyan palette) -- */
+const PAL = ['#00C9A7', '#22E1FF', '#A8FFEA'];
+const ST = { idle: { amp: .03, spd: .35, glow: .75, rot: .15 }, listen: { amp: .06, spd: 1.1, glow: 1, rot: .4 }, think: { amp: .04, spd: .6, glow: .85, rot: 1.8 }, speak: { amp: .1, spd: 1.6, glow: 1.1, rot: .6 } };
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function hex(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; }
+function Orb(cv, opt = {}) {
+  const x = cv.getContext('2d'); let state = 'idle', cur = { ...ST.idle }, ph = 0, rt = 0, last = performance.now(), ev = 0, level = 0;
+  function size() { const d = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth || cv.width / 2; cv.width = cv.height = Math.max(1, Math.round(w * d)); }
+  if (!opt.fixed) new ResizeObserver(size).observe(cv); else size();
+  function blob(cx, cy, r, t, amp, seed) { x.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2, d = 1 + amp * (Math.sin(a * 3 + t * 1.3 + seed) * .5 + Math.sin(a * 5 - t * 1.7 + seed * 2) * .3 + Math.sin(a * 2 + t * .9 + seed * 3) * .2); const px = cx + Math.cos(a) * r * d, py = cy + Math.sin(a) * r * d; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); }
+  function voice(t) { return state == 'speak' ? Math.abs(Math.sin(t * 7) * Math.sin(t * 2.3 + 1) * .8 + Math.sin(t * 13) * .2) : state == 'listen' ? Math.max(level, .25 + .3 * Math.abs(Math.sin(t * 3.1) * Math.sin(t * 1.7))) : 0; }
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, .05); last = now; const tg = ST[state];
+    for (const k of ['amp', 'spd', 'glow', 'rot']) cur[k] += (tg[k] - cur[k]) * Math.min(1, dt * 3);
+    ev += (voice(now / 1000) - ev) * Math.min(1, dt * 12); if (!still) { ph += dt * cur.spd; rt += dt * cur.rot; }
+    const c = PAL, s = cv.width, m = s / 2, R = s * (opt.r || .3) * (1 + ev * .08 + (state == 'idle' ? Math.sin(ph * 2) * .02 : 0)), amp = cur.amp + ev * .05;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, s, s);
+    let g = x.createRadialGradient(m, m, R * .6, m, m, R * 1.65); g.addColorStop(0, hex(c[0], .35 * cur.glow)); g.addColorStop(.5, hex(c[1], .12 * cur.glow)); g.addColorStop(1, hex(c[1], 0)); x.fillStyle = g; x.fillRect(0, 0, s, s);
+    x.globalCompositeOperation = 'lighter';
+    if (!opt.fixed) for (let k = 0; k < 3; k++) { x.lineWidth = s * .003; x.strokeStyle = hex(c[k], .3 - k * .07); blob(m, m, R * (1.12 + k * .08 + ev * .1), ph * (1 + k * .3), amp * (1.2 + k * .4), k * 2.1); x.stroke(); }
+    for (let k = 0; k < 3; k++) { const a = rt + k * 2.094, o = R * .28, bx = m + Math.cos(a) * o, by = m + Math.sin(a) * o; g = x.createRadialGradient(bx, by, 0, bx, by, R * 1.05); g.addColorStop(0, hex(c[k], .95)); g.addColorStop(1, hex(c[k], 0)); x.fillStyle = g; blob(m, m, R, ph + k, amp * .7, k * 1.7); x.fill(); }
+    x.globalCompositeOperation = 'source-over';
+    g = x.createRadialGradient(m - R * .35, m - R * .45, 0, m - R * .35, m - R * .45, R * .8); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; blob(m, m, R * .98, ph, amp * .5, 0); x.fill();
+    if (cur.rot > 1 && !opt.fixed) { x.fillStyle = '#fff'; for (let i = 0; i < 12; i++) { const a = rt * 1.5 + i * .5236, rr = R * 1.42; x.globalAlpha = (.25 + .75 * ((i / 12 + rt * .3) % 1)) * Math.min(1, cur.rot - 1) * .8; x.beginPath(); x.arc(m + Math.cos(a) * rr, m + Math.sin(a) * rr, s * .006, 0, 7); x.fill(); } x.globalAlpha = 1; }
+    if (!cv.isConnected) return;
+    if (cv.closest('[hidden]')) setTimeout(() => requestAnimationFrame(frame), 400); else requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return { set(s) { state = s; }, level(v) { level = v; } };
+}
+
+const orb = Orb($('#orb'), { r: .27 });
+
+/* -- Map: Liwa (Mzaira'a sector) only, within the model bounds -- */
+let G = null, sugLayer = null, rejLayer = null, curLayer = null, curOn = false, plan = null, LIVE = null;
+const map = L.map('map', { zoomControl: false, attributionControl: true, minZoom: 11, maxZoom: 22, maxBoundsViscosity: 1 }).setView([23.13, 53.77], 12);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 22, attribution: 'صور: Esri World Imagery' }).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 22, opacity: .7 }).addTo(map);
+const sideW = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side'));
+function pad() { return mobile() ? { paddingTopLeft: [16, 64], paddingBottomRight: [16, innerHeight * .56 + 30] } : { paddingTopLeft: [sideW() + 40, 70], paddingBottomRight: [80, 90] }; }
+const bounds = () => L.latLngBounds([G.lat1 - G.rows * G.dlat, G.lon0], [G.lat1, G.lon0 + G.cols * G.dlon]);
+function home() { if (G) map.flyToBounds(bounds(), Object.assign({ duration: .8 }, pad())); }
+$('#zin').onclick = () => map.zoomIn(); $('#zout').onclick = () => map.zoomOut(); $('#home').onclick = home;
+function legendHTML(fk) { return Object.entries(SP).filter(([k]) => !FLOWER_KEYS.includes(k) || k === fk).map(([k, s]) => `<span><i style="background:${s.c};box-shadow:0 0 8px ${s.c}"></i>${FLOWER_KEYS.includes(k) ? 'زهري: ' + s.ar : s.ar}</span>`).join('') + LEG_TAIL; }
+const LEG_TAIL = '' + '<span><i style="background:rgba(150,214,160,.55);border-radius:3px"></i>غطاء شجري قائم</span><span><i style="background:transparent;border:1.5px solid #9aa"></i>نقطة مرفوضة</span>';
+$('#legend').innerHTML = legendHTML('ward');
+const latlngOf = i => { const r = Math.floor(i / G.cols), c = i % G.cols; return [G.lat1 - (r + .5) * G.dlat, G.lon0 + (c + .5) * G.dlon]; };
+async function loadMeta() {
+  try {
+    const r = await fetch('api/meta'); G = await r.json(); if (!r.ok) throw 0;
+    L.rectangle(bounds(), { color: '#A8FFEA', weight: 1.2, opacity: .7, dashArray: '6 6', fill: false, interactive: false }).addTo(map);
+    map.setMaxBounds(bounds().pad(.35)); map.fitBounds(bounds(), pad());
+    { const sp = document.querySelector('.stpill'); if (sp) { sp.classList.remove('wait'); sp.lastChild.textContent = 'قطاع ليوا (مزيرعة) • جاهز للمحاكاة'; } }
+    $('#engine').textContent = `ليوا · قطاع مزيرعة · بطل الجيل ${G.gen} · ${G.combos_open} تركيبة · ${G.budget.final.toLocaleString('en')} سيناريو للفائزة`;
+  } catch { G = null; toast('الـ Sandbox لم يجهز بعد — أعد تحميل الصفحة بعد دقيقة'); }
+}
+async function loadLive() { try { LIVE = await (await fetch('api/live', { cache: 'no-store' })).json(); if (curOn) drawCur(); } catch { } }
+function drawCur() {
+  if (curLayer) curLayer.remove(); if (!curOn || !G || !LIVE) return;
+  curLayer = L.layerGroup((LIVE.sites || []).map(s => L.marker(latlngOf(s.cell), { icon: L.divIcon({ className: '', html: '<div class="cur"></div>', iconSize: [8, 8] }), keyboard: false }).bindTooltip(`موقع في محاكاة ليوا الحية #${s.i}`, { className: 'gt', direction: 'top' }))).addTo(map);
+}
+$('#curBtn').onclick = () => { curOn = !curOn; $('#curBtn').classList.toggle('on', curOn); if (curOn) drawCur(); else if (curLayer) curLayer.remove(); };
+
+/* -- Zone tools: circle, square grid, hex grid, free polygon -- */
+const M = 111320; let tool = null, zPts = [], zPrev = null, zLayer = null;
+const kx = lat => M * Math.cos(lat * Math.PI / 180);
+const distM = (a, b) => Math.hypot((b.lng - a.lng) * kx(a.lat), (b.lat - a.lat) * M);
+function hexLL(c, R) { const p = []; for (let k = 0; k < 6; k++) p.push([c.lat + R * Math.sin(k * Math.PI / 3) / M, c.lng + R * Math.cos(k * Math.PI / 3) / kx(c.lat)]); return p; }
+function sqLL(c, h) { const dy = h / M, dx = h / kx(c.lat); return [[c.lat - dy, c.lng - dx], [c.lat + dy, c.lng + dx]]; }
+const ZSTYLE = { color: '#22E1FF', weight: 1.6, dashArray: '5 5', fillColor: '#22E1FF', fillOpacity: .08 };
+let hoverLL = null, overUI = false, snapMk = null, dragC = false, downPt = null, skipClick = false;
+function setTool(t) {
+  tool = tool === t ? null : t; zPts = []; hoverLL = null; if (zPrev) { zPrev.remove(); zPrev = null; } if (snapMk) { snapMk.remove(); snapMk = null; }
+  document.querySelectorAll('#zones [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === tool));
+  $('#zFinish').hidden = true; map.getContainer().style.cursor = tool ? 'crosshair' : '';
+  if (tool) map.doubleClickZoom.disable(); else { map.doubleClickZoom.enable(); map.dragging.enable(); }
+  $('#zHint').textContent = !tool ? 'ارسم منطقة لتدرسها الشبكة العصبية' : tool === 'polygon' ? 'انقر الرؤوس، وأغلق بنقرة مزدوجة أو بالنقر على الرأس الأول أو بزر Enter — Esc للإلغاء' : 'اسحب من المركز وأفلت، أو انقر المركز ثم انقر الحافة — Esc للإلغاء';
+}
+$('#zones').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) setTool(b.dataset.t); });
+const sizeOf = (c, ll) => tool === 'square' ? Math.max(Math.abs(ll.lng - c.lng) * kx(c.lat), Math.abs(ll.lat - c.lat) * M) : distM(c, ll);
+function preview(ll) {     // ll = null: draw the fixed vertices only (no rubber-band line)
+  if (zPrev) { zPrev.remove(); zPrev = null; } if (!zPts.length) return; const c = zPts[0];
+  if (tool === 'polygon') { const pts = ll ? zPts.concat([ll]) : zPts; zPrev = pts.length > 2 ? L.polygon(pts, ZSTYLE) : L.polyline(pts, ZSTYLE); }
+  else { if (!ll) return; const r = sizeOf(c, ll);
+    zPrev = tool === 'circle' ? L.circle(c, Object.assign({ radius: r }, ZSTYLE)) : tool === 'hex' ? L.polygon(hexLL(c, r), ZSTYLE) : L.rectangle(sqLL(c, r), ZSTYLE); }
+  zPrev.addTo(map);
+}
+function snapUpdate() {
+  if (tool !== 'polygon' || zPts.length < 3) { if (snapMk) { snapMk.remove(); snapMk = null; } return; }
+  if (!snapMk) snapMk = L.marker(zPts[0], { icon: L.divIcon({ className: '', html: '<div class="snap"></div>', iconSize: [26, 26], iconAnchor: [13, 13] }), interactive: true, bubblingMouseEvents: false }).addTo(map).on('click', e => { L.DomEvent.stop(e); closePoly(); });
+  const near = hoverLL && map.latLngToContainerPoint(hoverLL).distanceTo(map.latLngToContainerPoint(zPts[0])) < 14;
+  snapMk.getElement() && snapMk.getElement().firstChild.classList.toggle('hot', !!near); return near;
+}
+const clampB = ll => G ? L.latLng(Math.min(G.lat1, Math.max(G.lat1 - G.rows * G.dlat, ll.lat)), Math.min(G.lon0 + G.cols * G.dlon, Math.max(G.lon0, ll.lng))) : ll;
+// Freeze the preview over UI elements or outside the map
+const UI_SEL = '#zones,#side,#plan,#brand,#legend,#mapctl,#hud,#engine,.leaflet-control-container';
+document.querySelectorAll(UI_SEL).forEach(el => { el.addEventListener('pointerenter', () => { overUI = true; hoverLL = null; if (tool === 'polygon') { preview(null); snapUpdate(); } }); el.addEventListener('pointerleave', () => { overUI = false; }); });
+map.getContainer().addEventListener('pointerleave', () => { hoverLL = null; if (tool === 'polygon') preview(null); });
+map.on('mousemove', e => { if (!tool || overUI || !zPts.length) return; if (e.originalEvent && e.originalEvent.target && e.originalEvent.target.closest && e.originalEvent.target.closest(UI_SEL)) return;
+  hoverLL = clampB(e.latlng); const near = snapUpdate(); preview(near ? zPts[0] : hoverLL); });
+map.on('mousedown', e => { if (!tool || tool === 'polygon' || zPts.length) return; zPts = [clampB(e.latlng)]; dragC = true; downPt = e.containerPoint; map.dragging.disable(); });
+map.on('mouseup', e => { if (!dragC) return; dragC = false; map.dragging.enable();
+  if (downPt && e.containerPoint.distanceTo(downPt) > 12) { skipClick = true; commitShape(clampB(e.latlng)); } });
+function commitShape(ll) { const c = zPts[0], r = Math.round(sizeOf(c, ll)); if (r < 120) return toast('المنطقة صغيرة جدًا');
+  preview(ll); finishZone(tool === 'square' ? { shape: 'square', center: [c.lat, c.lng], half_m: r } : { shape: tool, center: [c.lat, c.lng], radius_m: r }); }
+function closePoly() { if (tool !== 'polygon') return; if (zPts.length < 3) return toast('المضلع يحتاج ثلاثة رؤوس على الأقل'); preview(null); finishZone({ shape: 'polygon', polygon: zPts.map(p => [p.lat, p.lng]) }); }
+map.on('click', e => {
+  if (!tool) return; if (skipClick) { skipClick = false; return; } const ll = clampB(e.latlng);
+  if (tool === 'polygon') {
+    if (zPts.length >= 3 && map.latLngToContainerPoint(ll).distanceTo(map.latLngToContainerPoint(zPts[0])) < 14) return closePoly();
+    const last = zPts[zPts.length - 1]; if (last && map.latLngToContainerPoint(ll).distanceTo(map.latLngToContainerPoint(last)) < 4) return;   // Duplicate click from a double click
+    zPts.push(ll); preview(null); snapUpdate(); return; }
+  if (!zPts.length) { zPts = [ll]; return; }
+  commitShape(ll);
+});
+map.on('dblclick', e => { if (tool === 'polygon') { L.DomEvent.stop(e); closePoly(); } });
+document.addEventListener('keydown', e => { if (!tool || /INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) return;
+  if (e.key === 'Enter') { e.preventDefault(); if (tool === 'polygon') closePoly(); else if (zPts.length && hoverLL) commitShape(hoverLL); }
+  else if (e.key === 'Escape') { setTool(null); toast('أُلغي الرسم'); }
+  else if (e.key === 'Backspace' && tool === 'polygon' && zPts.length) { e.preventDefault(); zPts.pop(); preview(null); snapUpdate(); } });
+$('#zFinish').onclick = closePoly;
+const ZNAME = { circle: 'دائرة', square: 'شبكة مربعة', hex: 'شبكة سداسية', polygon: 'مضلع حر' };
+async function finishZone(z) {
+  const t = tool; if (zLayer) zLayer.remove(); zLayer = zPrev; zPrev = null; if (snapMk) { snapMk.remove(); snapMk = null; } setTool(null); tool = null;
+  const label = `دراسة منطقة: ${ZNAME[t]}`; if (mobile()) toast('تُدرس المنطقة الآن…');
+  await submit(label, 'api/zone', { zone: z, title: ZNAME[t] });
+}
+
+/* -- Plan on the map: from the receipt only -- */
+const ROLE_C = { windbreak: '#FFD27A', transition: '#A8FFEA', core: '#22E1FF' };
+function rowCard(r) {
+  const sp = Object.entries(r.species_seedlings || {}).map(([k, n]) => `${esc((SP[k] || {}).ar || k)} ${n}`).join(' · ') || 'لا شتلات';
+  return `<b>الصف ${r.row} — ${esc(r.role_ar)}</b><span class="rc"><span>النوع</span><b>${esc((r.species_ar || []).join(' و') || '—')}</b><span>عدد الشتلات</span><b>${r.seedlings.toLocaleString('en')}</b><span>حسب النوع</span><b>${sp}</b><span>تباعد الشتلات</span><b>${(r.plant_spacing_m || []).join(' / ') || '—'} م</b><span>بين الصفوف</span><b>${r.row_spacing_m} م</b><span>بين القطع على الصف</span><b>${r.along_m} م</b><span>القطع</span><b>${r.plots} مزروعة${r.rejected ? ' · ' + r.rejected + ' مرفوضة' : ''}</b><span>الماء الجوفي</span><b>${r.gwd != null ? r.gwd + ' م · ' + r.gwec + ' dS/m' : '—'}</b><span>ماء يومي</span><b>${r.water_m3_day} م³</b><span>البقاء</span><b>${r.surv != null ? r.surv + '٪' : '—'}</b></span>`;
+}
+function showPlan(p, fly = true) {
+  if (p) $('#legend').innerHTML = legendHTML((p.decision && p.decision.mode && p.decision.mode.flower && p.decision.mode.flower.key) || 'ward');
+  if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); plan = p;
+  if (!p || !p.markers) { $('#plan').classList.remove('on'); return; }
+  sugLayer = L.layerGroup().addTo(map); rejLayer = L.layerGroup().addTo(map);
+  if (p.place && p.zone && p.zone.parts) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } drawNet(sugLayer, p.zone, p.place); }
+  else if (p.place && p.zone && p.zone.polygon) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } sugLayer.addLayer(L.polygon(p.zone.polygon, { color: '#F4F7F5', weight: 2, dashArray: '7 6', fillOpacity: .04, interactive: false }));
+    const zb = L.latLngBounds(p.zone.polygon); sugLayer.addLayer(L.marker([zb.getNorth(), zb.getCenter().lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">${esc(p.place.name_ar)}</div>`, iconSize: [0, 0] }) })); }
+  const X = p.existing; if (X && X.overlay) { const ov = L.imageOverlay(X.overlay.png, X.overlay.bounds, { opacity: .85, interactive: false, className: 'canopy' }); sugLayer.addLayer(ov);
+    const b = X.overlay.bounds; sugLayer.addLayer(L.marker([b[1][0] - (b[1][0] - b[0][0]) * .04, (b[0][1] + b[1][1]) / 2], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">غطاء شجري قائم · ${X.canopy_ha.toLocaleString('en')} هكتار</div>`, iconSize: [0, 0] }) })); }
+  if (p.infra) { const ip = map.getPane('infra') || (map.createPane('infra'), map.getPane('infra')); ip.style.zIndex = 405; const CI = L.canvas({ padding: .3, pane: 'infra' }), R = p.infra.rules || {};
+    for (const b of p.infra.buildings || []) sugLayer.addLayer(L.polygon(b, { renderer: CI, pane: 'infra', color: '#C9D1D6', weight: 1, fillColor: '#8E9AA2', fillOpacity: .55 }).bindTooltip(`مباني ومنشآت · لا زراعة ضمن ${R.building_buffer_m} م (أمان الجذور والأساسات) · ظل رياح في المحرك`, { className: 'gt', sticky: true }));
+    for (const r of p.infra.roads || []) { if (r.pts.length < 2) continue; sugLayer.addLayer(L.polyline(r.pts, { renderer: CI, pane: 'infra', color: r.protected ? '#FFB454' : '#DDE3E7', weight: r.protected ? 5 : 3, opacity: r.protected ? .9 : .6, lineCap: 'round' })
+      .bindTooltip(`شوارع وطرق · ${esc(r.name_ar || r.cls_ar)} · عرض تقديري ${r.width_m} م · لا زراعة ضمن ${R.road_clear_m} م من الحافة${r.protected ? ' · ممر محمي يُقاس الرمل الواصل إليه' : ''}`, { className: 'gt', sticky: true })); } }
+  for (const r of p.rejected || []) rejLayer.addLayer(L.marker([r.lat, r.lon], { icon: L.divIcon({ className: '', html: '<div class="rej"></div>', iconSize: [12, 12] }) }).bindTooltip(esc(r.reason), { className: 'gt', direction: 'top' }));
+  const rows = p.rows || [], rowLines = {}, byRow = {}, LY = {}; for (const r of rows) byRow[r.row] = r; for (const q of (p.layout && p.layout.plots) || []) LY[q.id] = q;
+  const GEO_AR = { border: 'حد زهري بمحاذاة الطريق', avenue: 'جادة ظل موازية للطريق', arc: 'أقواس ظل إيقاعية', belt: 'شريط يتبع الطريق', rows: 'صفوف مصدّة', crescent: 'هلال على السفح', scatter: 'انتثار طبيعي' };
+  const expRows = new Set(p.operations && p.operations.wind && p.operations.wind.events.length ? p.operations.wind.exposed_rows : []);
+  // Each seedling is a dot coloured by its species at its computed coordinate (from the receipt), with no letters and no row lines
+  const dotPane = map.getPane('dots') || (map.createPane('dots'), map.getPane('dots')), glowPane = map.getPane('glow') || (map.createPane('glow'), map.getPane('glow'));
+  glowPane.style.zIndex = 440; dotPane.style.zIndex = 450; glowPane.style.filter = 'blur(3px)';
+  const CVD = L.canvas({ padding: .3, pane: 'dots' }), CVG = L.canvas({ padding: .3, pane: 'glow' }), allDots = [];
+  const mpp = () => 40075016.7 * Math.cos(map.getCenter().lat * Math.PI / 180) / (256 * 2 ** map.getZoom());   // Metres per pixel at the map latitude
+  const pxR = rm => Math.max(2.5, rm / mpp());   // True ground radius, with a minimum of 2.5 px when zoomed out
+  const DU = p.layout && /^cm/.test(p.layout.unit || '') ? 100 : 10;
+  const plots = {}, ms = [];
+  p.markers.forEach((m, i) => {
+    const s = SP[m.sp] || SP.ghaf, q = LY[m.id], kxm = kx(m.lat), grp = [];
+    let pts = [];
+    if (q) for (let k = 0; k < q.d.length; k += 2) pts.push([m.lat + q.d[k + 1] / DU / M, m.lon + q.d[k] / DU / kxm]);
+    else { const n = Math.max(1, m.seedlings || 1), g = Math.ceil(Math.sqrt(n)), st = 50 / g; for (let k = 0; k < n; k++) pts.push([m.lat + (-25 + st / 2 + Math.floor(k / g) * st) / M, m.lon + (-25 + st / 2 + (k % g) * st) / kxm]); }
+    const sp0 = q ? q.pitch_m : (m.spacing || 5), rm = Math.min(0.42 * sp0, 1.6), geo = q ? q.geometry : null, grpId = m.row ? (geo === 'rows' ? 'الصف ' : 'المجموعة ') + m.row : m.id;
+    for (const ll of pts) {
+      const h = L.circleMarker(ll, { renderer: CVG, radius: Math.max(pxR(rm), Math.min(pxR(rm) * 1.6, 0.49 * sp0 / mpp())), stroke: false, fillColor: s.c, fillOpacity: .42, interactive: false });
+      const d = L.circleMarker(ll, { renderer: CVD, radius: pxR(rm), color: 'rgba(8,12,16,.85)', weight: .7, fillColor: s.c, fillOpacity: 1 });
+      h._rm = d._rm = rm; h._sp = sp0; h._glow = true; allDots.push(h, d); grp.push(h, d); }
+    const tip = `<b>${esc(s.ar)}</b> <small>${esc(grpId)} · القطعة ${esc(m.id)}</small><em>التباعد ${q ? q.pitch_m : m.spacing} م${geo ? ' · ' + GEO_AR[geo] : ''} · ${(q ? q.seedlings_placed : m.seedlings).toLocaleString('en')} شتلة</em><span class="nn${m.surv < 50 ? ' bad' : ''}">ماء جوفي ${m.gwd} م · ملوحة ${m.gwec} dS/m · بقاء ${m.surv}٪</span>${q ? `<span class="ph">${esc(q.basis)}</span>` : ''}`;
+    const hit = L.circle([m.lat, m.lon], { renderer: CVD, radius: 28, stroke: false, fill: true, fillOpacity: 0 });
+    if (m.row && expRows.has(m.row)) grp.push(L.circle([m.lat, m.lon], { renderer: CVD, radius: 34, color: '#ff6b81', weight: 1.2, opacity: .7, dashArray: '3 5', fill: false, interactive: false }));
+    const fg = L.featureGroup([hit].concat(grp)).bindTooltip(tip, { className: 'gt', sticky: true, direction: 'top', offset: [0, -8] });
+    if (byRow[m.row]) fg.bindPopup(rowCard(byRow[m.row]), { className: 'gp', maxWidth: 300 });
+    sugLayer.addLayer(fg); plots[m.id] = { fg, ll: L.latLng(m.lat, m.lon) }; ms.push({ getLatLng: () => L.latLng(m.lat, m.lon), openTooltip: () => fg.openTooltip(L.latLng(m.lat, m.lon)) });
+  });
+  const rescale = () => { const u = mpp(); for (const d of allDots) { const r = Math.max(2.5, d._rm / u); d.setRadius(d._glow ? Math.max(r, Math.min(r * 1.6, 0.49 * d._sp / u)) : r); } };   // The glow never exceeds half the spacing, so dots never touch
+  if (map._dotZoom) map.off('zoomend', map._dotZoom); map._dotZoom = rescale; map.on('zoomend', rescale);
+  // A small glass card next to each group (no line across the ground): group/row, species, count, spacing
+  for (const r of rows) {
+    const mine = p.markers.filter(m => m.row === r.row); if (!mine.length) { rowLines[r.row] = { getBounds: () => L.latLngBounds(r.line), openPopup: () => {}, getCenter: () => L.latLngBounds(r.line).getCenter() }; continue; }
+    const [a, b] = r.line, ux0 = (b[1] - a[1]) * kx(a[0]), uy0 = (b[0] - a[0]) * M, ul = Math.hypot(ux0, uy0) || 1, ux = ux0 / ul, uy = uy0 / ul;
+    const proj = m => (m.lon - a[1]) * kx(a[0]) * ux + (m.lat - a[0]) * M * uy, end = mine.reduce((x, y) => proj(y) > proj(x) ? y : x);
+    const geos = mine.map(m => (LY[m.id] || {}).geometry).filter(Boolean), allRows = geos.length && geos.every(g => g === 'rows');
+    const c = (SP[Object.entries(r.species_seedlings || {}).sort((x, y) => y[1] - x[1]).map(x => x[0])[0]] || SP.ghaf).c;
+    const anc = [end.lat + uy * 44 / M, end.lon + ux * 44 / kx(end.lat)], sp = r.plant_spacing_m || [];
+    const pill = L.marker(anc, { icon: L.divIcon({ className: '', html: `<div class="rpill side${expRows.has(r.row) ? ' exp' : ''}" style="--c:${c}"><b>${allRows ? 'الصف' : 'المجموعة'} ${r.row}</b><span>${esc((r.species_ar || []).join(' و'))}</span><span>${r.seedlings.toLocaleString('en')} شتلة</span><span>${sp.length ? Math.min(...sp) + (sp.length > 1 ? '–' + Math.max(...sp) : '') + ' م' : ''}</span></div>`, iconSize: null, iconAnchor: [0, 0] }), zIndexOffset: 500 });
+    const fgs = mine.map(m => plots[m.id].fg), bb = L.latLngBounds(mine.map(m => [m.lat, m.lon])).pad(.15);
+    pill.on('click', () => fgs[0].openPopup(L.latLng(end.lat, end.lon))); sugLayer.addLayer(pill);
+    rowLines[r.row] = { getBounds: () => bb, openPopup: ll => fgs[0].openPopup(ll || bb.getCenter()), getCenter: () => bb.getCenter() };
+  }
+  $('#planT').textContent = p.title || 'خطة مدروسة';
+  const rowsA = rows.filter(r => r.seedlings > 0);   // Active rows only in the panel
+  $('#planN').textContent = p.totals ? `${rowsA.length} صفوف · ${p.totals.seedlings.toLocaleString('en')} شتلة · ${p.totals.water_m3_day} م³/يوم` : `${p.markers.length} قطعة`;
+  $('#planBadge').innerHTML = badge(p.study.audit);
+  { const mk = p.markers, avg = f => mk.length ? mk.reduce((x, m) => x + f(m), 0) / mk.length : null, tested = mk.length + (p.rejected || []).length;
+    const suit = tested ? Math.round(100 * mk.filter(m => m.surv >= 70).length / tested) : 0, area = p.decision && p.decision.exec.area_m2;
+    $('#site').innerHTML = `<div><span>المساحة</span><b>${area != null ? area.toLocaleString('en') + ' م²' : '—'}</b></div><div><span>عمق الماء الجوفي</span><b>${mk.length ? Math.round(avg(m => m.gwd)) + ' م' : '—'}</b></div><div><span>الملوحة</span><b>${mk.length ? avg(m => m.gwec).toFixed(1) + ' dS/m' : '—'}</b></div><div title="نسبة النقاط المختبرة التي زرعتها الشبكة وبقاؤها 70٪ فأكثر"><span>الملاءمة</span><b>${suit}٪</b></div>`;
+    const ev = p.weather && p.weather.daily && p.weather.daily[0]; compass(ev ? ev.dir_deg : null, p.wind_dir_deg); }
+  $('#planL').innerHTML = rowsA.length ? rowsA.map(r => `<li data-r="${r.row}"><i style="background:${ROLE_C[r.role]}"></i><b>الصف ${r.row} — ${esc((r.species_ar || []).join(' و') || 'لا زراعة')}</b><span>${esc(r.role_ar)} · ${r.seedlings.toLocaleString('en')} شتلة · ${r.water_m3_day} م³/يوم</span></li>`).join('')
+    : p.markers.map((m, i) => `<li data-i="${i}"><i style="background:${(SP[m.sp] || SP.ghaf).c}"></i><b>${esc(m.id)} ${esc(m.ar)}</b><span>${m.seedlings} شتلة · بقاء ${m.surv}٪</span></li>`).join('');
+  $('#planL').onclick = e => { const li = e.target.closest('li'); if (!li) return;
+    if (li.dataset.r) { const ln = rowLines[li.dataset.r]; map.flyToBounds(ln.getBounds().pad(.6), { duration: .7, maxZoom: 15 }); setTimeout(() => ln.openPopup(ln.getCenter()), 750); return; }
+    const mk = ms[+li.dataset.i]; map.flyTo(mk.getLatLng(), 15, { duration: .7 }); setTimeout(() => mk.openTooltip(), 750); };
+  const ap = $('#approve'); ap.classList.toggle('done', !!p.approved); ap.innerHTML = (p.approved ? 'اعتُمدت الفكرة' : 'اعتماد الفكرة');
+  $('#plan').classList.add('on');
+  const pts = p.markers.map(m => [m.lat, m.lon]).concat((p.rejected || []).map(r => [r.lat, r.lon]), rows.flatMap(r => r.line));
+  if (fly && pts.length) map.flyToBounds(L.latLngBounds(pts).pad(.2), Object.assign({ duration: .9, maxZoom: 15 }, pad(), mobile() ? {} : { paddingBottomRight: [80, 300] }));
+}
+function compass(liveFrom, transportTo) {   // Gold arrow: prevailing sand-transport direction (from the engine); blue arrow: today's wind (from the forecast)
+  const arr = (deg, c, w) => deg == null ? '' : `<g transform="rotate(${deg} 26 26)"><line x1="26" y1="40" x2="26" y2="12" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><path d="M26 7 L21 15 L31 15 Z" fill="${c}"/></g>`;
+  $('#compass').innerHTML = `<svg viewBox="0 0 52 52" width="52" height="52"><circle cx="26" cy="26" r="24" fill="rgba(12,18,23,.5)" stroke="rgba(255,255,255,.2)"/><text x="26" y="10" text-anchor="middle" font-size="7" fill="#9aa6b2" font-family="Inter">N</text>${arr(transportTo, '#E8C27A', 2.4)}${arr(liveFrom != null ? (liveFrom + 180) % 360 : null, '#22E1FF', 1.6)}</svg>`;
+  $('#compass').title = `نقل الرمل السائد نحو ${transportTo != null ? Math.round(transportTo) + '°' : '—'}${liveFrom != null ? ' · ريح اليوم من ' + liveFrom + '°' : ''}`;
+}
+async function hud() {
+  try { const g = await (await fetch('api/gpu/status', { cache: 'no-store' })).json(); $('#hDev').innerHTML = g.online ? `<span class="on">${esc(String(g.device || 'GPU').replace(/^NVIDIA GeForce /, ''))}</span> screening + Stage 2 + server verification` : g.outdated ? `Server CPU (${esc(String(g.outdated.device).replace(/^NVIDIA GeForce /, ''))} worker outdated: restart the one-liner)` : 'Server CPU (GPU worker offline)'; } catch { }
+  try { const w = await (await fetch('api/weather', { cache: 'no-store' })).json(); if (w.today) $('#hWx').textContent = `Liwa ${w.today.date} · ${Math.round(w.today.tmax)}°C · wind ${Math.round(w.today.wind_kmh)} km/h from ${w.today.dir_deg}° · gust ${Math.round(w.today.gust_kmh)}`; } catch { }
+}
+hud(); setInterval(hud, 30000);
+function rcptHTML(r) { return `<span class="audit"><span>simulation_receipt</span><span>Champion Gen <b>${esc(r.champion_gen)}</b></span><span>Scenarios <b>${Number(r.scenarios_tested).toLocaleString('en')}</b></span>${r.totals ? `<span>Water <b>${esc(r.totals.water_m3_day)} m³/day</b></span>` : ''}${r.device ? `<span class="dev">Device <b>${esc(r.device)}</b></span>` : ''}<span>Checksum <b>${esc(r.checksum)}</b></span><a href="api/receipt/${esc(r.receipt_id)}" target="_blank" rel="noopener">الإيصال</a></span>`; }
+function badge(a) { return `<span class="audit" title="${esc(a.checksum)}"><span>Champion Gen <b>${esc(a.gen)}</b></span><span>Scenarios <b>${Number(a.scenarios).toLocaleString('en')}</b></span><span>Combinations <b>${esc(a.combos)}</b></span>${a.forecast != null ? `<span>Historical <b>${Number(a.historical).toLocaleString('en')}</b></span><span>Forecast <b>${Number(a.forecast).toLocaleString('en')}</b></span>` : ''}${a.weather_at ? `<span>Weather <b>${esc(a.weather_at.slice(0, 16).replace('T', ' '))}Z</b></span>` : ''}${a.device ? `<span class="dev">Device <b>${esc(a.device)}</b></span>` : ''}${a.gpu_screened ? `<span>GPU screened <b>${Number(a.gpu_screened).toLocaleString('en')}</b></span>` : ''}<span>Checksum <b>${esc(String(a.checksum).slice(0, 12))}</b></span><a href="api/receipt/${esc(a.receipt_id)}" target="_blank" rel="noopener">الإيصال</a></span>`; }
+$('#approve').onclick = async () => {
+  if (!plan || plan.approved) return;
+  try { const r = await fetch('api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receipt_id: plan.receipt_id }) }); const j = await r.json(); if (!r.ok || j.status !== 'ok') throw 0; plan.approved = true; save(); showPlan(plan, false); renderChat(); toast('اعتُمدت الخطة وسُجّل إيصالها'); }
+  catch { toast('تعذّر الاعتماد — الإيصال لم يجتز التحقق'); }
+};
+
+/* -- Conversations -- */
+let chats = []; try { chats = JSON.parse(localStorage.getItem('rimth.liwa.chats') || '[]'); } catch { }
+let cur = null;
+function save() { try { localStorage.setItem('rimth.liwa.chats', JSON.stringify(chats.slice(0, 30))); } catch { } }
+function newChat() { cur = { id: Date.now().toString(36), name: 'محادثة جديدة', msgs: [] }; renderChat(); showPlan(null); }
+function openChat(id) { cur = chats.find(c => c.id === id); if (!cur) return newChat(); renderChat(); const lp = [...cur.msgs].reverse().find(m => m.plan); showPlan(lp ? lp.plan : null); }
+const SUG = ['تزهير طرق قرب شارع الشفاء', 'تثبيت كثبان مزيرعة', 'ما مخاطر الملوحة على الغاف؟', 'هل تحتاج تربة مزيرعة إلى خلط؟'];
+function renderChat() {
+  if (cur.msgs.some(m => m.prelim || (m.plan && m.plan.preliminary))) cur.msgs = cur.msgs.filter(m => !m.prelim && !(m.plan && m.plan.preliminary));   // Old sessions: no preliminary drafts
+  $('#chatName').textContent = cur.name; const box = $('#msgs');
+  if (!cur.msgs.length) {
+    box.innerHTML = `<div class="empty"><div class="orbwrap"><canvas id="emptyOrb" width="240" height="240"></canvas></div><h3>أهلاً، أنا رِمث</h3><p class="sub">ارسم منطقة داخل قطاع ليوا أو اذكر اسم شارع، وسأصمم لك خطة تشجير وتثبيت رمال مبنية على محاكاة فيزيائية دقيقة.</p><div class="stpill${G ? '' : ' wait'}"><i></i>${G ? 'قطاع ليوا (مزيرعة) • جاهز للمحاكاة' : 'قطاع ليوا (مزيرعة) • جارٍ التحضير'}</div><div class="sugg">${SUG.map(s => `<button>${s}</button>`).join('')}</div></div>`;
+    Orb($('#emptyOrb'), { fixed: true, r: .3 });
+    box.querySelector('.sugg').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.textContent); };
+  } else box.innerHTML = cur.msgs.map((m, i) => m.role === 'user' ? `<div class="u">${esc(m.content)}</div>` : m.err ? `<div class="a"><div class="errc"><b>لا توجد نتيجة</b>${esc(m.content)}<small>${esc(m.status || '')}</small></div></div>` :
+    `<div class="a">${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg>${m.plan.markers.length} شجرة على الخريطة${m.plan.approved ? ' · معتمدة' : ''}</button></div>` : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}${m.receipt ? rcptHTML(m.receipt) : ''}</div>`).join('');
+  box.scrollTop = box.scrollHeight; renderRecent();
+}
+function opsHTML(p) {
+  const O = p.operations; if (!O) return p.weather === null ? '<p class="lim">تعذّر جلب الطقس الحي؛ لم تُحسب جداول الري والرياح والمواسم.</p>' : '';
+  const irr = O.irrigation.flatMap(ir => ir.ranges.length ? ir.ranges.map((g, k) => `<tr><td>${k ? '' : ir.row}</td><td>${g.from} — ${g.to}</td><td>${g.l_per_seedling_day}</td><td>${g.m3_day}</td></tr>`) : [`<tr class="off"><td>${ir.row}</td><td colspan="3">${esc(ir.note || 'لا ري')}</td></tr>`]).join('');
+  const W = O.wind, ev = W.events.map(e => `<tr><td>${e.date}</td><td>${e.gust_kmh}</td><td>${e.wind_kmh}</td><td>${e.dir_deg}°</td></tr>`).join('');
+  const pw = O.planting_windows.map(w => `<tr${w.deferred ? ' class="off"' : ''}><td>${esc(w.species_ar)}</td><td>${w.network_window ? w.network_window.from + ' — ' + w.network_window.to : 'تقويم موسمي'}</td><td>${w.deferred ? 'مؤجل إلى ' + w.start : w.start + ' — ' + w.end}</td></tr>`).join('');
+  const extra = O.species_not_planted.concat(O.species_outside_model).map(m => `<li>${esc(m.species_ar)}: ${esc(m.reason)}</li>`).join('');
+  const wx = (p.weather && p.weather.daily || []).map(d => `<span class="${d.gust_kmh >= W.threshold_gust_kmh ? 'hot' : ''}"><b>${d.date.slice(5)}</b>${Math.round(d.tmax)}° · ${Math.round(d.gust_kmh)}</span>`).join('');
+  return `<h6>الطقس الحي لليوا (16 يومًا)</h6><div class="wx">${wx}</div><p class="lim">${esc(p.weather.source)} · جُلب ${new Date(p.weather.fetched_at).toLocaleString('en-GB', { timeZone: 'Asia/Dubai' })} · الرقم الثاني: أقصى هبّة كم/س · ${O.forecast_scenarios} سيناريو على مسار التوقع مع السنوات ${O.analog_years}</p>
+    <h6>جدول الري بالتواريخ والكميات</h6><div class="boqw"><table class="boq"><thead><tr><th>الصف</th><th>من — إلى</th><th>لتر/شتلة/يوم</th><th>م³/يوم للصف</th></tr></thead><tbody>${irr || '<tr><td colspan="4">لا ري في المحاكاة (أنواع بعلية)</td></tr>'}</tbody></table></div><p class="lim">${esc(O.time_window_note)}</p>
+    <h6>خطة الحماية والتثبيت للرياح القوية</h6><p class="lim">العتبة ${W.threshold_gust_kmh} كم/س (${esc(W.threshold_basis)}) · الصفوف المكشوفة على الخريطة: ${W.exposed_rows.join(' و') || '—'}</p>
+    ${ev ? `<div class="boqw"><table class="boq"><thead><tr><th>التاريخ</th><th>هبّة كم/س</th><th>ريح كم/س</th><th>الاتجاه</th></tr></thead><tbody>${ev}</tbody></table></div>` : ''}
+    <ul class="bd">${W.measures.map(m => `<li>${esc(m.ar)}${m.in_model ? '' : ''}</li>`).join('')}</ul>
+    <h6>مواسم الزراعة ونافذة الجو الهادئ</h6><div class="boqw"><table class="boq"><thead><tr><th>النوع</th><th>موسم الشبكة</th><th>البدء — الانتهاء</th></tr></thead><tbody>${pw}</tbody></table></div>${extra ? `<ul class="bd">${extra}</ul>` : ''}`;
+}
+function boqHTML(p) {
+  const rows = p.rows || []; if (!rows.length) return '';
+  const tr = rows.map(r => `<tr${r.plots ? '' : ' class="off"'}><td>${r.row}</td><td>${esc(r.role_ar)}</td><td>${esc((r.species_ar || []).join(' و') || '—')}</td><td>${r.seedlings.toLocaleString('en')}</td><td>${(r.plant_spacing_m || []).join(' / ') || '—'} م · ${r.row_spacing_m} م</td><td>${r.water_m3_day}</td></tr>`).join('');
+  const t = p.totals || {};
+  return `<h6>جدول الكميات وجدول الصفوف</h6><div class="boqw"><table class="boq"><thead><tr><th>الصف</th><th>الدور</th><th>النوع</th><th>الشتلات</th><th>التباعد (شتلات · صفوف)</th><th>ماء م³/يوم</th></tr></thead><tbody>${tr}</tbody><tfoot><tr><td colspan="3">الإجمالي (${t.plots} قطعة 50×50 م)</td><td>${(t.seedlings || 0).toLocaleString('en')}</td><td></td><td>${t.water_m3_day}</td></tr></tfoot></table></div>
+    <p class="lim">الصفوف عمودية على اتجاه نقل الرمل (${p.wind_dir_deg != null ? Math.round(p.wind_dir_deg) + '°' : ''}) ومرقّمة من أعلى الريح. ${(p.model_limits || []).map(esc).join(' — ')}</p>`;
+}
+function studyHTML(p) {
+  const st = p.study, n = st.narration || {}, D = p.decision, O = p.operations;
+  const li = a => (a || []).map(x => `<li>${esc(x)}</li>`).join('');
+  if (!D) return `<div class="study">${badge(st.audit)}<p>${esc(n.summary || '')}</p></div>`;
+  const pvBan = '';
+  const tm = p.timing ? `<div class="tline">GPU جاهز بعد <b class="n">${(p.timing.gpu_done_ms / 1000).toFixed(1)}</b> ث${p.timing.final_ms ? ` · التحقق الكامل بعد <b class="n">${(p.timing.final_ms / 1000).toFixed(1)}</b> ث` : ''}</div>` : '';
+  const E = D.exec, num = v => `<bdi dir="ltr" class="n">${typeof v === 'number' ? v.toLocaleString('en') : v}</bdi>`;
+  const MO = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], dt = (iso, y) => { const [Y, M_, D_] = iso.split('-'); return `<span class="d">${+D_} ${MO[+M_ - 1]}${y ? ' ' + Y : ''}</span>`; };
+  const RP = D.road_protection, INF = D.infrastructure, MD = D.mode || null, GP = D.ground_prep, gq = GP && GP.quantities, FL = MD && MD.flower, SO = MD && MD.soil, AES = MD && MD.mode === 'aesthetic';
+  const ORN = new Set(['ward', 'dafla', 'plumeria']), spAr = k => (k === (FL && FL.key) ? FL.ar : ((SP[k] || {}).ar || k));
+  // Grouped by species from the receipt
+  const by = {}; for (const m of p.markers || []) { const o = by[m.sp] = by[m.sp] || { n: 0, w: 0, sp: [], rows: new Set() }; o.n += m.seedlings || 0; o.w += m.water_day || 0; if (m.spacing) o.sp.push(m.spacing); if (m.row) o.rows.add(m.row); }
+  const spOrder = Object.keys(by).sort((a, b) => (ORN.has(b) - ORN.has(a)) || by[b].n - by[a].n);
+  const orn = spOrder.filter(k => ORN.has(k)), shade = spOrder.filter(k => !ORN.has(k));
+  const lst = ks => ks.map(k => `${esc(spAr(k))} ${num(by[k].n)}`).join('، ');
+  // -- Recommendation: verdict plus at most 4 points --
+  const cond = D.code === 'conditional', verdict = D.code === 'no' ? D.verdict_ar : AES ? (cond ? 'يُوصى بالتشجير التجميلي بشروط' : 'يُوصى بالتشجير التجميلي') : MD && MD.mode === 'stabilization' ? (cond ? 'يُوصى بتثبيت الكثبان بشروط' : 'يُوصى بتثبيت الكثبان') : D.verdict_ar;
+  const prepShort = !GP ? null : GP.chosen === 'fence' ? `مصدات جريد بطول ${num(gq.fence_m)} م` : GP.chosen === 'spray' ? `رش مثبت حيوي على ${num(gq.spray_ha)} هكتار` : GP.chosen === 'hybrid' ? `مصدات جريد ${num(gq.fence_m)} م مع رش مثبت` : GP.chosen === 'not_applicable' ? null : 'زراعة مباشرة بدون مصدات';
+  const soilShort = SO ? (orn.length ? `${shade.length ? esc(shade.map(spAr).join(' و')) + ' في تربة الموقع دون خلط' : 'الأنواع المحلية دون خلط'}؛ ${SO.pit_mix.plots ? `حفر ${esc(FL ? FL.ar : 'الزهريات')} بخلطة ${num(SO.pit_mix.sand_pct)}٪ رمل + ${num(SO.pit_mix.loam_pct)}٪ طمي/طين + ${num(SO.pit_mix.compost_pct)}٪ سماد` : `${esc(FL ? FL.ar : 'الزهريات')} مباشرة في التربة المتماسكة دون خلط`}` : 'تُزرع الأنواع المحلية في رمل الموقع دون خلط') : null;
+  const B = [];
+  B.push(AES && orn.length ? `${lst(orn)} شتلة على واجهة الطريق${shade.length ? `، و${lst(shade)} خلفها للظل` : ''}${FL && FL.safety_ar ? ` (${esc(FL.safety_ar)})` : ''}` : `الأنواع: ${lst(spOrder)}`);
+  B.push(`البقاء المتوقع ${num(E.survival_pct)}٪ بعد خمس سنوات${E.p10_survival_pct != null ? ` (${num(E.p10_survival_pct)}٪ في أسوأ 10٪ من السيناريوهات)` : ''}`);
+  const pr = [RP && RP.threatened_length_m > 0 ? `يخفض الرمل الواصل إلى الطريق ${num(RP.reduction_pct)}٪` : null, prepShort].filter(Boolean); if (pr.length) B.push(pr.join('، و'));
+  if (soilShort) B.push('التربة: ' + soilShort);
+  const condNote = cond && D.reasons.length ? `<small class="cnd">الشرط: ${esc(D.reasons[0]).replace(/\d{4}-\d{2}-\d{2}/g, x => dt(x))}</small>` : '';
+  // -- Summary: cards --
+  const card = (k, v, w) => `<div${w ? ' class="w2"' : ''}><span>${k}</span><b>${v}</b></div>`;
+  const area = E.area_m2 != null ? num(E.area_m2 < 100000 ? Math.round(E.area_m2 / 1000) / 10 : Math.round(E.area_m2 / 10000)) + ' هكتار' : '—';
+  const cards = [card('المساحة', area), card('إجمالي الشتلات', num(E.seedlings)), card('البقاء المتوقع', num(E.survival_pct) + '٪'), card('الماء اليومي', num(E.water_m3_day) + ' م³'), (E.ridge ? card('تغطية أعراف الكثبان', num(E.ridge.coverage_pct) + '٪ <small>' + num(E.ridge.belts_planted) + ' شريط تثبيت</small>') : ''), card('التكلفة التقديرية', E.cost_aed_5y != null ? num(E.cost_aed_5y) + ' درهم <small>على 5 سنوات</small>' : '—'),
+    card('حماية الطريق', RP && RP.threatened_length_m > 0 ? 'خفض ' + num(RP.reduction_pct) + '٪' : 'لا طريق مهدد'), card('تجهيز الأرض', prepShort || '—')];
+  if (FL && orn.length) cards.push(card('النوع المزهر', `${esc(FL.ar)} <small dir="ltr">${esc(FL.sci.replace(/\s*\(.*\)$/, ''))}</small>`, 1));
+  else cards.push(card('الأنواع', esc(spOrder.map(spAr).join('، ')), 1));
+  // -- Application method: 3 steps --
+  const wins = O ? O.planting_windows || [] : [], gust = O ? O.wind.events.map(e => e.date) : [];
+  const winOf = k => { const w = wins.find(x => x.species_ar === (SP[k] || {}).ar || x.species_ar === spAr(k) || x.species === k); if (!w) return '—'; if (w.deferred) return 'يؤجَّل إلى ' + dt(w.start, 1);
+    const ex = [...new Set([...(w.hold_days || []), ...gust.filter(d => d >= w.start && d <= w.end)])].sort(); return (w.start === w.end ? dt(w.start, 1) : dt(w.start) + ' إلى ' + dt(w.end, 1)) + (ex.length ? `<small>عدا أيام الهبّات: ${ex.map(x => dt(x)).join('، ')}</small>` : ''); };
+  const spc = a => !a.length ? '—' : Math.min(...a) === Math.max(...a) ? num(Math.min(...a)) + ' م' : num(Math.min(...a)) + '–<wbr>' + num(Math.max(...a)) + ' م';
+  const s1 = `<b>الزراعة والتوزيع</b><div class="tw"><table class="t pl"><colgroup><col style="width:23%"><col style="width:22%"><col style="width:16%"><col style="width:39%"></colgroup><thead><tr><th>النوع</th><th>العدد</th><th>التباعد</th><th>موعد الغرس</th></tr></thead><tbody>${spOrder.map(k => `<tr><td>${esc(spAr(k))}${ORN.has(k) ? '<small>واجهة الطريق</small>' : AES ? '<small>خلف الحد الزهري</small>' : ''}</td><td class="nm">${num(by[k].n)}</td><td>${spc(by[k].sp)}</td><td>${winOf(k)}</td></tr>`).join('')}</tbody><tfoot><tr><td>المجموع</td><td class="nm">${num(E.seedlings)}</td><td colspan="2"></td></tr></tfoot></table></div>`;
+  const anyPass = GP && GP.options ? GP.options.some(o => o.passes) : true, chO = GP && GP.options ? GP.options.find(o => o.prep === GP.chosen) : null;
+  const why2 = !GP || GP.chosen === 'not_applicable' ? (AES ? 'المنطقة مستقرة والرمل غير نشط، فلا حاجة لمصدات أو رش' : '')
+    : !anyPass ? `لم يبلغ أي خيار كل الأهداف، وهذا الخيار أعطى أفضل نتيجة بينها${chO ? ` (بقاء ${num(chO.survival_pct)}٪)` : ''}؛ التفاصيل في «تفاصيل إضافية»`
+    : GP.chosen === 'direct' ? (AES || (MD && MD.zone_mean_drift < 0.25) ? 'الموقع مستقر والرمل غير نشط، والشتلات تحقق البقاء المطلوب دون مصدات أو رش' : 'الشتلات تحقق البقاء وتثبيت الرمل المطلوبين دون تدخل إضافي')
+    : GP.chosen === 'fence' ? 'السفوح المواجهة للريح نشطة، والمصدات تحمي الشتلات من الدفن حتى تتأسس'
+    : GP.chosen === 'spray' ? 'الرش يثبت سطح الرمل مؤقتًا حتى تتأسس الشتلات، وهو أقل كلفة من المصدات هنا'
+    : 'الرمل نشط جدًا، فالجمع بين المصدات والرش هو الأقل تدخلًا الذي يحقق الأهداف';
+  const s2 = `<b>الحماية وتجهيز التربة</b><p class="ln"><b>${prepShort || 'زراعة مباشرة'}</b>${why2 ? ' — ' + why2 : ''}</p>${SO ? `<p class="ln"><b>التربة:</b> ${soilLine(SO, FL, orn.length, shade.map(spAr))}</p>` : ''}`;
+  let s3 = '';
+  if (O) { const ir = O.irrigation.filter(x => x.ranges.length), rowSp = r => { const rw = (p.rows || []).find(x => x.row === r); return rw ? (rw.species_ar || []).map(a => FL && ORN.has(Object.keys(SP).find(k => SP[k].ar === a) || '') ? FL.ar : a).join('، ') : '—'; };
+    const avg = r => { let w = 0, n2 = 0; for (const m of p.markers || []) if (m.row === r) { w += m.water_day || 0; n2 += m.seedlings || 0; } return { m3: Math.round(w * 1000) / 1000, l: n2 ? Math.round(w * 1e5 / n2) / 100 : 0 }; };
+    s3 = `<b>جدول الري</b><div class="tw"><table class="t ir"><colgroup><col style="width:10%"><col style="width:21%"><col style="width:25%"><col style="width:18%"><col style="width:26%"></colgroup><thead><tr><th>صف</th><th>النوع</th><th>فترة الري</th><th>لتر/شتلة</th><th>م³/يوم</th></tr></thead><tbody>${ir.map(x => { const pk = x.ranges.reduce((a, g) => g.l_per_seedling_day > a.l_per_seedling_day ? g : a, x.ranges[0]), a = avg(x.row);
+      return `<tr><td rowspan="2"><i class="rn">${x.row}</i></td><td rowspan="2">${esc(rowSp(x.row))}</td><td>ذروة التأسيس<small>${dt(pk.from)} إلى ${dt(pk.to, 1)}</small></td><td class="nm">${num(pk.l_per_seedling_day)}</td><td class="nm">${num(pk.m3_day)}</td></tr><tr class="avg"><td>المتوسط السنوي<small>يوميًا على 5 سنوات</small></td><td class="nm">${num(a.l)}</td><td class="nm">${num(a.m3)}</td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="4">متوسط الطلب اليومي</td><td class="nm">${num(E.water_m3_day)}</td></tr></tfoot></table></div>${MD && MD.corridor && MD.corridor.subline && orn.length ? `<p class="mut sm">${esc(FL ? FL.ar : 'الحد الزهري')} على خط تنقيط فرعي منخفض الملوحة منفصل عن شبكة الري.</p>` : ''}`; }
+  const steps = [s1, s2, s3].filter(Boolean);
+  // -- Additional details: all technical details --
+  const CR = MD && MD.corridor;
+  const RG = E.ridge, ridgeHTML = RG ? `<h6>أعراف الكثبان وأشرطة التثبيت</h6><ul class="bd"><li>معالم نشطة داخل المضلع: ${num(RG.active_feature_cells)} خلية (~${num(RG.feature_area_ha)} هكتار): ${num(RG.crest_cells)} على الأعراف و${num(RG.windward_cells)} على السفوح المواجهة للريح</li><li>أشرطة التثبيت: ${num(RG.belts_planted)} من ${num(RG.belts)} مزروعة، منها ${num(RG.steep_crest_belts)} على أعراف حادة بسياج سعف</li><li>تغطية المعالم ضمن ${RG.cover_radius_m} م من شريط: ${num(RG.coverage_pct)}٪ (الأعراف ${num(RG.crest_coverage_pct)}٪)، والحد الأدنى المطلوب ${RG.target_pct}٪</li><li>المحرك حاكى ${num(RG.simulated_plots)} قطع ممثلة، ونُقلت نتيجة كل منها إلى ${num(RG.replicated_plots)} شريطًا في الطبقة نفسها</li><li>تثبيت الكثبان المعروض = نتيجة المحرك ${num(RG.stab_engine_pct)}٪ × التغطية ${num(RG.coverage_pct)}٪</li><li>${esc(RG.method_ar)}</li><li>نموذج الارتفاع: ${esc(RG.dem)}</li></ul>` : '';
+  const EF = E.efficiency, effHTML = `<h6>الماء والكلفة</h6><ul class="bd"><li>الماء اليومي المتوقع: ${num(E.water_m3_day)} م³ (متوسط 5 سنوات)</li>${E.cost_aed_5y != null ? `<li>التكلفة التقديرية: ${num(E.cost_aed_5y)} درهم على 5 سنوات (شتلات وتركيب وري وتجهيز أرض، تقدير إرشادي)</li>` : ''}${EF ? `<li>${esc(EF.rule_ar)}</li>${EF.efficient_pick && EF.vs_top ? `<li>اختيرت تركيبة أقل ماءً أو كلفة بأداء مكافئ؛ البديل الأعلى أداءً بفارق طفيف: ${esc(EF.vs_top.name)} (ماء 5 سنوات ${num(Math.round(EF.vs_top.water_m3))} م³، ${num(EF.vs_top.cost_aed)} درهم على 5 سنوات)</li>` : ''}` : ''}</ul>`;
+  const modeHTML = MD ? `<h6>وضع المنطقة</h6><ul class="bd"><li>${esc(MD.mode_ar)}: ${esc(MD.reason_ar)}</li><li>${esc(MD.rule)}</li>${CR ? `<li>ممر التزهير: ${num(CR.length_m)} م على جانبي الطريق، من ${num(CR.inner_m)} إلى ${num(CR.outer_m)} م من حافته، والنوع المزهر في أول ${num(CR.front_m)} م</li><li>نقاط مستبعدة من الممر: ${Object.entries(CR.excluded_samples || {}).filter(([, v]) => v).map(([k, v]) => `${({ road: 'حرم الطريق', building: 'مبانٍ', junction: 'تقاطعات', bend: 'منعطفات', farm: 'مزارع', canopy: 'غطاء شجري', saline_front: 'واجهة مالحة حُوّلت للظل' })[k] || k} ${num(v)}`).join('، ') || 'لا شيء'}</li>${CR.subline ? `<li>${esc(CR.subline.note_ar)}</li>` : ''}` : ''}</ul>` : '';
+  const flHTML = FL ? `<h6>اختيار النوع المزهر</h6><ul class="bd"><li>${esc(FL.ar)} (${esc(FL.sci)}): ${esc(FL.why_ar)}</li><li>${esc(FL.rule_ar)}</li><li>ملوحة تربة الواجهة ${num(FL.front_soil_ec)} dS/m، ملوحة ماء الري ${num(FL.water_ec)} dS/m، متوسط الحماية القائمة ${num(FL.shelter_mean)}${FL.road_class ? '، فئة الطريق ' + esc(FL.road_class) : ''}</li>${FL.safety_ar ? `<li>${esc(FL.safety_ar)}</li>` : ''}<li>${esc(FL.traits_note_ar)}</li></ul>` : '';
+  const soHTML = SO ? `<h6>التربة</h6><ul class="bd">${Object.entries(SO.plots_by_texture).map(([k, v]) => `<li>${esc(SO.texture_ar[k])}: ${num(v)} قطعة</li>`).join('')}<li>${esc(SO.pit_mix.rule_ar)}؛ الخلطة ترفع سعة حفظ الماء في المحاكاة × ${num(SO.pit_mix.awc_mult)} بكلفة ${num(SO.pit_mix.aed_per_pit)} درهم للحفرة (افتراض)</li><li>${esc(SO.source_ar)}</li></ul>` : '';
+  const rpHTML = RP ? `<h6>حماية الطريق</h6><ul class="bd"><li>خفض الرمل الواصل ${num(RP.reduction_pct)}٪ (${num(RP.p10_reduction_pct)}–${num(RP.p90_reduction_pct)}٪ عبر ${num(RP.scenarios)} سيناريو)؛ الطرق المقيسة ${num(RP.road_length_m)} م منها ${num(RP.threatened_length_m)} م مهددة</li></ul>${RP.roads.length ? `<div class="tw"><table class="t"><thead><tr><th>الشارع</th><th>الطول م</th><th>مهدد م</th><th>قبل</th><th>بعد</th><th>الخفض</th></tr></thead><tbody>${RP.roads.map(x => `<tr><td>${esc(x.name_ar)}</td><td>${num(x.length_m)}</td><td>${num(x.threatened_m)}</td><td>${num(x.baseline_drift_index)}</td><td>${num(x.with_plan_drift_index)}</td><td>${num(x.reduction_pct)}٪</td></tr>`).join('')}</tbody></table></div>` : ''}<p class="mut sm">${esc(RP.method)}</p>` : '';
+  const gpHTML = GP && GP.options && GP.options.length ? `<h6>مقارنة خيارات تجهيز الأرض</h6><div class="tw"><table class="t"><thead><tr><th>الخيار</th><th>البقاء</th><th>خفض الزحف</th><th>تثبيت</th>${GP.thresholds.road_applies ? '<th>الطريق</th>' : ''}<th>درهم/قطعة</th></tr></thead><tbody>${GP.options.map(o => `<tr${o.prep === GP.chosen ? ' class="sel"' : ''}><td>${esc(o.ar)}</td><td>${num(o.survival_pct)}٪</td><td>${num(o.drift_red_pct)}٪</td><td>${num(o.dunes_stab_pct)}٪</td>${GP.thresholds.road_applies ? `<td>${num(o.road_drift_red_pct)}٪</td>` : ''}<td>${num(o.cost_aed_per_site)}</td></tr>`).join('')}</tbody></table></div><ul class="bd"><li>${esc(GP.why.join('؛ '))}</li><li>${GP.thresholds.sand_applies ? `العتبات: بقاء ${num(GP.thresholds.survival_pct)}٪ فأكثر، وخفض زحف ${num(GP.thresholds.drift_red_pct_min)}٪ فأكثر، وتثبيت كثبان ${num(GP.thresholds.dunes_stab_pct_min)}٪ فأكثر` : esc(GP.thresholds.sand_rule)}</li>${gq.fence_m ? `<li>${esc(gq.fence_basis)}</li>` : ''}${(gq.spray_schedule || []).map(x => `<li>رش قبل ${esc(x.species_ar)}: ${dt(x.spray_on, 1)}</li>`).join('')}${GP.options.some(o => o.prep === 'spray') ? `<li>${esc(GP.spray_model_ar)}</li>` : ''}</ul>` : '';
+  const infHTML = INF ? `<h6>نطاقات الأمان</h6><ul class="bd"><li>${num(INF.rules.building_buffer_m)} م حول المباني، ${num(INF.rules.road_clear_m)} م من حافة الطريق، ${num(INF.rules.junction_sight_m)} م عند التقاطعات و${num(INF.rules.bend_sight_m)} م عند المنعطفات</li><li>المباني داخل المنطقة ${num(INF.buildings_in_zone)}، والقطع المستبعدة بسببها ${num(INF.plots_excluded)}</li></ul>` : '';
+  const windHTML = O ? `<h6>الرياح والميدان</h6><ul class="bd">${O.wind.exposed_rows.length ? `<li>سياج سعف للصفوف ${O.wind.exposed_rows.join(' و')}</li>` : ''}${gust.length ? `<li>هبّات قوية متوقعة: ${gust.map(x => dt(x)).join('، ')}</li>` : ''}<li>أوتاد للشتلات، ورشّ خفيف قبل يوم الهبّة</li>${O.calendar_note ? `<li>${esc(O.calendar_note)}</li>` : ''}</ul>` : '';
+  return `<div class="study rep">${pvBan}
+    <h5>التوصية</h5>
+    <div class="dec ${D.code}"><b>${esc(verdict)}</b>${condNote}<ul class="rs">${B.slice(0, 4).map(x => `<li>${x}</li>`).join('')}</ul></div>
+    <h5>الملخص</h5>
+    <div class="ex">${cards.join('')}</div>
+    <h5>طريقة التطبيق</h5>
+    <ol class="steps">${steps.map(x => `<li>${x}</li>`).join('')}</ol>
+    <details class="risks more"><summary>تفاصيل إضافية</summary>
+      ${ridgeHTML}${modeHTML}${effHTML}${flHTML}${soHTML}${rpHTML}${gpHTML}${infHTML}${windHTML}
+      ${D.reasons.length > 1 || (D.canopy_notes || []).length ? `<h6>ملاحظات القرار</h6><ul class="bd">${li(D.reasons)}${li(D.canopy_notes)}</ul>` : ''}
+      ${p.qa_note ? `<h6>إجابة السؤال من الإيصال</h6><p class="sm">${esc(p.qa_note)}</p>` : ''}
+      ${(n.pros || []).length ? `<h6>الإيجابيات</h6><ul class="pc pro">${li(n.pros)}</ul>` : ''}
+      ${(n.cons || []).length ? `<h6>السلبيات والمخاطر</h6><ul class="pc con">${li(n.cons)}</ul>` : ''}
+      ${boqHTML(p)}
+      ${opsHTML(p)}
+      <h6>عتبات القرار</h6><ul class="bd"><li>نعم: البقاء ${D.thresholds.survival_yes}٪ فأكثر وأسوأ 10٪ لا يقل عن ${D.thresholds.p10_min}٪ بلا شروط</li><li>لا: البقاء أقل من ${D.thresholds.survival_no}٪</li>${D.outside_model.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <h6>إيصال المحاكاة</h6>${E.large_note ? `<p class="ln">${esc(E.large_note)}</p>` : ''}${badge(st.audit)}${tm}
+    </details></div>`;
+}
+function soilLine(SO, FL, hasOrn, shadeAr) {   // Soil line in step 2: soil type and the mixing decision
+  const T = SO.plots_by_texture, main = Object.entries(T).sort((a, b) => b[1] - a[1])[0], tx = main ? SO.texture_ar[main[0]] : '';
+  const nat = `${shadeAr.length ? esc(shadeAr.join(' و')) : 'الأنواع المحلية'} تُزرع في تربة الموقع الأصلية دون خلط`;
+  if (!hasOrn) return `${esc(tx)}؛ ${nat}.`;
+  const M = SO.pit_mix, fl = esc(FL ? FL.ar : 'الشجيرات المزهرة');
+  return `${esc(tx)}؛ ${nat}. ${M.plots ? `حفر ${fl}: خلط تربة الحفرة ${M.sand_pct}٪ رمل الموقع + ${M.loam_pct}٪ تربة طينية/طميية لحفظ الرطوبة + ${M.compost_pct}٪ سماد عضوي متحلل` : `${fl}: التربة متماسكة وتُزرع مباشرة دون خلط`}.`;
+}
+$('#msgs').addEventListener('click', e => { const b = e.target.closest('.show'); if (b) { showPlan(cur.msgs[+b.dataset.i].plan); if (mobile()) toast('انظر الخريطة بالأعلى'); } });
+function renderRecent() {
+  const f = $('#find').value.trim(), list = chats.filter(c => !f || c.name.includes(f) || c.msgs.some(m => m.content.includes(f)));
+  $('#recent').innerHTML = list.length ? list.map(c => `<button data-id="${c.id}" class="${cur && c.id === cur.id ? 'on' : ''}" title="${esc(c.name)}"><span>${esc(c.name)}</span></button>`).join('') : '<div style="color:var(--faint);padding:8px 14px;font-size:13px">لا توجد محادثات بعد</div>';
+}
+$('#find').oninput = renderRecent;
+$('#recent').onclick = e => { const b = e.target.closest('button'); if (b) { openChat(b.dataset.id); drawer(false); view('chat'); } };
+
+let busy = false;
+const STAGE_AR = { 0: 'جلب الطقس الحي', 1: 'غربلة التركيبات', 2: 'تنقيح الأفضل', 3: 'مواجهة المتأهلين', 4: 'اختبار إجهاد الفائز', 5: 'مسار التوقعات الحية', 6: 'التقرير والتحقق' };
+function progressHTML(j) {
+  if (j.status === 'queued') return `<div class="prog"><b>في الطابور</b><span>ترتيبك ${j.position} — تعمل وظيفة واحدة في كل مرة</span></div>`;
+  const p = j.progress; if (!p) return `<div class="prog"><b>بدأ التشغيل في الـ Sandbox</b><span>تحميل نسخة الشبكة والمحرك…</span></div>`;
+  const pc = Math.min(100, Math.round(100 * p.done / Math.max(1, p.total)));
+  return `<div class="prog"><b>المرحلة ${p.stage} من 6: ${esc(STAGE_AR[p.stage] || '')}</b><span>${esc(p.label || '')}</span><div class="bar2"><i style="width:${pc}%"></i></div><span class="mono">${p.done.toLocaleString('en')} / ${p.total.toLocaleString('en')} تشغيل · ${p.elapsed_s || 0} ث</span></div>`;
+}
+// The session title is generated without waiting (does not delay the simulation) and updates the title bar and the drawer together
+const GENERIC = /^(دراسة منطقة|جلسة جديدة|محادثة جديدة)/;
+async function retitleOld() {   // Old sessions with a generic name: a title from the simulation receipt, one at a time so titles do not repeat
+  for (const c of chats) { if (!GENERIC.test(c.name || '') || c._retitle) continue; const m = (c.msgs || []).slice().reverse().find(x => x.plan && x.plan.receipt_id); if (!m) continue; c._retitle = 1; const u = (c.msgs || []).find(x => x.role === 'user'); await autoTitle(c, u && !GENERIC.test(u.content) ? u.content : '', m.plan.receipt_id, null); } }
+async function autoTitle(c, text, rid, zone) {
+  const seq = c._tseq = (c._tseq || 0) + 1, avoid = chats.filter(x => x !== c && !GENERIC.test(x.name || '')).map(x => x.name).slice(0, 30);
+  try { const r = await fetch('api/title', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, receipt_id: rid, zone, avoid }) }), j = await r.json();
+    if (!j.title || c._tseq !== seq) return; c.name = j.title; c.titleSrc = j.source; c.titled = rid ? 2 : 1; save(); if (cur === c) $('#chatName').textContent = c.name; renderRecent(); } catch { } }
+let frameLayer = null;
+const NETC = { exposed: '#E8A33D', sheltered: '#4FD1A1', blocked: '#8E9AA2' }, NETAR = { exposed: 'مكشوف للرمل', sheltered: 'محمي', blocked: 'محجوب بالمزارع والمباني' };
+function drawNet(layer, z, place) {   // Road network: all classified segments plus the selected study corridors
+  if (!map.getPane('infra')) { map.createPane('infra'); map.getPane('infra').style.zIndex = 405; }
+  const N = place && place.network, B = L.latLngBounds([]);
+  if (N && N.boundary && N.boundary.length > 2) { const bd = L.polygon(N.boundary, { color: '#F4F1E8', weight: 2.5, opacity: .95, dashArray: '10 6', fill: true, fillColor: '#F4F1E8', fillOpacity: .04, pane: 'infra', interactive: false }); layer.addLayer(bd); B.extend(bd.getBounds());   // locality boundary outline: only roads inside it are studied
+    const tl = bd.getBounds().getNorthWest(); layer.addLayer(L.marker(tl, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">حدود ${esc((place.short_ar || '').replace(/^طرق /, '') || 'المنطقة')}</div>`, iconSize: [0, 0] }) })); }
+  if (N && N.segments) for (const g of N.segments) { if (g.pts.length < 2) continue; const ln = L.polyline(g.pts, { color: NETC[g.cls] || '#fff', weight: g.sel ? 6 : g.cls === 'blocked' ? 2 : 3.5, opacity: g.cls === 'blocked' ? .55 : .9, dashArray: g.cls === 'blocked' ? '4 5' : null, pane: 'infra', interactive: true })
+    .bindTooltip(`مقطع ${N.segment_m} م · ${NETAR[g.cls] || g.cls}${g.sel ? ' · ضمن الدراسة' : ''}`, { sticky: true }); layer.addLayer(ln); B.extend(ln.getBounds()); }
+  for (const P of (z && z.parts) || []) { const pg = L.polygon(P.polygon, { color: P.mode === 'aes' ? '#4FD1A1' : '#E8A33D', weight: 2, dashArray: '6 5', fillOpacity: .08, interactive: false }); layer.addLayer(pg); B.extend(pg.getBounds());
+    const c = pg.getBounds().getCenter(); layer.addLayer(L.marker(c, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">${esc(P.id)} · ${esc(P.name_ar)}</div>`, iconSize: [0, 0] }) })); }
+  if (N) layer.addLayer(L.marker(B.isValid() ? [B.getNorth(), B.getCenter().lng] : map.getCenter(), { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">${esc(place.name_ar)} · مكشوف ${N.exposed_km} كم · محمي ${N.sheltered_km} كم · محجوب ${N.blocked_km} كم</div>`, iconSize: [0, 0] }) }));
+  return B;
+}
+function frameZone(z, place) {   // Framing a named place: draw the zone and fly to it before the simulation finishes
+  if (!z || !Array.isArray(z.polygon)) return;
+  if (frameLayer) frameLayer.remove(); frameLayer = L.layerGroup().addTo(map);
+  if (z.parts) { const B = drawNet(frameLayer, z, place); if (B.isValid()) map.flyToBounds(B.pad(.08), Object.assign({ duration: 1.2, maxZoom: 16 }, pad())); if (mobile()) toast('تأطير: ' + place.name_ar); return; }
+  const poly = L.polygon(z.polygon, { color: '#F4F7F5', weight: 2, dashArray: '7 6', fillColor: '#F4F7F5', fillOpacity: .05, interactive: false }); frameLayer.addLayer(poly);
+  const b = poly.getBounds(); frameLayer.addLayer(L.marker([b.getNorth(), b.getCenter().lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">${esc(place.name_ar)}</div>`, iconSize: [0, 0] }) }));
+  map.flyToBounds(b.pad(.35), Object.assign({ duration: 1.2, maxZoom: 16 }, pad())); if (mobile()) toast('تأطير: ' + place.name_ar);
+}
+async function submit(text, url, body) {
+  if (busy) { toast('انتظر انتهاء الدراسة الحالية'); return null; } busy = true;
+  const first = !cur.msgs.length, sess = cur;
+  if (first) { cur.name = 'جلسة جديدة'; cur.titled = 0; chats.unshift(cur); autoTitle(cur, url === 'api/chat' ? text : '', null, url === 'api/zone' ? body.zone : null); } else chats = [cur, ...chats.filter(c => c !== cur)];
+  cur.msgs.push({ role: 'user', content: text }); renderChat(); save();
+  const box = $('#msgs'); box.insertAdjacentHTML('beforeend', `<div class="a" id="typing"><span class="typing"><i></i><i></i><i></i></span> <span style="color:var(--mute);font-size:13px">يرسل الطلب إلى الـ Sandbox الخلفي…</span></div>`); box.scrollTop = box.scrollHeight;
+  let out = null;
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let j = await r.json();
+    let framed = false; const t0 = performance.now();
+    const asPlan = j => ({ zone: j.zone || null, place: j.place || null, infra: j.infra || null, title: j.title, receipt_id: j.receipt_id, existing: j.existing, decision: j.decision, operations: j.operations, weather: j.weather, device: j.device, markers: j.markers, rows: j.rows, layout: j.layout, totals: j.totals, wind_dir_deg: j.wind_dir_deg, model_limits: j.model_limits, rejected: j.rejected, study: j.study, preliminary: !!j.preliminary, timing: j.timing || null });
+    while (j.status === 'queued' || j.status === 'running') {
+      if (j.place && j.zone && !framed) { framed = true; frameZone(j.zone, j.place); }
+      const t = $('#typing'); if (t) t.innerHTML = progressHTML(j); if (vOn) $('#vsub').textContent = j.progress ? `${STAGE_AR[j.progress.stage] || ''} — ${j.progress.done} / ${j.progress.total}` : 'في الطابور';
+      await new Promise(ok => setTimeout(ok, 700));
+      const q = await fetch('api/job/' + j.job_id, { cache: 'no-store' }); j = await q.json(); if (!q.ok && j.status === 'not_found') throw Object.assign(new Error('ضاعت الوظيفة — أعد المحاولة'), { status: 'job_lost' });
+    }
+    if (j.status !== 'ok') { const e = new Error(j.error || 'فشل التشغيل'); e.status = j.status || ('http ' + r.status); throw e; }
+    const m = j.markers ? { role: 'assistant', content: (j.study.narration && j.study.narration.summary) || '', plan: Object.assign(asPlan(j), { shown_ms: Math.round(performance.now() - t0) }) } : { role: 'assistant', content: j.reply, grounded: true, in_model: j.in_model };
+    if (j.markers && j.qa) { m.plan.qa_note = j.qa.reply || ''; m.route = j.qa.route; }
+    else if (j.simulation_receipt) { m.receipt = j.simulation_receipt; m.route = j.route; }
+    cur.msgs.push(m); out = m;
+  } catch (e) { cur.msgs.push({ role: 'assistant', content: e.message || 'فشل التشغيل', err: 1, status: e.status || 'network_error' }); }
+  busy = false; save(); renderChat(); if (out && out.plan) showPlan(out.plan);
+  if (out && out.plan && sess.titled < 2 && (url === 'api/zone' || sess.titleSrc !== 'llm')) autoTitle(sess, url === 'api/chat' ? text : '', out.plan.receipt_id, null);
+  return out;
+}
+const ask = text => { text = text.trim(); if (!text) return null; return submit(text, 'api/chat', { receipt_id: plan && plan.receipt_id || null, messages: cur.msgs.filter(m => !m.err).slice(-8).map(m => ({ role: m.role, content: m.content })).concat([{ role: 'user', content: text }]) }); };
+function growQ() { const q = $('#q'); const mx = parseFloat(getComputedStyle(q).maxHeight) || 110; q.style.height = '34px'; const h = Math.min(mx, Math.max(34, q.scrollHeight)); q.style.height = h + 'px'; q.style.overflowY = q.scrollHeight > mx ? 'auto' : 'hidden'; if (q.scrollHeight > mx) q.scrollTop = q.scrollHeight; }
+$('#form').onsubmit = e => { e.preventDefault(); const v = $('#q').value; if (!v.trim()) return; $('#q').value = ''; growQ(); $('#form').classList.remove('has'); ask(v); };
+$('#q').oninput = () => { $('#form').classList.toggle('has', !!$('#q').value.trim()); growQ(); };
+$('#q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#form').requestSubmit ? $('#form').requestSubmit() : $('#form').onsubmit(e); } };
+
+/* -- Drawer and appearance -- */
+function drawer(o) { $('#drawer').classList.toggle('open', o); $('#scrim').classList.toggle('on', o); if (o) { renderRecent(); retitleOld(); setTimeout(() => $('#find').focus({ preventScroll: true }), 300); } }
+$('#menuBtn').onclick = $('#menuBtn2').onclick = () => drawer(true);
+$('#closeDrawer').onclick = $('#scrim').onclick = () => drawer(false);
+$('#newBtn').onclick = $('#dNew').onclick = () => { stopVoice(); newChat(); drawer(false); view('chat'); };
+$('#dVoice').onclick = () => { drawer(false); startVoice(); };
+$('#theme').onclick = () => { document.body.classList.toggle('light'); localStorage.setItem('rimth.theme', document.body.classList.contains('light') ? 'light' : 'dark'); };
+if (localStorage.getItem('rimth.theme') === 'light') document.body.classList.add('light');
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (tool) setTool(null); else if ($('#drawer').classList.contains('open')) drawer(false); else if (vOn) stopVoice(); });
+
+/* -- Voice -- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function view(v) { $('#chat').hidden = v !== 'chat'; $('#voice').hidden = v !== 'voice'; }
+function recog() { const r = new SR(); r.lang = 'ar-AE'; r.interimResults = true; r.continuous = false; return r; }
+let dict = null;
+$('#dictBtn').onclick = () => {
+  if (!SR) return toast('متصفحك لا يدعم الإملاء الصوتي — جرّب Chrome أو Edge'); if (dict) { dict.stop(); return; }
+  dict = recog(); const b = $('#dictBtn'); b.classList.add('rec');
+  dict.onresult = e => { $('#q').value = [...e.results].map(r => r[0].transcript).join(' '); $('#form').classList.add('has'); growQ(); };
+  dict.onend = () => { b.classList.remove('rec'); dict = null; $('#q').focus(); };
+  dict.onerror = e => { if (e.error === 'not-allowed') toast('اسمح للمتصفح باستخدام الميكروفون'); };
+  dict.start();
+};
+$('#voiceBtn').onclick = startVoice;
+let vOn = false, vRec = null, vMuted = false, vT0 = 0, vClock = null, vState = 'idle', audio = null, vLevel = 0, vLang = 'ar', vEL = null, vAudio = null;
+fetch('api/voice/status').then(r => r.json()).then(j => vEL = !!j.ok).catch(() => vEL = false);
+const bars = $('#bars'); bars.innerHTML = '<i></i>'.repeat(9); const barEls = [...bars.children];
+let meterP = null;
+function meter() { if (!meterP) meterP = meter0().finally(() => { meterP = null; }); return meterP; }
+async function meter0() {
+  try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }), ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser(); an.fftSize = 64; ac.createMediaStreamSource(st).connect(an); const d = new Uint8Array(an.frequencyBinCount); audio = { st, ac };
+    (function loop() { if (!audio) return; an.getByteFrequencyData(d); let s = 0; for (const v of d) s += v; vLevel = s / d.length; orb.level(vState === 'listen' && !vMuted ? Math.min(1, s / d.length / 90) : 0); if (vState === 'listen') barEls.forEach((b, i) => b.style.height = (20 + Math.min(80, d[i + 2] / 2.6)) + '%'); requestAnimationFrame(loop); })();
+  } catch { }
+}
+function setV(s, t, sub) { vState = s; $('#voice').dataset.s = s; orb.set(s); $('#vst').textContent = t; if (sub != null) $('#vsub').textContent = sub; }
+function fakeBars() { if (!vOn) return; if (vState === 'speak' || vState === 'think') barEls.forEach((b, i) => b.style.height = (vState === 'speak' ? 25 + Math.random() * 70 : 25 + 15 * Math.sin(Date.now() / 200 + i)) + '%'); else if (!audio) barEls.forEach(b => b.style.height = '30%'); setTimeout(fakeBars, 110); }
+function startVoice() {
+  view('voice'); vOn = true; vMuted = false; $('#vMic').classList.remove('rec'); vT0 = Date.now(); clearInterval(vClock);
+  vClock = setInterval(() => { const s = Math.floor((Date.now() - vT0) / 1000); $('#clock').textContent = String(s / 60 | 0).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 500);
+  $('#clock').textContent = '00:00'; fakeBars();
+  if (!SR && !(vEL && window.MediaRecorder)) { setV('idle', 'غير مدعوم', 'متصفحك لا يدعم التعرّف على الصوت — استعمل Chrome أو Edge، أو اكتب في المحادثة'); return; }
+  if (!audio) meter(); listen();
+}
+function listen() {
+  if (!vOn) return; if (vMuted) { setV('idle', 'الميكروفون مكتوم', 'اضغط زر الميكروفون للمتابعة'); return; }
+  if (vEL && window.MediaRecorder) return listenEL();
+  setV('listen', 'Listening…', 'تفضّل، أنا أسمعك'); let heard = ''; try { vRec && vRec.abort(); } catch { } vRec = recog();
+  vRec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join(' '); $('#vsub').textContent = heard; };
+  vRec.onerror = e => { if (e.error === 'not-allowed') { setV('idle', 'الميكروفون محجوب', 'اسمح للمتصفح باستخدام الميكروفون ثم أعد المحاولة'); vOn = false; } };
+  vRec.onend = async () => {
+    vRec = null; if (!vOn || vState !== 'listen') return; if (!heard.trim()) return setTimeout(listen, 250);
+    setV('think', 'Thinking…', heard); const r = await ask(heard); if (!vOn) return;
+    if (!r) { setV('idle', 'لا توجد نتيجة', 'فشل التشغيل — لم أخمّن أي رقم'); return setTimeout(listen, 2000); }
+    vLang = 'ar'; const n = r.plan && r.plan.study.narration; speak(n ? [r.plan.decision ? r.plan.decision.verdict_ar : '', r.plan.totals ? `إجمالي ${r.plan.totals.seedlings} شتلة في ${r.plan.totals.rows} صفوف` : '', ...(r.plan.rows || []).filter(x => x.plots).map(x => `الصف ${x.row}: ${(x.species_ar || []).join(' و')}، ${x.seedlings} شتلة`)].filter(Boolean).join('. ') : r.content);
+  };
+  try { vRec.start(); } catch { setTimeout(listen, 500); }
+}
+// ElevenLabs: record, detect the language automatically, and reply in the speaker's language
+function recordUtterance() {
+  return new Promise(async done => {
+    if (!audio) await meter(); if (!audio) return done(null);
+    const mt = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    let rec; try { rec = new MediaRecorder(audio.st, mt ? { mimeType: mt } : {}); } catch { return done(null); }
+    const parts = [], t0 = Date.now(); let spoke = 0, loudMs = 0, quietSince = 0, last = Date.now(), fin = false;
+    rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+    rec.onstop = () => done(spoke ? new Blob(parts, { type: rec.mimeType || 'audio/webm' }) : null);
+    rec.start(250); vRec = { abort: () => { fin = true; try { rec.stop(); } catch { } } };
+    (function tick() {
+      if (fin) return; const now = Date.now(), dt = now - last; last = now;
+      if (!vOn || vMuted || vState !== 'listen') { fin = true; spoke = 0; try { rec.stop(); } catch { } return; }
+      const loud = vLevel > 22;
+      if (!spoke) { loudMs = loud ? loudMs + dt : Math.max(0, loudMs - dt); if (loudMs > 180) spoke = now; else if (now - t0 > 15000) { fin = true; try { rec.stop(); } catch { } return; } }
+      else { if (loud) quietSince = 0; else if (!quietSince) quietSince = now; if ((quietSince && now - quietSince > 1100) || now - spoke > 20000) { fin = true; try { rec.stop(); } catch { } return; } }
+      setTimeout(tick, 60);
+    })();
+  });
+}
+async function listenEL() {
+  setV('listen', 'Listening…', 'تفضّل، أنا أسمعك بأي لغة');
+  const blob = await recordUtterance(); vRec = null;
+  if (!vOn || vMuted) return; if (!blob) return setTimeout(listen, 150);
+  setV('think', 'Thinking…', '...');
+  let st = null; try { const r = await fetch('api/voice/stt', { method: 'POST', headers: { 'Content-Type': blob.type.split(';')[0] || 'audio/webm' }, body: blob }); st = r.ok ? await r.json() : null; } catch { }
+  if (!vOn) return; if (!st || !st.text) return setTimeout(listen, 200);
+  vLang = st.lang || 'ar'; $('#vsub').textContent = st.text;
+  const r = await ask(st.text_ar || st.text); if (!vOn) return;
+  if (!r) { speak('لا توجد نتيجة، فشل التشغيل ولم أخمّن أي رقم.'); return; }
+  const n = r.plan && r.plan.study.narration; speak(n ? [r.plan.decision ? r.plan.decision.verdict_ar : '', r.plan.totals ? `إجمالي ${r.plan.totals.seedlings} شتلة في ${r.plan.totals.rows} صفوف` : '', ...(r.plan.rows || []).filter(x => x.plots).map(x => `الصف ${x.row}: ${(x.species_ar || []).join(' و')}، ${x.seedlings} شتلة`)].filter(Boolean).join('. ') : r.content);
+}
+async function speakEL(text) {
+  try {
+    const r = await fetch('api/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang: vLang }) });
+    if (!r.ok || !vOn) return false; const said = decodeURIComponent(r.headers.get('X-Spoken') || ''); if (said) $('#vsub').textContent = said.length > 140 ? said.slice(0, 140) + '…' : said;
+    const url = URL.createObjectURL(await r.blob()); if (!vOn) return true; vAudio = new Audio(url);
+    vAudio.onended = vAudio.onerror = () => { URL.revokeObjectURL(url); vAudio = null; if (vOn) listen(); };
+    await vAudio.play(); return true;
+  } catch { vAudio = null; return false; }
+}
+function speak(text) {
+  setV('speak', 'Explaining…', vLang === 'ar' ? (text.length > 140 ? text.slice(0, 140) + '…' : text) : '...');
+  if (vEL) { speakEL(text).then(ok => { if (!ok && vOn) speakLocal(text); }); return; }
+  speakLocal(text);
+}
+function speakLocal(text) {
+  if (!('speechSynthesis' in window)) return setTimeout(listen, 2500);
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = vLang === 'ar' ? 'ar-SA' : vLang; const v = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(vLang === 'ar' ? 'ar' : vLang)); if (v) u.voice = v;
+  u.onend = u.onerror = () => { if (vOn) listen(); }; speechSynthesis.speak(u);
+}
+function stopVoice() { vOn = false; clearInterval(vClock); if (vAudio) { try { vAudio.pause(); } catch { } vAudio = null; } try { vRec && vRec.abort(); } catch { } vRec = null; if ('speechSynthesis' in window) speechSynthesis.cancel(); if (audio) { audio.st.getTracks().forEach(t => t.stop()); audio.ac.close(); audio = null; } setV('idle', 'Listening…', ''); view('chat'); }
+$('#vExit').onclick = stopVoice;
+$('#vMic').onclick = () => { vMuted = !vMuted; $('#vMic').classList.toggle('rec', vMuted); if (vMuted) { try { vRec && vRec.abort(); } catch { } setV('idle', 'الميكروفون مكتوم', 'اضغط زر الميكروفون للمتابعة'); } else listen(); };
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+
+newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
+addEventListener('resize', () => map.invalidateSize());
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+# TestRimth architecture
+
+This document describes the dashboard in `web/testrimth/`: its server, sandbox engine, NEAT controller, GPU worker and verification gate. For the Python engine in `src/`, see [`architecture.md`](architecture.md).
+
+## 1. Components
+
+```
+                 +----------------------------- Browser (public/index.html) -----------------------------+
+                 | Leaflet map (Esri imagery), zone tools, chat, voice, report, receipt viewer           |
+                 +----------------------------------------^---------------------------------------------+
+                                                          | HTTPS (reverse proxy -> 127.0.0.1:8399)
++---------------------------------------- server.js (main thread) ---------------------------------------+
+| router: question vs spatial execution, place / road / locality resolution (places.js, osm.js)        |
+| job queue (one job at a time), live forecast (Open-Meteo, 30 min cache), GPU dispatch + validation   |
+| verification gate, report builder, language-model narrator (numbers checked), ElevenLabs voice proxy |
++----------------------------^-------------------------------------------------^-------------------------+
+                             | worker_threads message                          | long-poll HTTP
++---------------- evaluator.js (sandbox worker) ----------------+     +-------- GPU worker (worker.py) --------+
+| zone points, configs, stages 3-5 with the full Liwa engine   |     | PyTorch, float16, RAM only           |
+| helper thread for parallel runs on the second core           |     | stage 1: configs x 256 x 2 years     |
+| seedling layout, receipts with checksum                      |     | stage 2: top 16 x 1000 x 5 years     |
++---------------------------^----------------------------------+     | returns rankings only                 |
+                            | require                                 +---------------------------------------+
++---------------- snap/ (read-only snapshot) -------------------+
+| liwa/env.js engine, species, plants, plugins, strategies     |
+| src/neat.js, nn.js, physics.js; data/brain.json (gen 8093)   |
++--------------------------------------------------------------+
+```
+
+## 2. Request routing
+
+1. **Pure informational questions** (what, why, how, how many, or a question mark) get a grounded text answer. No simulation runs.
+2. **Locality road queries** ("roads of Mzaira'a"):
+   - `places.localityOf` detects the locality name.
+   - `places.townOf` builds the boundary: the OSM admin relation from `data/localities.json`, intersected with the settlement cluster. The cluster is buildings plus residential land use, rasterised at 100 m, closed by 300 m, with holes filled, keeping the component around the town core. The outer edge is traced into a ring.
+   - `places.localityNetwork` runs the road-network builder with strict clipping: each road is densified every 20 m and split into runs inside the boundary.
+   - Names of localities outside the simulated sector return a refusal.
+3. **Sector or named-road networks** ("Liwa roads", a named road) use `places.roadNetwork`.
+4. **Explicit beautification or protection** of a single named road uses a single corridor (`aesTarget` / `roadside`).
+5. **Drawn zones** run as polygons, grids or circles.
+
+### Road-network classification
+
+- Each 400 m segment (20 samples at 20 m) is scored on four quantities:
+  - clear fraction: plantable shoulder samples outside buffers and canopy;
+  - mean upwind Fryberger drift index;
+  - dune share on the flanks;
+  - shoulder salinity.
+- Segments fall into three classes:
+  - **blocked:** clear fraction below 0.35;
+  - **exposed:** upwind drift at least 0.7 x the engine stabilisation threshold, or dune share at least 25%;
+  - **sheltered:** everything else.
+- Two exposed and two sheltered segments are picked, on different roads and at least 700 m apart. They become parts P1..P4:
+  - **Protection parts:** a band 120 m upwind and 20 m downwind of the road.
+  - **Beautification parts:** a band on both sides with a flowering front tier and shade trees behind.
+
+## 3. Job stages
+
+| Stage | Where | Work |
+|---|---|---|
+| Prep | server | Zone points, existing-canopy and infrastructure buffers, configuration list, calibration probes (one 2-year engine run per species mix and layout; one per mix for multi-corridor jobs). Results are memoised. |
+| 1 | GPU | All configurations x 256 historical + 64 forecast-analogue scenarios, 2 years |
+| 2 | GPU | Top 16 (best per species mix first) x 1000 full 5-year scenarios, ranking only |
+| 3 | server | Top 3 x 128 stratified scenarios with the full engine (skipped in multi-corridor fast mode) |
+| 4 | server | Ground preparation: the winner x 4 options; then completion of the winner's verification set |
+| 5 | server | Winner on the live forecast track plus historical analogue years; irrigation schedule and planting windows |
+
+**Multi-corridor fast mode** (`verification.mode = multi_corridor_fast`): the GPU stage-2 ranking covers all corridors in one batch and picks the winner. The server verifies only that winner, on 16 stratified scenarios. The prep comparison uses 4 scenarios per option, and the forecast uses 8 tracks.
+
+**Stratified scenarios** cover:
+- every historical climate window equally, including extreme years;
+- soil multipliers drawn by Latin square;
+- forced crises in 15% of scenarios, rotating through crisis types.
+
+## 4. Liwa engine summary
+
+- **Grid:** 160 x 160 cells of 100 m. Each cell holds terrain class, elevation, drift potential, groundwater depth and salinity, infiltration and field capacity.
+- **Daily step per plant batch:**
+  1. water balance in two soil layers plus a deep moisture store;
+  2. salinity, including capillary rise in sabkha and leaching;
+  3. heat with surface reflection;
+  4. burial and erosion from the Fryberger drift index;
+  5. growth, health and mortality by cause.
+- **Neural manager (NEAT champion):** decides planting, species fit, surface and deep irrigation, leaching, and fences.
+- **Species policies:** stomata, allocation, stress signal.
+- **Reward:** dune stabilisation first, then shade unlocked on stabilised dunes, with efficiency and diversity constraints. Activity gates prevent high scores from low spending alone.
+
+## 5. NEAT
+
+- **Genome:** node and connection genes with historical innovation numbers. Networks start with no hidden cells.
+- **Mutations:**
+  - add connection;
+  - split connection (new hidden cell);
+  - perturb weights;
+  - prune idle structure.
+- **Speciation:** a compatibility threshold adapts to a target number of families. Stagnant families are recycled. Young hidden cells get grace periods. A small inter-family mating rate is allowed.
+- **Injection:** new senses and decisions can be added to every brain without erasing learned weights.
+- **Champion:** generation 8093 of `liwa_desert_v1`, stored in `snap/liwa/data/brain.json`. Its SHA-256 hash is recorded in every receipt.
+
+## 6. GPU worker protocol
+
+1. **Launch.** The PC pipes `worker.py` from the server into `python -B -` with `CUDA_CACHE_DISABLE=1` and `PYTHONDONTWRITEBYTECODE=1`. No file is written on the PC.
+2. **Long poll.** The worker long-polls for a task, sending its token and an `X-Worker` version header. Outdated workers are refused (HTTP 426).
+3. **Task payload:**
+   - site arrays (groundwater depth and salinity, field capacity, percolation, salinity, drift);
+   - species parameter arrays;
+   - configurations (species set, density, cost, fence, calibration weight);
+   - scenario descriptors and the weather base;
+   - optional forecast;
+   - the stage-2 scenario set.
+4. **Server validation.** The server checks array shapes, finite values, index ranges, and that the stage-2 set follows the stage-1 selection rule. Invalid stage-2 results are recomputed on the CPU.
+
+## 7. Verification gate
+
+`server.js` re-checks every receipt before display:
+
+- checksum;
+- markers against placements;
+- metric ranges;
+- rows and irrigation;
+- the canopy rule (at most 2% within 40 m);
+- ground-preparation quantities;
+- road-protection consistency;
+- layout:
+  - pitch equals the engine spacing within 5 cm;
+  - every seedling lies within 48.5 m of its plot centre;
+  - every seedling is inside the Liwa bounds and the drawn or locality boundary;
+  - every seedling is outside building, road and sightline buffers.
+
+## 8. Privacy and secrets
+
+| Secret | Where it lives | Committed |
+|---|---|---|
+| GPU worker token | `data/gpu_token`, generated on first start | No |
+| ElevenLabs key | `data/elevenlabs_key` | No |
+| Language-model key | `GROQ_API_KEY` environment variable | No |
+
+- Neither the GPU token nor the ElevenLabs key is ever sent to the browser.
+- Receipts and approvals stay in `data/` and are not committed.
+
+## 9. Snapshot integrity
+
+- **Genome hash:** the champion genome in `snap/liwa/data/brain.json` (generation 8093) is identical to the deployed one. Its hash, `genome_sha256`, matches the receipts.
+- **Snapshot hash:** `snapshot_sha256` covers the full engine files. It differs from deployed receipts for two reasons:
+  - code comments in this repository were translated to English;
+  - event-log labels were cleaned of pictographic characters.
+
+  The numerical behaviour is unchanged.
