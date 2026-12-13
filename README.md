@@ -138,7 +138,7 @@ An `Info` button next to the brand opens a five-step spotlight walkthrough (`pub
 4. the three-section engineering report;
 5. the verification gate and SHA-256 receipt.
 
-The tour text is written in English and Arabic and follows the language toggle. The last step can start a live sample plan ("Mzaira'a roads").
+The tour text is written in English and Arabic and follows the language toggle. The last step's "Run sample plan" button closes the tour, flies the map to a fixed dune-belt polygon and draws it with the normal dashed zone outline. It then runs the polygon as a free-polygon study in the active UI language. The polygon is the belt between Mahdar Wafd (west) and Merwan (north), southwest of Mzaira'a, bounded by the desert road loop. Its 22 vertices are copied from a successful free-polygon run on 2026-12-13 (receipt 5e770072c80a7772).
 
 ### Language
 

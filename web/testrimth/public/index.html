@@ -415,7 +415,7 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 .inbar{gap:10px}
 .inp{padding-inline-start:18px}
 </style>
-<script src="i18n/i18n.js?v=18"></script>
+<script src="i18n/i18n.js?v=21"></script>
 </head>
 <body>
 <div id="map" role="application" aria-label="خريطة ليوا"></div>
@@ -923,6 +923,15 @@ async function submit(text, url, body) {
 }
 const ask = async text => { text = text.trim(); if (!text) return null; const q = window.toEngine ? await window.toEngine(text) : text; return submit(text, 'api/chat', { lang: window.RLANG || 'ar', receipt_id: plan && plan.receipt_id || null, messages: cur.msgs.filter(m => !m.err).slice(-8).map(m => ({ role: m.role, content: m.content })).concat([{ role: 'user', content: q }]) }); };
 window.rimthAsk = ask;   // used by the guided tour's sample-plan button
+// Guided-tour sample: fly to a fixed polygon, draw it with the normal dashed zone style, then run it as a free-polygon study
+window.rimthRunZone = async poly => {
+  if (tool) setTool(null); if (zPrev) { zPrev.remove(); zPrev = null; }
+  await new Promise(ok => { let done = false; const fin = () => { if (!done) { done = true; ok(); } }; map.once('moveend', fin); setTimeout(fin, 2500);
+    const s = $('#side') && $('#side').getBoundingClientRect(), W = innerWidth, wide = s && s.width && s.width < W * .6;   // keep the polygon clear of the side panel (left in English, right in Arabic)
+    const pl = wide && s.left < W / 2 ? s.right + 40 : 60, pr = wide && s.left >= W / 2 ? W - s.left + 40 : 60;
+    map.flyToBounds(L.latLngBounds(poly), { paddingTopLeft: [pl, 110], paddingBottomRight: [pr, 130], duration: 1.2 }); });
+  tool = 'polygon'; zPrev = L.polygon(poly, ZSTYLE).addTo(map); await finishZone({ shape: 'polygon', polygon: poly });
+};
 function growQ() { const q = $('#q'); const mx = parseFloat(getComputedStyle(q).maxHeight) || 110; q.style.height = '34px'; const h = Math.min(mx, Math.max(34, q.scrollHeight)); q.style.height = h + 'px'; q.style.overflowY = q.scrollHeight > mx ? 'auto' : 'hidden'; if (q.scrollHeight > mx) q.scrollTop = q.scrollHeight; }
 $('#form').onsubmit = e => { e.preventDefault(); const v = $('#q').value; if (!v.trim()) return; $('#q').value = ''; growQ(); $('#form').classList.remove('has'); ask(v); };
 $('#q').oninput = () => { $('#form').classList.toggle('has', !!$('#q').value.trim()); growQ(); };
@@ -954,6 +963,6 @@ $('#dictBtn').onclick = () => {
 newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
-<script src="tour/tour.js?v=3"></script>
+<script src="tour/tour.js?v=4"></script>
 </body>
 </html>

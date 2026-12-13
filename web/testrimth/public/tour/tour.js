@@ -1,6 +1,9 @@
 // Rimth guided tour: an Info button next to the brand, a first-visit prompt, and a 5-step spotlight walkthrough.
 // Text is written in both English and Arabic here (it follows the UI language toggle) and is excluded from the
-// automatic display translator. The last step can start a live sample plan through the normal chat pipeline.
+// automatic display translator. The last step runs a live sample plan: a fixed dune-belt polygon through the normal zone pipeline.
+// Sample plan: the dune belt between Mahdar Wafd (west) and Merwan (north), southwest of Mzaira'a, bounded by the desert
+// road loop; vertices copied from the successful 2026-12-13 free-polygon run (receipt 5e770072c80a7772, Arta windbreak row)
+const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752],[23.109102,53.747177],[23.109102,53.742027],[23.109102,53.732414],[23.108155,53.726406],[23.101523,53.710785],[23.100734,53.706322],[23.101997,53.701515],[23.084153,53.70512],[23.089049,53.71542],[23.089838,53.719883],[23.08747,53.72263],[23.085259,53.724346],[23.083364,53.739452],[23.084311,53.743229],[23.090312,53.754902],[23.092207,53.761253],[23.09347,53.765888],[23.102155,53.768806],[23.110839,53.762798]];
 (function () {
   const L = window.RLANG === 'ar' ? 'ar' : 'en', SEEN = 'rimth.tour.seen';
   const T = {
@@ -103,7 +106,7 @@
     ui.card.dir = L === 'ar' ? 'rtl' : 'ltr'; ui.card.setAttribute('role', 'dialog'); ui.card.setAttribute('aria-modal', 'true');
     ui.card.onclick = e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
       if (a === 'next') go(idx + 1); else if (a === 'back') go(idx - 1); else if (a === 'skip' || a === 'done') close();
-      else if (a === 'run') { close(); if (typeof window.rimthAsk === 'function') window.rimthAsk(L === 'en' ? "Mzaira'a roads" : 'طرق مزيرعة'); } };
+      else if (a === 'run') { close(); if (typeof window.rimthRunZone === 'function') window.rimthRunZone(SAMPLE); } };
     document.body.append(ui.block, ui.hole, ui.card); addEventListener('resize', place); addEventListener('keydown', key, true); render();
   }
   window.rimthTour = start;
