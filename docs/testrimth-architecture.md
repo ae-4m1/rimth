@@ -85,6 +85,28 @@ This document describes the dashboard in `web/testrimth/`: its server, sandbox e
 - **Species policies:** stomata, allocation, stress signal.
 - **Reward:** dune stabilisation first, then shade unlocked on stabilised dunes, with efficiency and diversity constraints. Activity gates prevent high scores from low spending alone.
 
+## 4a. Irrigation regime (sandbox)
+
+`snap/liwa/env.js` applies a declared field regime on top of the champion's weekly care decision. It does not apply to palms or ornamentals:
+
+| Phase | Rule |
+|---|---|
+| Days 0-150 | Drip floor: trees 1.2 L (1.5 L May-September), shrubs and grasses 0.8 L (1.1 L in summer), per seedling per day |
+| Days 150-180 | Floor ramps linearly to zero |
+| Days 180-730 | Network decision only |
+| Days 730-1825 | Network dose x taper, falling linearly to `1 - 0.65 x deepRoot` (Ghaf 0.35, Samr 0.45, Arta 0.55, Rimth 0.61) |
+
+- **Switch:** set `TR_EST_REGIME=0` to turn the regime off.
+- **Leaching:** pulses are not changed.
+- **Evaluator outputs:** the evaluator tracks drip per plot per year in the verified runs. Each irrigation row in the receipt carries:
+  - `peak`: the highest 14-day block on the two-year forecast track, with `age_year` and `cadence`;
+  - `annual_avg`: the 5-year verified mean;
+  - `profile`: years 1-5, each with a cadence;
+  - `peak_exceeds_avg`.
+
+  `operations.irrigation_regime` declares the parameters.
+- **Measured effect:** on the Mzaira'a road network, survival was 78.1% with the regime and 77.9% without it, and mean demand was 8.44 m3/day vs 8.55. Arta rows show an establishment peak of 1.1 L/seedling/day against a 5-year mean of 0.1. Ghaf rows taper to 1.5-2.5 L by year 5.
+
 ## 5. NEAT
 
 - **Genome:** node and connection genes with historical innovation numbers. Networks start with no hidden cells.

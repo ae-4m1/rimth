@@ -233,7 +233,9 @@ function verifyGate(resp, rc) {
     const sum = rc.tree_placements.filter(t => t.row === r.row).reduce((a, t) => a + t.seedlings, 0); if (sum !== r.seedlings) return 'row ' + r.row + ' seedling sum mismatch';
     for (const pt of r.line) if (pt[0] < rc.bounds.lat_min || pt[0] > rc.bounds.lat_max || pt[1] < rc.bounds.lon_min || pt[1] > rc.bounds.lon_max) return 'row line outside Liwa bounds'; }
   if (rc.operations) { for (const ir of rc.operations.irrigation) { const rw = RW.get(ir.row); if (!rw || rw.seedlings_total !== ir.seedlings) return 'irrigation row mismatch';
-      for (const g of ir.ranges) if (Math.abs(g.l_per_seedling_day * ir.seedlings / 1000 - g.m3_day) > 0.06 * Math.max(1, g.m3_day) + 0.01) return 'irrigation volume mismatch'; }
+      for (const g of ir.ranges.concat(ir.peak ? [ir.peak] : [], ir.annual_avg ? [ir.annual_avg] : [], ir.profile || [])) if (Math.abs(g.l_per_seedling_day * ir.seedlings / 1000 - g.m3_day) > 0.06 * Math.max(1, g.m3_day) + 0.01) return 'irrigation volume mismatch';
+      if (ir.peak && ir.annual_avg && ir.peak_exceeds_avg !== (ir.peak.l_per_seedling_day > ir.annual_avg.l_per_seedling_day)) return 'irrigation peak flag mismatch';
+      if (ir.annual_avg && rw.water_m3_day != null && Math.abs(ir.annual_avg.m3_day - rw.water_m3_day) > 0.06 * Math.max(1, rw.water_m3_day) + 0.01) return 'irrigation average mismatch'; }
     if (JSON.stringify(resp.operations) !== JSON.stringify(rc.operations)) return 'operations mismatch'; }
   if (resp.study.audit.device !== (rc.device ? rc.device.label : null) || (rc.device && /RTX/.test(rc.device.label) && rc.device.kind !== 'pc_gpu')) return 'device stamp mismatch';
   if (rc.historical_scenarios + rc.forecast_scenarios !== rc.scenarios_tested) return 'scenario split mismatch';
@@ -416,7 +418,9 @@ function receiptDetails(rc, irrigation) {   // Details are deterministic from th
   for (const r of (rc.rows || [])) if (r.plots_planted) L.push(`- الصف ${r.row} (${r.role_ar}): ${r.species_ar.join(' و')}، ${r.seedlings_total} شتلة، تباعد ${r.plant_spacing_m.join(' و')} م، ماء ${r.water_m3_day} م³ يوميًا، الماء الجوفي على عمق ${r.gwd_m} م بملوحة ${r.gwec_ds_m} dS/m.`);
   if (irrigation && O) { L.push('جدول الري لكل شتلة (من محاكاة المحرك على الطقس الحي):');
     for (const ir of O.irrigation) { if (!ir.ranges.length) { L.push(`- الصف ${ir.row}: ${ir.note || 'لا ري'}`); continue; }
-      L.push(`- الصف ${ir.row}: ` + ir.ranges.map(g => `${g.from} إلى ${g.to}: ${g.l_per_seedling_day} لتر للشتلة يوميًا (${g.m3_day} م³)`).join('؛ ') + '.'); } }
+      L.push(`- الصف ${ir.row}: ` + ir.ranges.map(g => `${g.from} إلى ${g.to}: ${g.l_per_seedling_day} لتر للشتلة يوميًا (${g.m3_day} م³)`).join('؛ ') + '.');
+      if (ir.annual_avg) L.push(`  متوسط 5 سنوات ${ir.annual_avg.l_per_seedling_day} لتر للشتلة يوميًا (${ir.annual_avg.m3_day} م³)؛ حسب السنة: ${(ir.profile || []).map(q => `س${q.year} ${q.l_per_seedling_day} لتر ${q.cadence ? q.cadence.ar : ''}`).join('، ')}.`); }
+    if (O.irrigation_regime) L.push(`نظام التأسيس: ${O.irrigation_regime.ar}.`); }
   if (!irrigation && rc.seedling_layout) { const gc = {}; for (const q of rc.seedling_layout.plots) gc[q.geometry_ar] = (gc[q.geometry_ar] || 0) + 1;
     L.push(`شكل الزراعة داخل القطع: ${Object.entries(gc).map(([k, v]) => k + ' في ' + (v === 1 ? 'قطعة واحدة' : v === 2 ? 'قطعتين' : v <= 10 ? v + ' قطع' : v + ' قطعة')).join('، ')} (يُختار من تضاريس كل قطعة وزحف الرمل واتجاه الريح؛ المحرك يحاكي القطعة 50×50 م لا الهندسة داخلها).`); }
   if (rc.totals) L.push(`الإجمالي: ${rc.totals.rows} صفوف، ${rc.totals.seedlings} شتلة، طلب ماء ${rc.totals.water_m3_day} م³ يوميًا.`);
@@ -472,7 +476,7 @@ function briefReceipt(rc, q) {
     return brief(`تجهيز الأرض المختار: ${G.chosen_ar}.`, [G.why[G.why.length - 1], alt ? `أقرب بديل: ${alt.ar} ببقاء ${alt.survival_pct}٪ وكلفة ${nf(alt.cost_aed_per_site)} درهم للقطعة` : null, G.quantities.fence_m ? `طول المصدات ${nf(G.quantities.fence_m)} م` : G.quantities.spray_ha ? `مساحة الرش ${G.quantities.spray_ha} هكتار` : null]); }
   if (IRR_Q.test(n) && O) { const ir = O.irrigation.filter(x => x.ranges.length), all = ir.flatMap(x => x.ranges.map(g => g.l_per_seedling_day)), lo = Math.min(...all), hi = Math.max(...all);
     return brief(`تُسقى الشتلات بالتنقيط الموضعي بجرعة من ${nf(lo)} إلى ${nf(hi)} لتر للشتلة يوميًا في فترة التأسيس، بإجمالي ${nf(T.water_m3_day)} م³ يوميًا في المتوسط.`,
-      ir.slice(0, 2).map(x => `الصف ${x.row} (${(((rc.rows || []).find(r => r.row === x.row) || {}).species_ar || []).join('، ')}): ذروة ${nf(Math.max(...x.ranges.map(g => g.l_per_seedling_day)))} لتر للشتلة يوميًا`).concat([M.corridor && M.corridor.subline && FL ? `${FL.ar} على خط تنقيط فرعي منخفض الملوحة` : null])); }
+      ir.slice(0, 2).map(x => `الصف ${x.row} (${(((rc.rows || []).find(r => r.row === x.row) || {}).species_ar || []).join('، ')}): ذروة ${nf(x.peak ? x.peak.l_per_seedling_day : Math.max(...x.ranges.map(g => g.l_per_seedling_day)))} لتر للشتلة يوميًا${x.peak && x.peak.cadence && x.peak.cadence.interval_days ? ' (' + x.peak.cadence.ar + ')' : ''}${x.annual_avg ? `، ومتوسط 5 سنوات ${nf(x.annual_avg.l_per_seedling_day)}` : ''}`).concat([M.corridor && M.corridor.subline && FL ? `${FL.ar} على خط تنقيط فرعي منخفض الملوحة` : null])); }
   return brief(`${M.mode === 'aesthetic' ? 'خطة تشجير تجميلي' : 'خطة تثبيت كثبان'}: ${sc.slice(0, 3).map(([a, b]) => `${a} ${nf(b)}`).join('، ')}، ببقاء متوقع ${rc.survival_pct}٪.`,
     [`إجمالي ${nf(T.seedlings)} شتلة وماء ${nf(T.water_m3_day)} م³ يوميًا`, R && R.threatened_length_m > 0 ? `خفض الرمل الواصل إلى الطريق ${R.reduction_pct}٪` : `خفض زحف الرمل ${rc.drift_red_pct}٪ وتثبيت الكثبان ${rc.dunes_stab_pct}٪`, G ? `تجهيز الأرض: ${G.chosen_ar}` : null]);
 }

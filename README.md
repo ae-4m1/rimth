@@ -93,6 +93,25 @@ Seedling positions inside each 50 x 50 m plot sit on an exact geodesic lattice:
 - offsets are stored in centimetres;
 - map dots use a zoom-adaptive true ground radius, with a minimum of 2.5 px.
 
+### Irrigation schedule
+
+The schedule gives a row-by-row plan:
+- **Establishment peak:** the highest 14-day mean drip dose on the two-year live-forecast track, with its dates.
+- **Five-year average:** the 5-year daily average from the verified runs.
+- **Yearly profile:** a per-year profile for years 1 to 5.
+
+Each value is given in L/seedling/day and m3/day. Each entry also carries field drip cadence metadata (declared field guidance; the engine only computes daily equivalents):
+
+| Seedling age | Drip interval |
+|---|---|
+| Year 1 (establishment) | every 2 days for trees, every 2-3 days for shrubs |
+| Year 2 | every 3-4 days |
+| Year 3 | weekly |
+| Years 4-5 | every 14 days, skipped after 10 mm of rain or more |
+| Any year below 0.05 L/day | no regular irrigation (rain and deep moisture only) |
+
+The verification gate checks that all irrigation volumes are consistent and that the `peak_exceeds_avg` flag is correct.
+
 ### Report
 
 The report has three sections: recommendation, summary cards, and application method. Technical details sit behind an expandable panel.
@@ -113,6 +132,12 @@ The engine (`web/testrimth/snap/liwa/env.js` with `plants.js`, `species.js`, `pl
 - **Water and salt:** a two-layer sandy soil with low field capacity and fast infiltration, plus a deep moisture store reached by deep-rooted natives. Capillary salt rise operates in sabkha, and leaching pulses remove salt.
 - **Plant intelligence:** each species has a small neural policy controlling stomata, growth allocation and a stress signal; the manager network senses these alarms.
 - **Phasing:** dune stabilisation first, then shade trees. Shade and cooling rewards for Ghaf and Samr unlock only on stabilised dunes.
+- **Establishment irrigation and root-depth taper (sandbox, declared assumptions):**
+  - every native species, including Arta, receives a drip floor for the first 150 days: 0.8-1.1 L/seedling/day for shrubs and grasses, 1.2-1.5 for trees (higher May-September);
+  - the floor ramps linearly to zero by day 180;
+  - after year 2, the network's drip dose is tapered until year 5, down to a factor of `1 - 0.65 x deepRoot`, so deep-rooted Ghaf and Samr drop the most;
+  - salinity-leaching pulses stay a network decision driven by groundwater and soil salinity;
+  - palms and flowering roadside shrubs keep their own irrigation floors.
 - **Sandbox additions (declared assumptions, not part of the champion's training):**
   - biodegradable bio-binder spray;
   - flowering roadside species;

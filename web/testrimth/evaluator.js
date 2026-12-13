@@ -93,8 +93,8 @@ function run(env, sc, days) {
   const g = Genome.fromJSON(B.hof); g._net = null; const go = {};
   const pol = (x, ctx) => { const o = g.activate(x); if (ctx && ctx.mode === 1 && ctx.st) { const k = ctx.st.idx; if (!(k in go) || o[0] > go[k]) go[k] = o[0]; } return o; };
   const R = env.start(pol, { days, window: sc.window, seed: sc.seed, strategy: strat() });
-  while (R.d < R.days) { if (sc.stress && R.d === sc.stress.day) R.force = { type: sc.stress.type, mag: sc.stress.mag }; env.day(R); if (sc.trackWater) for (const t of R.plots) if (t.n > 0) t._w = (t._w || 0) + ((t.irr || 0) + (t.deep || 0)) * t.n / 1000; }
-  r_plots = R.plots.map(t => ({ idx: t.st.idx, key: t.S.key, n0: t.n0, spacing: t.spacing, w: t._w || 0, day: t.plantedDay }));
+  while (R.d < R.days) { if (sc.stress && R.d === sc.stress.day) R.force = { type: sc.stress.type, mag: sc.stress.mag }; env.day(R); if (sc.trackWater) { const yi = Math.min(4, Math.floor((R.d - 1) / 365)); for (const t of R.plots) if (t.n > 0) { const v = ((t.irr || 0) + (t.deep || 0)) * t.n / 1000; t._w = (t._w || 0) + v; (t._wy = t._wy || [0, 0, 0, 0, 0])[yi] += v; } } }
+  r_plots = R.plots.map(t => ({ idx: t.st.idx, key: t.S.key, n0: t.n0, spacing: t.spacing, w: t._w || 0, wy: t._wy || null, day: t.plantedDay }));
   const r = env.finish(R); r._plots = r_plots; r._days = days;
   for (const st of env.sites) Object.assign(st.site, st._soil);
   r._go = go; return r;
@@ -461,6 +461,13 @@ function forecastStage(env, cfg, fc, nScen, tick, CAL, ks) {
     const r = env.finish(R); surv.push(r.surv); n++; tick(); }
   return { L, plantDays, fence, n, days, surv, spSurv };
 }
+// Field drip cadence per row: declared field guidance (the engine computes only the daily equivalent). Sandy soil holds little water, so small doses are combined into less frequent pulses as roots deepen
+function cadenceOf(form, y, lpd) {
+  if (!(lpd > 0.05)) return { interval_days: null, pulse_l: null, ar: 'بلا ري منتظم: يعتمد على المطر والرطوبة العميقة، مع نبضة طارئة في الجفاف الطويل', basis: 'field_guidance' };
+  const iv = y === 0 ? (form === 'tree' ? [2, 2] : [2, 3]) : y === 1 ? [3, 4] : y === 2 ? [7, 7] : [14, 14];
+  const ar = y === 0 ? (iv[0] === iv[1] ? 'كل يومين' : 'كل 2–3 أيام') + ' في التأسيس' : y === 1 ? 'كل 3–4 أيام' : y === 2 ? 'أسبوعيًا' : 'كل أسبوعين، وتُلغى النبضة بعد مطر 10 مم أو أكثر';
+  return { interval_days: iv, pulse_l: iv.map(d => Math.round(lpd * d * 10) / 10), ar, basis: 'field_guidance' };
+}
 function segments(arr, from, tol) {   // Merge consecutive close days into date ranges
   const out = []; let a = 0;
   for (let d = 1; d <= arr.length; d++) { if (d === arr.length || arr[d] == null || arr[a] == null || Math.abs(arr[d] - arr[a]) > tol * Math.max(1, arr[a])) { const seg = arr.slice(a, d).filter(v => v != null); if (seg.length) out.push({ from: addDays(from, a), to: addDays(from, d - 1), days: d - a, v: seg.reduce((x, y) => x + y, 0) / seg.length }); a = d; } }
@@ -634,14 +641,14 @@ function job(req, progress) {
   done += RRr.remote; win.cfg = PV4[ci]; win._runs = TRr.runs[ci].concat(RRr.runs[0]); if (MC) win.s3 = summarize(win._runs, nS); ph('final');
   // Per-site aggregation from the winner's own runs in the stratified verification
   applyConfig(env, win.cfg);
-  const per = env.sites.map(() => ({ plantedIn: 0, n0: 0, n: 0, health: 0, hk: 0, sp: {}, fence: 0, go: -1, first: [], water: 0, wn: 0 })), fin = [];
+  const per = env.sites.map(() => ({ plantedIn: 0, n0: 0, n: 0, health: 0, hk: 0, sp: {}, fence: 0, go: -1, first: [], water: 0, wy: [0, 0, 0, 0, 0], wn: 0 })), fin = [];
   const causes = {}; let floods = 0, scour = 0, bankruptRuns = 0; const violatedC = {};
   for (const r of win._runs) { fin.push(r);
     const seen = new Set();
     for (const t of r.plotsOut) { const i = t.idx != null ? t.idx : env.sites.findIndex(s => s.cell === t.cell); if (i < 0) continue; const z = per[i];
       if (!seen.has(i)) { seen.add(i); z.plantedIn++; z.sp[t.key] = (z.sp[t.key] || 0) + 1; } z.n0 += t.n0; z.n += t.n; z.health += t.health; z.hk++; if (t.fence) z.fence++; }
     for (const [i, v] of Object.entries(r._go)) per[i].go = Math.max(per[i].go, v);
-    const firstBy = {}; for (const q of r._plots) { if (!(q.idx in firstBy)) firstBy[q.idx] = q; per[q.idx].water += q.w; }
+    const firstBy = {}; for (const q of r._plots) { if (!(q.idx in firstBy)) firstBy[q.idx] = q; per[q.idx].water += q.w; if (q.wy) for (let y = 0; y < 5; y++) per[q.idx].wy[y] += q.wy[y]; }
     for (const [i, q] of Object.entries(firstBy)) per[i].first.push(q); for (const z of per) z.wn++;
     for (const [c, v] of Object.entries(r.causes || {})) causes[c] = (causes[c] || 0) + v / finalN;
     floods += (r.chaos && r.chaos.floods) || 0; scour += (r.chaos && r.chaos.scour) || 0; if ((r.bankrupt || 0) > 30) bankruptRuns++;
@@ -658,7 +665,7 @@ function job(req, progress) {
       const fq = z.first.filter(q => q.key === sp), med = a => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
       const seedlings = fq.length ? med(fq.map(q => q.n0)) : 0, plant_spacing_m = fq.length ? r1(med(fq.map(q => q.spacing))) : null, water_m3_day = r3(z.water / z.wn / 1825);
       tree_placements.push({ id: 'T' + (tree_placements.length + 1), idx: i, cell: st.cell, lat, lon, species: sp, species_ar: SP_AR[sp], sci: SPECIES[SPI[sp]].sci, phase,
-        tier: P0 && P0.tier || null, aes: !!(P0 && P0.aes), road_edge_m: P0 && P0.road_edge_m != null ? P0.road_edge_m : null, row: st.row || null, pos: st.pos || null, role: st.role || (st._up ? 'windbreak' : 'core'), seedlings, plant_spacing_m, plot_m2: P0 && P0.area_m2 ? Math.min(2500, P0.area_m2) : 2500, water_m3_day,
+        tier: P0 && P0.tier || null, aes: !!(P0 && P0.aes), road_edge_m: P0 && P0.road_edge_m != null ? P0.road_edge_m : null, row: st.row || null, pos: st.pos || null, role: st.role || (st._up ? 'windbreak' : 'core'), seedlings, plant_spacing_m, plot_m2: P0 && P0.area_m2 ? Math.min(2500, P0.area_m2) : 2500, water_m3_day, water_m3_day_by_year: z.wy.map(v => r3(v / z.wn / 365)),
         terrain: grid.classes[grid.cls[st.cell]], upwind: !!st._up, planted_in_scenarios: z.plantedIn, survival_pct: surv, health_pct: z.hk ? r1(100 * z.health / z.hk) : 0, fenced_in_scenarios: z.fence,
         existing_shelter_pct: r1(100 * (st.extShelter || 0)), gw_reduction_pct: geo.plots && geo.plots[i] && geo.plots[i].gw_factor != null ? r1(100 * (1 - geo.plots[i].gw_factor)) : 0,
         network_go: r3(z.go), gwd_m: Math.round(st._soil.gwd0 != null ? st._soil.gwd0 : st._soil.gwd), gwec_ds_m: r1(st._soil.gwec0 != null ? st._soil.gwec0 : st._soil.gwec), drift: r3(site.drift),
@@ -708,7 +715,7 @@ function job(req, progress) {
     return { row: rw.row, role: rw.role, role_ar: ROLE_AR[rw.role], line: rw.line, plots_planted: ps.length, plots_rejected: rj, plot_ids: ps.map(t => t.id),
       species_seedlings: bySp, species_ar: Object.keys(bySp).map(k => SP_AR[k]), seedlings_total: sum(ps, t => t.seedlings),
       plant_spacing_m: [...new Set(ps.map(t => t.plant_spacing_m))].sort((a, b) => a - b), row_spacing_m: geo.row_spacing_m, plot_spacing_along_row_m: geo.along_spacing_m,
-      water_m3_day: r3(sum(ps, t => t.water_m3_day)), survival_pct: ps.length ? r1(avg(ps, t => t.survival_pct)) : null, gwd_m: ps.length ? Math.round(avg(ps, t => t.gwd_m)) : null, gwec_ds_m: ps.length ? r1(avg(ps, t => t.gwec_ds_m)) : null };
+      water_m3_day: r3(sum(ps, t => t.water_m3_day)), water_m3_day_by_year: [0, 1, 2, 3, 4].map(y => r3(sum(ps, t => (t.water_m3_day_by_year || [])[y] || 0))), survival_pct: ps.length ? r1(avg(ps, t => t.survival_pct)) : null, gwd_m: ps.length ? Math.round(avg(ps, t => t.gwd_m)) : null, gwec_ds_m: ps.length ? r1(avg(ps, t => t.gwec_ds_m)) : null };
   });
   // Stage 5: the winner on the live forecast track plus every historical year as an analogue for the period after the forecast window
   let ops = null;
@@ -718,6 +725,7 @@ function job(req, progress) {
     const CAL = seasonCal(fc, events, 730); for (const k of Object.keys(CAL.cal)) if (!inPlan.has(k)) { delete CAL.cal[k]; delete CAL.info[k]; } CAL.siteSp = planSp;
     const FS = forecastPar(env, req, win.cfg, fc, FCN, CAL, () => tick(5, `التوقعات الحية × ${FCN} مسارًا على سنوات تاريخية`)); done += FS.remote; ph('forecast');
     const rowOf = i => env.sites[i].row, rowIds = (geo.rows || []).map(r => r.row);
+    const rowForm = row => { const sp = tree_placements.filter(t => t.row === row).map(t => SPECIES[SPI[t.species]]); return sp.some(S => S && S.form === 'tree') ? 'tree' : 'shrub'; };
     const irrigation = rowIds.map(row => { const idx = env.sites.map((st, i) => i).filter(i => rowOf(i) === row), seedl = tree_placements.filter(t => t.row === row).reduce((a, t) => a + t.seedlings, 0);
       const blocks = []; for (let b0 = 0; b0 + 14 <= FS.days; b0 += 14) { let l = 0, c = 0; for (const i of idx) for (let d = b0; d < b0 + 14; d++) { l += FS.L[i].l[d]; c += FS.L[i].c[d]; }
         blocks.push(c >= FS.n * 14 * 0.5 ? l / c : null); }
@@ -725,7 +733,12 @@ function job(req, progress) {
       if (first >= 0) for (let k = first; k < Math.min(blocks.length, first + 26); k++) { const v = blocks[k]; if (v == null) continue; const last = ranges[ranges.length - 1];
         if (last && last._k === k - 1 && Math.abs(v - last._v) <= 0.25 * Math.max(1, last._v)) { last._sum += v; last._n++; last._v = last._sum / last._n; last._k = k; last.to = addDays(fc.time[0], k * 14 + 13); }
         else ranges.push({ from: addDays(fc.time[0], k * 14), to: addDays(fc.time[0], k * 14 + 13), _v: v, _sum: v, _n: 1, _k: k }); }
-      return { row, seedlings: seedl, note: first < 0 ? 'لم تزرع الشبكة هذا الصف على مسار التوقع خلال سنتين في أغلب السيناريوهات' : null, first_planting: first >= 0 ? addDays(fc.time[0], first * 14) : null, ranges: ranges.map(g => ({ from: g.from, to: g.to, l_per_seedling_day: r1(g._v), m3_day: r3(r1(g._v) * seedl / 1000) })) };
+      let pk = null; for (let k = 0; k + 1 < blocks.length; k++) { const v = blocks[k]; if (v != null && (!pk || v > pk.v)) pk = { v, k }; }   // Establishment peak over the whole forecast track (two years)
+      const RW = rowsOut.find(r => r.row === row) || {}, avgM3 = RW.water_m3_day || 0, byY = RW.water_m3_day_by_year || [], lps = m3 => seedl ? r1(m3 * 1000 / seedl) : 0;
+      const peak = pk ? { from: addDays(fc.time[0], pk.k * 14), to: addDays(fc.time[0], pk.k * 14 + 13), l_per_seedling_day: r1(pk.v), m3_day: r3(r1(pk.v) * seedl / 1000), age_year: Math.min(5, 1 + Math.floor(Math.max(0, pk.k - first) * 14 / 365)), cadence: cadenceOf(rowForm(row), Math.min(4, Math.floor(Math.max(0, pk.k - first) * 14 / 365)), r1(pk.v)) } : null;
+      const annual_avg = { l_per_seedling_day: lps(avgM3), m3_day: r3(lps(avgM3) * seedl / 1000), basis: 'drip_5y_verified' };
+      const profile = byY.map((m3, y) => ({ year: y + 1, l_per_seedling_day: lps(m3), m3_day: r3(lps(m3) * seedl / 1000), cadence: cadenceOf(rowForm(row), y, lps(m3)) }));
+      return { row, seedlings: seedl, peak, annual_avg, profile, peak_exceeds_avg: peak ? peak.l_per_seedling_day > annual_avg.l_per_seedling_day : null, note: first < 0 ? 'لم تزرع الشبكة هذا الصف على مسار التوقع خلال سنتين في أغلب السيناريوهات' : null, first_planting: first >= 0 ? addDays(fc.time[0], first * 14) : null, ranges: ranges.map(g => ({ from: g.from, to: g.to, l_per_seedling_day: r1(g._v), m3_day: r3(r1(g._v) * seedl / 1000) })) };
     }).filter(x => x.seedlings);
     const exposed = (geo.rows || []).filter(r => r.role === 'windbreak' || r.role === 'transition').map(r => r.row);
     const wbPlots = env.sites.map((st, i) => i).filter(i => exposed.includes(rowOf(i)) && tree_placements.some(t => t.idx === i));
@@ -742,7 +755,7 @@ function job(req, progress) {
         start: inFc.length ? inFc[0].t : addDays(fc.time[0], a), end: inFc.length ? inFc[inFc.length - 1].t : addDays(fc.time[0], b), deferred: !inFc.length, calm_days_in_forecast: inFc.length, source: 'engine_network', hold_days: events.map(e => e.date).filter(t => t >= (inFc.length ? inFc[0].t : '') && t <= (inFc.length ? inFc[inFc.length - 1].t : '')), survival_2y_pct: spS(sp) }; }).sort((x, y) => y.plantings - x.plantings);
     const missing = ['ghaf', 'samr', 'rimth', 'arta'].filter(k => !FS.plantDays[k]).map(k => ({ species: k, species_ar: SP_AR[k], reason: 'لم تزرعه الشبكة في هذه المنطقة على مسار التوقعات' }));
     ops = { forecast_scenarios: FS.n, analog_years: `${HIST_YEARS[0]}–${HIST_YEARS[HIST_YEARS.length - 1]}`, horizon_days: FS.days, survival_1y_pct: r1(100 * mean(FS.surv, x => x)),
-      irrigation, wind: { threshold_gust_kmh: p90, threshold_basis: `النسبة المئوية 90 لهبّات شهر ${+fc.time[0].slice(5, 7)} في السجل التاريخي`, events, exposed_rows: exposed, windbreak_fenced_pct: fencePct,
+      irrigation, irrigation_regime: E.EST ? { enabled: E.EST.EST_REGIME, establishment_floor_l_per_seedling_day: { tree: [1.2, 1.5], shrub_grass: [0.8, 1.1] }, floor_full_days: E.EST.EST_FULL_D, floor_zero_by_day: E.EST.EST_END_D, taper_from_day: E.EST.TAPER_FROM_D, taper_to_day: E.EST.TAPER_END_D, taper_min_factor: 'max(0, 1 - 0.65 x species deepRoot)', leaching: 'unchanged (network decision by groundwater and soil salinity)', basis: 'declared field assumptions, not learned by the champion', ar: 'حد تأسيس 0.8–1.5 لتر/شتلة/يوم أول 150 يومًا ثم إلى الصفر بحلول اليوم 180، وتخفيض تدريجي بعد السنة الثانية حسب عمق الجذور؛ الغسيل الملحي كما تقرره الشبكة' } : null, wind: { threshold_gust_kmh: p90, threshold_basis: `النسبة المئوية 90 لهبّات شهر ${+fc.time[0].slice(5, 7)} في السجل التاريخي`, events, exposed_rows: exposed, windbreak_fenced_pct: fencePct,
         measures: [
           { code: 'fence', in_model: true, ar: `تعزيز مصدّات السعف في الصفوف ${exposed.join(' و')}: الشبكة سيّجت ${fencePct}٪ من قطعها في سيناريوهات التوقع` },
           { code: 'hold', in_model: true, ar: events.length ? `إيقاف الزراعة في أيام الهبّات: ${events.map(e => e.date).join('، ')}` : 'لا هبّات فوق العتبة في نافذة التوقع' },
