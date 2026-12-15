@@ -155,7 +155,7 @@ While a study runs, the chat shows one progress card that is updated in place:
 ### Chat panel
 
 - **Approve in the chat:** every new analysis card in the chat has its own "Approve idea" button. It shares one approval state with the button on the plan card, so approving from either side updates both buttons ("Idea approved") and turns the card's status pill green ("N trees on the map · approved"). Only the affected elements are updated, so the chat keeps its scroll position.
-- **Hide AI:** a single yellow dot (#FFBD2E, 13 px) in the top-left corner of the chat panel hides the whole panel, leaving the map unobstructed. A compact "Show AI" pill takes the panel's corner until clicked. Map fitting ignores the hidden panel.
+- **Hide AI:** a compact yellow pill (#FFBD2E with dark text, "− Hide", tooltip "Hide AI panel") in the top-left of the chat header hides the whole panel, leaving the map unobstructed. A matching "+ Show AI" pill takes the panel's corner until clicked. Map fitting ignores the hidden panel.
 - **Scroll to the new result:** when a study finishes, the chat smoothly scrolls so that the top of the new result card (its "Recommendation" header) sits at the top of the chat, instead of jumping to the bottom.
 
 ### Language
