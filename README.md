@@ -149,8 +149,14 @@ While a study runs, the chat shows one progress card that is updated in place:
   - server verification: 65-88%;
   - receipt-verified report: 88-96%;
   - 100% on completion.
-- **Never stalls or reverses:** backend stage events only move the bar forward, and a slow time-based creep keeps it moving when a run is slower than usual. A light shimmer runs on the fill.
-- **Time line:** below the bar, a caption updates every 0.1 s in the UI language, for example `Elapsed: 4.2s · Estimated remaining: ~14s (Total ~18s)`. The estimate starts from measured stage durations (about 18 s for a drawn zone, 24 s for road corridors) and grows if a stage runs long.
+- **Never stalls or reverses:** backend stage events only move the bar forward, and a slow time-based creep keeps it moving on slower runs. A light shimmer runs on the fill.
+- **Seconds counter:** below the bar, elapsed time is shown in seconds, updated every 0.1 s.
+
+### Chat panel
+
+- **Approve in the chat:** every new analysis card in the chat has its own "Approve idea" button. It shares one approval state with the button on the plan card, so approving from either side updates both buttons ("Idea approved") and turns the card's status pill green ("N trees on the map · approved"). Only the affected elements are updated, so the chat keeps its scroll position.
+- **Hide AI:** a single yellow dot (#FFBD2E, 13 px) in the top-left corner of the chat panel hides the whole panel, leaving the map unobstructed. A compact "Show AI" pill takes the panel's corner until clicked. Map fitting ignores the hidden panel.
+- **Scroll to the new result:** when a study finishes, the chat smoothly scrolls so that the top of the new result card (its "Recommendation" header) sits at the top of the chat, instead of jumping to the bottom.
 
 ### Language
 
