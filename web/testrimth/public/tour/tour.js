@@ -10,7 +10,7 @@ const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752]
     en: {
       info: 'Info', prompt: 'Welcome to Rimth. Take a one-minute guided tour of the dashboard?', start: 'Start tour', skip: 'Skip',
       next: 'Next', back: 'Back', done: 'Finish', step: (i, n) => `Step ${i} of ${n}`, run: 'Run the sample',
-      noReceipt: 'The receipt badge appears on the plan card after a run.',
+      noReceipt: 'The receipt badge appears on the result card in the chat after a run.',
       steps: [
         ["Liwa - Mzaira'a digital twin", "The map is a working model of the Mzaira'a sector of Liwa: Copernicus 30 m terrain, a Sentinel-2 vegetation mask of existing tree cover, and the OpenStreetMap road and building network. Every plan is simulated day by day for 5 years (1,825 days) of sand drift, soil moisture and root-zone salinity before it is shown."],
         ['Ask in words, or draw a zone', "Type a request such as \"Mzaira'a roads\" in the chat, or use the drawing tools (Free polygon, Circle, Square grid, Hex grid) to outline any desert zone inside the sector."],
@@ -22,7 +22,7 @@ const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752]
     ar: {
       info: 'جولة تعريفية', prompt: 'مرحبًا بك في رِمث. هل تريد جولة تعريفية سريعة في اللوحة خلال دقيقة؟', start: 'ابدأ الجولة', skip: 'تخطي',
       next: 'التالي', back: 'السابق', done: 'إنهاء', step: (i, n) => `الخطوة ${i} من ${n}`, run: 'شغّل العينة',
-      noReceipt: 'تظهر شارة الإيصال على بطاقة الخطة بعد تشغيل أول دراسة.',
+      noReceipt: 'تظهر شارة الإيصال على بطاقة النتيجة في المحادثة بعد تشغيل أول دراسة.',
       steps: [
         ['التوأم الرقمي لليوا - مزيرعة', 'الخريطة نموذج عامل لقطاع مزيرعة في ليوا: تضاريس Copernicus بدقة 30 م، وقناع غطاء نباتي من Sentinel-2 للأشجار القائمة، وشبكة الطرق والمباني من OpenStreetMap. كل خطة تُحاكى يومًا بيوم لمدة 5 سنوات (1,825 يومًا) لزحف الرمال ورطوبة التربة وملوحة منطقة الجذور قبل عرضها.'],
         ['اسأل بالكلام أو ارسم منطقة', 'اكتب طلبًا مثل «طرق مزيرعة» أو "⁨Mzaira\'a roads⁩" في المحادثة، أو استخدم أدوات الرسم (مضلع حر، دائرة، شبكة مربعة، شبكة سداسية) لتحديد أي منطقة صحراوية داخل القطاع.'],

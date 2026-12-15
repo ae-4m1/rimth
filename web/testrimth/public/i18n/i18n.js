@@ -76,6 +76,7 @@
   }
   const cache0 = new Map(), RESID = new Set();
   window.rimthI18nResidual = () => [...RESID];   // audit hook: source strings that needed the transliteration fallback
+  window.rimthTr = s => typeof s === 'string' && AR.test(s) ? tr(s) : s;   // used by the field-plan export to write English files
   // Last-resort Latin transliteration for names the dictionary does not know (for example a street that has no English OSM name)
   const TL = { 'ا': 'a', 'أ': 'a', 'إ': 'i', 'آ': 'aa', 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'j', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': "'", 'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'ة': 'a', 'ى': 'a', 'ء': "'", 'ئ': "'", 'ؤ': "'", '٪': '%', '،': ',', '؛': ';', '؟': '?' };
   const tlWord = w => { w = w.replace(/[\u064B-\u0652\u0670\u0640]/g, ''); let pre = ''; if (/^ال/.test(w) && w.length > 3) { pre = 'Al '; w = w.slice(2); }

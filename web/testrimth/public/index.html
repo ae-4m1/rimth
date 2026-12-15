@@ -175,21 +175,21 @@ body.light .mt .up{color:#00866e}body.light .mt .dn{color:#c2334f}
 #legend i{width:10px;height:10px;border-radius:50%}
 
 /* Idea card plus approve button */
-#plan{position:fixed;z-index:13;right:var(--gap);bottom:calc(var(--gap) + 18px);width:min(360px,calc(100vw - var(--side) - var(--gap)*4));border-radius:26px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;transform:translateY(20px);opacity:0;pointer-events:none;transition:.35s}
-#plan.on{transform:none;opacity:1;pointer-events:auto}
-#plan h4{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
-#plan h4 small{color:var(--mute);font-weight:500;margin-inline-start:auto}
-#plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:auto;font-size:13px;color:var(--mute)}
-#plan li{display:flex;gap:8px;align-items:baseline;cursor:pointer;padding:2px 4px;border-radius:8px}
-#plan li:hover{background:var(--glass-hi)}
-#plan li b{color:var(--ink);flex:none}
-#plan li i{width:8px;height:8px;border-radius:50%;flex:none;transform:translateY(-1px)}
+
+
+
+
+
+
+
+
 .approve{height:46px;border-radius:999px;border:1px solid var(--active-edge);background:linear-gradient(135deg,rgba(168,255,234,.22),rgba(34,225,255,.2) 50%,rgba(0,201,167,.24));-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:#eafffb;font-weight:700;font-size:16px;box-shadow:0 0 24px rgba(34,225,255,.28),var(--inner);transition:.25s;display:flex;align-items:center;justify-content:center;gap:8px}
 body.light .approve{color:#004d56}
 .approve:hover{box-shadow:0 0 34px rgba(34,225,255,.45),var(--inner);transform:translateY(-1px)}
 .approve.done{background:rgba(0,201,167,.28);cursor:default}
 /* in-chat approve button (same shared state as the plan card) and the approved status pill */
 .approve.capr{display:block;width:100%;height:40px;margin-top:10px;font:600 14px Inter,system-ui,sans-serif}
+.approve.capr.done{cursor:pointer}
 .chips .show .okt::before{content:'\00B7';margin:0 5px 0 1px;opacity:.8}
 .chips .show.ok{background:rgba(0,201,167,.22);border-color:rgba(0,201,167,.75);color:#b8fff0}
 /* hide-AI control: a single macOS-style yellow dot; hidden panel leaves the map fully clear */
@@ -226,12 +226,12 @@ body.aihid #showAI{display:inline-flex}
 #zHint{font-size:12px;color:var(--mute);padding:0 10px}
 #engine{position:fixed;z-index:12;right:var(--gap);bottom:var(--gap);padding:4px 12px;border-radius:999px;font-size:11.5px;color:var(--mute);display:none}
 #engine:not(:empty){display:block}
-#plan{bottom:calc(var(--gap) + 40px)!important}
+
 .audit{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:6px 12px;border-radius:14px;background:rgba(34,225,255,.07);border:1px solid var(--active-edge);font:500 11.5px Inter,"IBM Plex Sans Arabic";color:var(--mute);margin-bottom:10px;direction:ltr;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .audit b{color:var(--mint);font-weight:600;font-family:ui-monospace,Menlo,monospace}
 body.light .audit b{color:#00798a}
 .audit a{color:var(--cyan);margin-inline-start:auto;text-decoration:none}
-#planBadge .audit{margin:0}
+
 .rej{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(200,210,215,.8);background:rgba(20,24,28,.35)}
 .errc{border-radius:16px;padding:10px 14px;background:rgba(214,64,92,.12);border:1px solid var(--crimson-edge);display:flex;flex-direction:column;gap:2px}
 .errc b{color:#ffb4c0}.errc small{color:var(--faint);font:11px ui-monospace,monospace;direction:ltr;text-align:right}
@@ -300,10 +300,10 @@ body.light .audit b{color:#00798a}
   #mapctl{flex-direction:row;padding:6px;border-radius:999px}
   #mapctl .ib{width:36px;height:36px}
   #legend{display:none}
-  #plan{left:var(--gap);right:var(--gap);width:auto;bottom:calc(56dvh + var(--gap)*2);padding:10px 12px;border-radius:22px}
-  #plan ul{display:none}
+  
+  
   #zones{left:var(--gap);right:var(--gap);max-width:none;top:calc(var(--hdr) + var(--gap)*2);bottom:auto;justify-content:center}.zt span{display:none}#zHint{display:none}#engine{display:none!important}
-  #plan{bottom:calc(56dvh + var(--gap)*2)!important}
+  
   .orbw{width:min(220px,60%)}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -353,13 +353,13 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
   :root{--side:340px;--gap:12px}
   #legend{flex-wrap:wrap;row-gap:4px;max-width:calc(100vw - var(--side) - 150px);border-radius:18px;font-size:11.5px;gap:8px}
   #zones{left:calc(var(--side) + var(--gap)*2);right:calc(var(--gap)*2 + 60px);max-width:none;bottom:auto;top:calc(var(--hdr) + var(--gap)*2);justify-content:center}
-  #plan{width:min(330px,calc(100vw - var(--side) - var(--gap)*3))}
+  
   #hud{display:none}
 }
 @media (min-width:821px) and (max-height:620px){
   #side{top:calc(var(--hdr) + var(--gap)*2);bottom:var(--gap)}
   .view{padding:12px}.bar{margin:-12px -12px 0;padding:12px 12px 8px}
-  #plan{max-height:calc(100dvh - var(--hdr) - var(--gap)*4);overflow:auto}
+  
 }
 @media (max-width:820px){
   .title{min-height:40px;padding:4px 12px}.ib{width:40px;height:40px}
@@ -370,14 +370,14 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
   #mapctl{flex-direction:row;padding:5px;border-radius:999px}#mapctl .ib{width:36px;height:36px}
   #legend{right:calc(var(--gap)*2 + 176px);max-width:calc(100vw - var(--side) - 220px);font-size:11px;gap:8px;padding:5px 10px}
   #zones{top:auto;bottom:var(--gap);right:var(--gap);left:calc(var(--side) + var(--gap)*2)}.zt span{display:none}#zHint{display:none}
-  #plan{bottom:calc(var(--gap) + 64px)!important;max-height:calc(100dvh - 140px)}
+  
   .inp textarea{max-height:72px}
   #engine{display:none!important}
 }
 @media (max-width:820px) and (orientation:landscape) and (max-height:500px){
   #side{top:var(--gap);bottom:var(--gap);left:var(--gap);right:auto;width:min(46vw,380px);height:auto}
   #brand{left:calc(min(46vw,380px) + var(--gap)*2)}
-  #plan{left:calc(min(46vw,380px) + var(--gap)*2);right:var(--gap);bottom:var(--gap)!important;width:auto}
+  
   #zones{left:calc(min(46vw,380px) + var(--gap)*2);right:var(--gap)}
 }
 @media (max-width:380px){
@@ -482,13 +482,6 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 <div id="legend" class="glass"></div>
 <div id="hud" class="glass" aria-live="polite"><span>NEAT gen <b id="hGen">8093</b></span><span id="hDev">GPU</span><span id="hWx">الطقس…</span></div>
 
-<div id="plan" class="glass" aria-live="polite">
-  <h4><span id="planT">خطة مدروسة</span><small id="planN"></small></h4>
-  <div id="site" class="site"></div>
-  <div id="planBadge"></div>
-  <ul id="planL"></ul>
-  <div class="apr"><div id="compass" class="compass" title="اتجاه الريح"></div><button class="approve" id="approve">اعتماد الخطة</button></div>
-</div>
 <div id="zones" class="glass" role="toolbar" aria-label="أدوات المناطق">
   <button class="zt" data-t="circle" aria-label="دائرة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg><span>دائرة</span></button>
   <button class="zt" data-t="square" aria-label="شبكة مربعة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg><span>شبكة مربعة</span></button>
@@ -604,7 +597,7 @@ function snapUpdate() {
 }
 const clampB = ll => G ? L.latLng(Math.min(G.lat1, Math.max(G.lat1 - G.rows * G.dlat, ll.lat)), Math.min(G.lon0 + G.cols * G.dlon, Math.max(G.lon0, ll.lng))) : ll;
 // Freeze the preview over UI elements or outside the map
-const UI_SEL = '#zones,#side,#plan,#brand,#legend,#mapctl,#hud,#engine,.leaflet-control-container';
+const UI_SEL = '#zones,#side,#brand,#legend,#mapctl,#hud,#engine,.leaflet-control-container';
 document.querySelectorAll(UI_SEL).forEach(el => { el.addEventListener('pointerenter', () => { overUI = true; hoverLL = null; if (tool === 'polygon') { preview(null); snapUpdate(); } }); el.addEventListener('pointerleave', () => { overUI = false; }); });
 map.getContainer().addEventListener('pointerleave', () => { hoverLL = null; if (tool === 'polygon') preview(null); });
 map.on('mousemove', e => { if (!tool || overUI || !zPts.length) return; if (e.originalEvent && e.originalEvent.target && e.originalEvent.target.closest && e.originalEvent.target.closest(UI_SEL)) return;
@@ -647,7 +640,7 @@ function rowCard(r) {
 function showPlan(p, fly = true) {
   if (p) $('#legend').innerHTML = legendHTML((p.decision && p.decision.mode && p.decision.mode.flower && p.decision.mode.flower.key) || 'ward');
   if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); plan = p;
-  if (!p || !p.markers) { $('#plan').classList.remove('on'); return; }
+  if (!p || !p.markers) return;
   sugLayer = L.layerGroup().addTo(map); rejLayer = L.layerGroup().addTo(map);
   if (p.place && p.zone && p.zone.parts) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } drawNet(sugLayer, p.zone, p.place); }
   else if (p.place && p.zone && p.zone.polygon) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } sugLayer.addLayer(L.polygon(p.zone.polygon, { color: '#F4F7F5', weight: 2, dashArray: '7 6', fillOpacity: .04, interactive: false }));
@@ -702,28 +695,8 @@ function showPlan(p, fly = true) {
     pill.on('click', () => fgs[0].openPopup(L.latLng(end.lat, end.lon))); sugLayer.addLayer(pill);
     rowLines[r.row] = { getBounds: () => bb, openPopup: ll => fgs[0].openPopup(ll || bb.getCenter()), getCenter: () => bb.getCenter() };
   }
-  $('#planT').textContent = p.title || 'خطة مدروسة';
-  const rowsA = rows.filter(r => r.seedlings > 0);   // Active rows only in the panel
-  $('#planN').textContent = p.totals ? `${rowsA.length} صفوف · ${p.totals.seedlings.toLocaleString('en')} شتلة · ${p.totals.water_m3_day} م³/يوم` : `${p.markers.length} قطعة`;
-  $('#planBadge').innerHTML = badge(p.study.audit);
-  { const mk = p.markers, avg = f => mk.length ? mk.reduce((x, m) => x + f(m), 0) / mk.length : null, tested = mk.length + (p.rejected || []).length;
-    const suit = tested ? Math.round(100 * mk.filter(m => m.surv >= 70).length / tested) : 0, area = p.decision && p.decision.exec.area_m2;
-    $('#site').innerHTML = `<div><span>المساحة</span><b>${area != null ? area.toLocaleString('en') + ' م²' : '—'}</b></div><div><span>عمق الماء الجوفي</span><b>${mk.length ? Math.round(avg(m => m.gwd)) + ' م' : '—'}</b></div><div><span>الملوحة</span><b>${mk.length ? avg(m => m.gwec).toFixed(1) + ' dS/m' : '—'}</b></div><div title="نسبة النقاط المختبرة التي زرعتها الشبكة وبقاؤها 70٪ فأكثر"><span>الملاءمة</span><b>${suit}٪</b></div>`;
-    const ev = p.weather && p.weather.daily && p.weather.daily[0]; compass(ev ? ev.dir_deg : null, p.wind_dir_deg); }
-  $('#planL').innerHTML = rowsA.length ? rowsA.map(r => `<li data-r="${r.row}"><i style="background:${ROLE_C[r.role]}"></i><b>الصف ${r.row} — ${esc((r.species_ar || []).join(' و') || 'لا زراعة')}</b><span>${esc(r.role_ar)} · ${r.seedlings.toLocaleString('en')} شتلة · ${r.water_m3_day} م³/يوم</span></li>`).join('')
-    : p.markers.map((m, i) => `<li data-i="${i}"><i style="background:${(SP[m.sp] || SP.ghaf).c}"></i><b>${esc(m.id)} ${esc(m.ar)}</b><span>${m.seedlings} شتلة · بقاء ${m.surv}٪</span></li>`).join('');
-  $('#planL').onclick = e => { const li = e.target.closest('li'); if (!li) return;
-    if (li.dataset.r) { const ln = rowLines[li.dataset.r]; map.flyToBounds(ln.getBounds().pad(.6), { duration: .7, maxZoom: 15 }); setTimeout(() => ln.openPopup(ln.getCenter()), 750); return; }
-    const mk = ms[+li.dataset.i]; map.flyTo(mk.getLatLng(), 15, { duration: .7 }); setTimeout(() => mk.openTooltip(), 750); };
-  const ap = $('#approve'); ap.classList.toggle('done', !!p.approved); ap.innerHTML = (p.approved ? 'اعتُمدت الفكرة' : 'اعتماد الفكرة');
-  $('#plan').classList.add('on');
   const pts = p.markers.map(m => [m.lat, m.lon]).concat((p.rejected || []).map(r => [r.lat, r.lon]), rows.flatMap(r => r.line));
-  if (fly && pts.length) map.flyToBounds(L.latLngBounds(pts).pad(.2), Object.assign({ duration: .9, maxZoom: 15 }, pad(), mobile() ? {} : { paddingBottomRight: [80, 300] }));
-}
-function compass(liveFrom, transportTo) {   // Gold arrow: prevailing sand-transport direction (from the engine); blue arrow: today's wind (from the forecast)
-  const arr = (deg, c, w) => deg == null ? '' : `<g transform="rotate(${deg} 26 26)"><line x1="26" y1="40" x2="26" y2="12" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><path d="M26 7 L21 15 L31 15 Z" fill="${c}"/></g>`;
-  $('#compass').innerHTML = `<svg viewBox="0 0 52 52" width="52" height="52"><circle cx="26" cy="26" r="24" fill="rgba(12,18,23,.5)" stroke="rgba(255,255,255,.2)"/><text x="26" y="10" text-anchor="middle" font-size="7" fill="#9aa6b2" font-family="Inter">N</text>${arr(transportTo, '#E8C27A', 2.4)}${arr(liveFrom != null ? (liveFrom + 180) % 360 : null, '#22E1FF', 1.6)}</svg>`;
-  $('#compass').title = `نقل الرمل السائد نحو ${transportTo != null ? Math.round(transportTo) + '°' : '—'}${liveFrom != null ? ' · ريح اليوم من ' + liveFrom + '°' : ''}`;
+  if (fly && pts.length) map.flyToBounds(L.latLngBounds(pts).pad(.2), Object.assign({ duration: .9, maxZoom: 15 }, pad()));
 }
 async function hud() {
   try { const g = await (await fetch('api/gpu/status', { cache: 'no-store' })).json(); $('#hDev').innerHTML = g.online ? `<span class="on">${esc(String(g.device || 'GPU').replace(/^NVIDIA GeForce /, ''))}</span> screening + Stage 2 + server verification` : g.outdated ? `Server CPU (${esc(String(g.outdated.device).replace(/^NVIDIA GeForce /, ''))} worker outdated: restart the one-liner)` : 'Server CPU (GPU worker offline)'; } catch { }
@@ -734,15 +707,16 @@ function rcptHTML(r) { return `<span class="audit"><span>simulation_receipt</spa
 function badge(a) { return `<span class="audit" title="${esc(a.checksum)}"><span>Champion Gen <b>${esc(a.gen)}</b></span><span>Scenarios <b>${Number(a.scenarios).toLocaleString('en')}</b></span><span>Combinations <b>${esc(a.combos)}</b></span>${a.forecast != null ? `<span>Historical <b>${Number(a.historical).toLocaleString('en')}</b></span><span>Forecast <b>${Number(a.forecast).toLocaleString('en')}</b></span>` : ''}${a.weather_at ? `<span>Weather <b>${esc(a.weather_at.slice(0, 16).replace('T', ' '))}Z</b></span>` : ''}${a.device ? `<span class="dev">Device <b>${esc(a.device)}</b></span>` : ''}${a.gpu_screened ? `<span>GPU screened <b>${Number(a.gpu_screened).toLocaleString('en')}</b></span>` : ''}<span>Checksum <b>${esc(String(a.checksum).slice(0, 12))}</b></span><a href="api/receipt/${esc(a.receipt_id)}" target="_blank" rel="noopener">الإيصال</a></span>`; }
 // One approval state shared by the plan card button and the in-chat button: every copy of the same receipt is updated
 async function approvePlan(p) {
-  if (!p || p.approved || !p.receipt_id) return;
+  if (!p || !p.receipt_id) return;
+  const dl = () => { try { if (window.rimthExportPlan) window.rimthExportPlan(p, { title: cur && cur.name }); } catch (e) { toast('تعذّر تنزيل ملف التنفيذ'); } };   // field execution plan CSV in the UI language
+  if (p.approved) return dl();
   try { const r = await fetch('api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receipt_id: p.receipt_id }) }); const j = await r.json(); if (!r.ok || j.status !== 'ok') throw 0;
     p.approved = true; for (const c of chats.concat([cur])) for (const m of (c && c.msgs) || []) if (m.plan && m.plan.receipt_id === p.receipt_id) m.plan.approved = true;
-    if (plan && plan.receipt_id === p.receipt_id) { plan.approved = true; showPlan(plan, false); } save(); toast('اعتُمدت الخطة وسُجّل إيصالها');
+    if (plan && plan.receipt_id === p.receipt_id) plan.approved = true; save(); toast('اعتُمدت الخطة وسُجّل إيصالها'); dl();
     document.querySelectorAll('#msgs .capr').forEach(b => { const m = cur.msgs[+b.dataset.i]; if (!m || !m.plan || m.plan.receipt_id !== p.receipt_id || b.classList.contains('done')) return;   // update in place: the chat keeps its scroll position
       b.classList.add('done'); b.textContent = 'اعتُمدت الفكرة'; const s = $(`#msgs .show[data-i="${b.dataset.i}"]`); if (s && !s.classList.contains('ok')) { s.classList.add('ok'); s.insertAdjacentHTML('beforeend', '<span class="okt">معتمدة</span>'); } }); }
   catch { toast('تعذّر الاعتماد — الإيصال لم يجتز التحقق'); }
 }
-$('#approve').onclick = () => approvePlan(plan);
 
 /* -- Conversations -- */
 let chats = []; try { chats = JSON.parse(localStorage.getItem('rimth.liwa.chats') || '[]'); } catch { }
@@ -1022,6 +996,7 @@ $('#dictBtn').onclick = () => {
 newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
-<script src="tour/tour.js?v=5"></script>
+<script src="export/plan-export.js?v=2"></script>
+<script src="tour/tour.js?v=6"></script>
 </body>
 </html>

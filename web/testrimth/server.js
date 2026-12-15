@@ -734,7 +734,7 @@ http.createServer(async (req, res) => {
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
   try {
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, fs.readFileSync(path.join(PUB, 'index.html')), MIME['.html'], { 'Cache-Control': 'no-cache' });
-    if (req.method === 'GET' && /^\/(i18n\/(en\.json|i18n\.js)|tour\/tour\.js|vendor\/(leaflet\.(js|css)|images\/[\w-]+\.png)|brand\/[\w-]+\.(png|ico)|[\w-]+\.(js|css|svg|png))$/.test(p)) {
+    if (req.method === 'GET' && /^\/(i18n\/(en\.json|i18n\.js)|tour\/tour\.js|export\/plan-export\.js|vendor\/(leaflet\.(js|css)|images\/[\w-]+\.png)|brand\/[\w-]+\.(png|ico)|[\w-]+\.(js|css|svg|png))$/.test(p)) {
       const f = path.join(PUB, p); if (!f.startsWith(PUB) || !fs.existsSync(f)) return send(res, 404, 'not found', 'text/plain');
       return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream', { 'Cache-Control': 'public, max-age=3600' });
     }

@@ -154,7 +154,13 @@ While a study runs, the chat shows one progress card that is updated in place:
 
 ### Chat panel
 
-- **Approve in the chat:** every new analysis card in the chat has its own "Approve idea" button. It shares one approval state with the button on the plan card, so approving from either side updates both buttons ("Idea approved") and turns the card's status pill green ("N trees on the map · approved"). Only the affected elements are updated, so the chat keeps its scroll position.
+- **Approve in the chat:** the map has no floating summary card; every analysis card in the chat carries the full report, the receipt badge (Champion Gen, checksum, receipt link) and its own "Approve idea" button. Approving turns the button into "Idea approved" and the status pill green ("N trees on the map · approved"), in place, so the chat keeps its scroll position.
+- **Field execution plan (CSV):** approving downloads one CSV file in the UI language, `Rimth_Execution_Plan_EN_<timestamp>.csv` or `Rimth_Execution_Plan_AR_<timestamp>.csv`. Both start with a UTF-8 byte-order mark so Excel shows Arabic and unit symbols correctly. Clicking "Idea approved" downloads it again. Sections:
+  1. **Executive summary** (Key, Value): zone, area, groundwater depth, salinity, suitability, expected 5-year survival, sand drift and road-sand reduction, palm-frond fence length, soil policy (native species in site sand without mixing), ground preparation, seedling totals, planting windows, irrigation peak, weather window alerts, and the SHA-256 receipt checksum.
+  2. **5-year irrigation and maintenance schedule:** per row and year, litres per seedling per day, row m3/day, watering interval and pulse, and the rain-skip rule (pulse skipped after 10 mm of rain, in the every-two-weeks phase).
+  3. **Seedling planting and GPS coordinates manifest:** every seedling position drawn on the map (ID, row, species, role, latitude, longitude, spacing, daily water, notes). On large zones the map draws a display sample per plot, so each row's notes also state the plot's full engine seedling count.
+
+  All values come from the verified study response; English files contain no Arabic text.
 - **Hide AI:** a compact yellow pill (#FFBD2E with dark text, "− Hide", tooltip "Hide AI panel") in the top-left of the chat header hides the whole panel, leaving the map unobstructed. A matching "+ Show AI" pill takes the panel's corner until clicked. Map fitting ignores the hidden panel.
 - **Scroll to the new result:** when a study finishes, the chat smoothly scrolls so that the top of the new result card (its "Recommendation" header) sits at the top of the chat, instead of jumping to the bottom.
 
