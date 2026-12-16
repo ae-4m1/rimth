@@ -188,6 +188,8 @@ body.light .approve{color:#004d56}
 .approve:hover{box-shadow:0 0 34px rgba(34,225,255,.45),var(--inner);transform:translateY(-1px)}
 .approve.done{background:rgba(0,201,167,.28);cursor:default}
 /* in-chat approve button (same shared state as the plan card) and the approved status pill */
+.a .chips .redl{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(47,174,134,.45);background:rgba(47,174,134,.14);color:#3fd08a;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+.a .chips .redl:hover{background:rgba(47,174,134,.26)}.a .chips .redl:disabled{opacity:.6;cursor:progress}body.light .a .chips .redl{color:#1F7A63}
 .approve.capr{display:block;width:100%;height:40px;margin-top:10px;font:600 14px Inter,system-ui,sans-serif}
 .approve.capr.done{cursor:pointer}
 .chips .show .okt::before{content:'\00B7';margin:0 5px 0 1px;opacity:.8}
@@ -214,6 +216,14 @@ body.aihid #showAI{display:inline-flex}
 .leaflet-tooltip.gt::before{display:none}
 .gt b{font-size:14px}
 .gt em{display:block;color:var(--mute);font-style:normal;font-size:11.5px;direction:ltr;text-align:right}
+#actbar{position:fixed;z-index:30;right:var(--gap);top:50%;transform:translate(0,-50%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;border-radius:26px;transition:opacity .25s,transform .25s}
+#actbar[hidden]{display:flex!important;opacity:0;pointer-events:none;transform:translate(16px,-50%)}
+#actbar .ab-ok{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:74px;padding:12px 10px;border:0;border-radius:18px;background:linear-gradient(180deg,#2FAE86,#1F7A63);color:#fff;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(31,122,99,.35)}
+#actbar .ab-ok:hover{filter:brightness(1.08)}#actbar .ab-ok svg{width:20px;height:20px}
+#actbar .ab-x{width:40px;height:40px;border-radius:50%;border:1px solid rgba(224,108,108,.45);background:rgba(224,108,108,.16);color:#E06C6C;font:500 20px/1 Inter,system-ui,sans-serif;cursor:pointer;display:grid;place-items:center}
+#actbar .ab-x:hover{background:rgba(224,108,108,.28)}body.light #actbar .ab-x{color:#B84545}
+#actbar .ab-t{font-size:10.5px;color:var(--mute);max-width:84px;text-align:center;line-height:1.3}
+@media (max-width:760px){#actbar{top:auto;bottom:calc(56vh + var(--gap)*2);transform:none;flex-direction:row;padding:8px}#actbar[hidden]{transform:translateY(10px)}#actbar .ab-ok{flex-direction:row;min-width:0;padding:10px 14px}#actbar .ab-t{display:none}}
 .toast{position:fixed;z-index:40;left:50%;top:calc(var(--hdr) + 30px);transform:translateX(-50%);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.3s;pointer-events:none}
 .toast.on{opacity:1}
 
@@ -290,12 +300,6 @@ body.light .audit b{color:#00798a}
 .t .nw,.d{white-space:nowrap}.t .mut{color:var(--mute)}.t td:nth-child(n+3),.t th:nth-child(n+3){white-space:nowrap}
 .rn{font-style:normal;display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.08);font:600 11.5px Inter,sans-serif}
 .more{margin-top:12px}
-.lab{margin-top:12px;border-radius:20px;padding:12px 14px;background:rgba(255,189,46,.06);border:1px solid rgba(255,189,46,.28);white-space:normal;font-size:13px;line-height:1.6}
-.lab h5{margin:0 0 4px;font-size:13px;color:#FFBD2E;font-weight:600}body.light .lab h5{color:#9a6a00}
-.lab .sub{font-size:11.5px;color:var(--mute);margin-bottom:8px}.lab .t{margin-top:9px;padding-top:9px;border-top:1px solid var(--edge)}
-.lab .t b{color:var(--ink)}.lab .eff{display:inline-block;margin-inline-start:6px;padding:0 8px;border-radius:10px;font-size:11.5px;font-weight:600;background:rgba(40,200,120,.16);color:#3fd08a}
-.lab .eff.neg{background:rgba(255,90,90,.14);color:#ff7a7a}.lab .n{font-size:12px;color:var(--mute)}.lab .w{margin-top:2px;color:var(--ink);opacity:.9}
-.lab.pend{background:transparent;border-style:dashed;color:var(--mute);font-size:12px}
 .study .lim{font-size:11.5px;color:var(--mute);margin-top:6px}
 
 /* -- Mobile: map on top, assistant as a bottom sheet -- */
@@ -497,6 +501,7 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
   <div id="zHint"></div>
 </div>
 <div id="engine" class="glass"></div>
+<div id="actbar" class="glass" hidden role="group"><button type="button" class="ab-ok" id="abOk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="abOkT"></span></button><button type="button" class="ab-x" id="abX">&times;</button><div class="ab-t" id="abT"></div></div>
 <div class="toast glass" id="toast"></div>
 
 <script src="vendor/leaflet.js"></script>
@@ -630,8 +635,9 @@ document.addEventListener('keydown', e => { if (!tool || /INPUT|TEXTAREA/.test(d
   else if (e.key === 'Backspace' && tool === 'polygon' && zPts.length) { e.preventDefault(); zPts.pop(); preview(null); snapUpdate(); } });
 $('#zFinish').onclick = closePoly;
 const ZNAME = { circle: 'دائرة', square: 'شبكة مربعة', hex: 'شبكة سداسية', polygon: 'مضلع حر' }, ZNAME_EN = { circle: 'Circle', square: 'Square grid', hex: 'Hex grid', polygon: 'Free polygon' };
+let LAST_TOOL = null;
 async function finishZone(z) {   // the user bubble is never auto-translated, so its label is written in the UI language
-  const t = tool; if (zLayer) zLayer.remove(); zLayer = zPrev; zPrev = null; if (snapMk) { snapMk.remove(); snapMk = null; } setTool(null); tool = null;
+  const t = tool; LAST_TOOL = t; if (zLayer) zLayer.remove(); zLayer = zPrev; zPrev = null; if (snapMk) { snapMk.remove(); snapMk = null; } setTool(null); tool = null;
   const label = window.RLANG === 'en' ? `Study zone: ${ZNAME_EN[t]}` : `دراسة منطقة: ${ZNAME[t]}`; if (mobile()) toast('تُدرس المنطقة الآن…');
   showPlan(null);   // fresh-receipt isolation: drop the previous plan and its receipt id before a new zone runs
   await submit(label, 'api/zone', { zone: z, title: ZNAME[t], lang: window.RLANG || 'ar' });
@@ -645,7 +651,7 @@ function rowCard(r) {
 }
 function showPlan(p, fly = true) {
   if (p) $('#legend').innerHTML = legendHTML((p.decision && p.decision.mode && p.decision.mode.flower && p.decision.mode.flower.key) || 'ward');
-  if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); plan = p;
+  if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); plan = p; actBar();
   if (!p || !p.markers) return;
   sugLayer = L.layerGroup().addTo(map); rejLayer = L.layerGroup().addTo(map);
   if (p.place && p.zone && p.zone.parts) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } drawNet(sugLayer, p.zone, p.place); }
@@ -712,17 +718,42 @@ hud(); setInterval(hud, 30000);
 function rcptHTML(r) { return `<span class="audit"><span>simulation_receipt</span><span>Champion Gen <b>${esc(r.champion_gen)}</b></span><span>Scenarios <b>${Number(r.scenarios_tested).toLocaleString('en')}</b></span>${r.totals ? `<span>Water <b>${esc(r.totals.water_m3_day)} m³/day</b></span>` : ''}${r.device ? `<span class="dev">Device <b>${esc(r.device)}</b></span>` : ''}<span>Checksum <b>${esc(r.checksum)}</b></span><a href="api/receipt/${esc(r.receipt_id)}" target="_blank" rel="noopener">الإيصال</a></span>`; }
 function badge(a) { return `<span class="audit" title="${esc(a.checksum)}"><span>Champion Gen <b>${esc(a.gen)}</b></span><span>Scenarios <b>${Number(a.scenarios).toLocaleString('en')}</b></span><span>Combinations <b>${esc(a.combos)}</b></span>${a.forecast != null ? `<span>Historical <b>${Number(a.historical).toLocaleString('en')}</b></span><span>Forecast <b>${Number(a.forecast).toLocaleString('en')}</b></span>` : ''}${a.weather_at ? `<span>Weather <b>${esc(a.weather_at.slice(0, 16).replace('T', ' '))}Z</b></span>` : ''}${a.device ? `<span class="dev">Device <b>${esc(a.device)}</b></span>` : ''}${a.gpu_screened ? `<span>GPU screened <b>${Number(a.gpu_screened).toLocaleString('en')}</b></span>` : ''}<span>Checksum <b>${esc(String(a.checksum).slice(0, 12))}</b></span><a href="api/receipt/${esc(a.receipt_id)}" target="_blank" rel="noopener">الإيصال</a></span>`; }
 // One approval state shared by the plan card button and the in-chat button: every copy of the same receipt is updated
+const EN = () => window.RLANG !== 'ar';
 async function approvePlan(p) {
-  if (!p || !p.receipt_id) return;
-  const dl = () => { if (window.rimthExportPlan) Promise.resolve().then(() => window.rimthExportPlan(p, { title: cur && cur.name })).catch(() => toast('تعذّر تنزيل ملف التنفيذ')); };   // field execution plan workbook (.xlsx) in the UI language
-  if (p.approved) return dl();
-  try { const r = await fetch('api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receipt_id: p.receipt_id }) }); const j = await r.json(); if (!r.ok || j.status !== 'ok') throw 0;
-    p.approved = true; for (const c of chats.concat([cur])) for (const m of (c && c.msgs) || []) if (m.plan && m.plan.receipt_id === p.receipt_id) m.plan.approved = true;
-    if (plan && plan.receipt_id === p.receipt_id) plan.approved = true; save(); toast('اعتُمدت الخطة وسُجّل إيصالها'); dl();
-    document.querySelectorAll('#msgs .capr').forEach(b => { const m = cur.msgs[+b.dataset.i]; if (!m || !m.plan || m.plan.receipt_id !== p.receipt_id || b.classList.contains('done')) return;   // update in place: the chat keeps its scroll position
-      b.classList.add('done'); b.textContent = 'اعتُمدت الفكرة'; const s = $(`#msgs .show[data-i="${b.dataset.i}"]`); if (s && !s.classList.contains('ok')) { s.classList.add('ok'); s.insertAdjacentHTML('beforeend', '<span class="okt">معتمدة</span>'); } }); }
-  catch { toast('تعذّر الاعتماد — الإيصال لم يجتز التحقق'); }
+  if (!p || !p.receipt_id || approvePlan.busy) return;
+  approvePlan.busy = true; $('#abOk').disabled = true;
+  try {
+    if (LAB_PENDING.has(p.receipt_id)) { toast(EN() ? 'Adding the simulation lab results to the file...' : 'جارٍ إضافة توصيات مختبر المحاكاة إلى الملف...'); await Promise.race([LAB_PROM.get(p.receipt_id), new Promise(ok => setTimeout(ok, 15000))]); }
+    if (!p.approved) {
+      const r = await fetch('api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receipt_id: p.receipt_id }) }); const j = await r.json(); if (!r.ok || j.status !== 'ok') throw new Error('gate');
+      p.approved = true; for (const c of chats.concat([cur])) for (const m of (c && c.msgs) || []) if (m.plan && m.plan.receipt_id === p.receipt_id) m.plan.approved = true;
+      if (plan && plan.receipt_id === p.receipt_id) plan.approved = true; save();
+      document.querySelectorAll('#msgs .show').forEach(s => { const m = cur.msgs[+s.dataset.i]; if (m && m.plan && m.plan.receipt_id === p.receipt_id && !s.classList.contains('ok')) { s.classList.add('ok'); s.insertAdjacentHTML('beforeend', '<span class="okt">معتمدة</span>'); const i = s.dataset.i; s.insertAdjacentHTML('afterend', `<button type="button" class="redl" data-i="${i}" title="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}" aria-label="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Excel</span></button>`); } });   // in place: the chat keeps its scroll position
+    }
+    let ok = true; try { if (window.rimthExportPlan) await window.rimthExportPlan(p, { title: cur && cur.name }); else ok = false; } catch (e) { ok = false; }   // field execution plan workbook (.xlsx) in the UI language
+    actBar(); toast(ok ? (EN() ? 'Plan approved and the Excel file was downloaded' : 'اعتُمدت الخطة وتم تنزيل ملف Excel') : (EN() ? 'Plan approved, but the file could not be downloaded' : 'اعتُمدت الخطة لكن تعذّر تنزيل الملف'));
+  } catch (e) { toast(EN() ? 'Approval failed: the receipt did not pass verification' : 'تعذّر الاعتماد — الإيصال لم يجتز التحقق'); }
+  finally { approvePlan.busy = false; $('#abOk').disabled = false; }
 }
+// Side action bar: shown while an unapproved plan is on the map
+function actBar() {
+  const b = $('#actbar'); if (!b) return; const on = !!(plan && plan.receipt_id && !plan.approved);
+  $('#abOkT').textContent = EN() ? 'Approve' : 'اعتماد'; $('#abX').title = EN() ? 'Cancel and clear this plan' : 'إلغاء ومسح هذه الخطة'; $('#abX').setAttribute('aria-label', $('#abX').title);
+  $('#abT').textContent = EN() ? 'Download the Excel plan' : 'تنزيل خطة Excel'; b.setAttribute('aria-label', EN() ? 'Plan actions' : 'إجراءات الخطة'); b.hidden = !on;
+}
+// Cancel: drop the result from the chat, clear the drawn zone and the plan layers, and get the map ready for a new zone
+function cancelPlan() {
+  const p = plan; if (!p) return;
+  if (cur) { const k = cur.msgs.findIndex(m => m.plan && m.plan.receipt_id === p.receipt_id);
+    if (k >= 0) { const from = k > 0 && cur.msgs[k - 1].role === 'user' ? k - 1 : k; cur.msgs.splice(from, k - from + 1); }
+    if (!cur.msgs.length) { cur.name = 'محادثة جديدة'; cur.titled = 0; cur.titleSrc = null; } save(); }
+  LAB_PENDING.delete(p.receipt_id); showPlan(null);
+  if (zLayer) { zLayer.remove(); zLayer = null; } if (frameLayer) { frameLayer.remove(); frameLayer = null; }
+  renderChat('keep'); if (LAST_TOOL && !mobile()) setTool(LAST_TOOL);
+  toast(EN() ? 'Plan cancelled. Draw a new zone on the map' : 'أُلغيت الخطة. ارسم منطقة جديدة على الخريطة');
+}
+$('#abOk').onclick = () => { if (plan) approvePlan(plan); };
+$('#abX').onclick = cancelPlan;
 
 /* -- Conversations -- */
 let chats = []; try { chats = JSON.parse(localStorage.getItem('rimth.liwa.chats') || '[]'); } catch { }
@@ -740,7 +771,7 @@ function renderChat(scroll) {   // scroll: default = bottom of the chat, 'keep' 
     Orb($('#emptyOrb'), { fixed: true, r: .3 });
     box.querySelector('.sugg').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.dataset.ar || b.textContent); };
   } else box.innerHTML = cur.msgs.map((m, i) => m.role === 'user' ? `<div class="u">${esc(m.content)}</div>` : m.err ? `<div class="a"><div class="errc"><b>لا توجد نتيجة</b>${esc(m.content)}<small>${esc(m.status || '')}</small></div></div>` :
-    `<div class="a">${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show${m.plan.approved ? ' ok' : ''}" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg><span>${m.plan.markers.length} شجرة على الخريطة</span>${m.plan.approved ? '<span class="okt">معتمدة</span>' : ''}</button></div>${m.plan.receipt_id ? `<button type="button" class="approve capr${m.plan.approved ? ' done' : ''}" data-i="${i}">${m.plan.approved ? 'اعتُمدت الفكرة' : 'اعتماد الفكرة'}</button>` : ''}` : ''}${m.plan ? labHTML(m.plan) : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}${m.receipt ? rcptHTML(m.receipt) : ''}</div>`).join('');
+    `<div class="a">${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show${m.plan.approved ? ' ok' : ''}" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg><span>${m.plan.markers.length} شجرة على الخريطة</span>${m.plan.approved ? '<span class="okt">معتمدة</span>' : ''}</button>${m.plan.approved ? `<button type="button" class="redl" data-i="${i}" title="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}" aria-label="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Excel</span></button>` : ''}</div>` : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}${m.receipt ? rcptHTML(m.receipt) : ''}</div>`).join('');
   box.scrollTop = scroll === 'keep' ? keep : box.scrollHeight; renderRecent();
 }
 function opsHTML(p) {
@@ -855,7 +886,7 @@ function soilLine(SO, FL, hasOrn, shadeAr) {   // Soil line in step 2: soil type
   const M = SO.pit_mix, fl = esc(FL ? FL.ar : 'الشجيرات المزهرة');
   return `${esc(tx)}؛ ${nat}. ${M.plots ? `حفر ${fl}: خلط تربة الحفرة ${M.sand_pct}٪ رمل الموقع + ${M.loam_pct}٪ تربة طينية/طميية لحفظ الرطوبة + ${M.compost_pct}٪ سماد عضوي متحلل` : `${fl}: التربة متماسكة وتُزرع مباشرة دون خلط`}.`;
 }
-$('#msgs').addEventListener('click', e => { const ap = e.target.closest('.capr'); if (ap) { approvePlan(cur.msgs[+ap.dataset.i].plan); return; } const b = e.target.closest('.show'); if (b) { showPlan(cur.msgs[+b.dataset.i].plan); if (mobile()) toast('انظر الخريطة بالأعلى'); } });
+$('#msgs').addEventListener('click', e => { const rd = e.target.closest('.redl'); if (rd) { const m = cur.msgs[+rd.dataset.i]; if (m && m.plan && window.rimthExportPlan) { rd.disabled = true; Promise.resolve(window.rimthExportPlan(m.plan, { title: cur && cur.name })).then(() => toast(EN() ? 'Excel file downloaded' : 'تم تنزيل ملف Excel')).catch(() => toast(EN() ? 'Could not download the file' : 'تعذّر تنزيل الملف')).finally(() => { rd.disabled = false; }); } return; } const ap = e.target.closest('.capr'); if (ap) { approvePlan(cur.msgs[+ap.dataset.i].plan); return; } const b = e.target.closest('.show'); if (b) { showPlan(cur.msgs[+b.dataset.i].plan); if (mobile()) toast('انظر الخريطة بالأعلى'); } });
 function renderRecent() {
   const f = $('#find').value.trim(), list = chats.filter(c => !f || c.name.includes(f) || c.msgs.some(m => m.content.includes(f)));
   $('#recent').innerHTML = list.length ? list.map(c => `<button data-id="${c.id}" class="${cur && c.id === cur.id ? 'on' : ''}" title="${esc(c.name)}"><span>${esc(c.name)}</span></button>`).join('') : '<div style="color:var(--faint);padding:8px 14px;font-size:13px">لا توجد محادثات بعد</div>';
@@ -926,29 +957,17 @@ function frameZone(z, place) {   // Framing a named place: draw the zone and fly
 }
 // The study arrives with the receipt-backed report; the language model's verified wording follows a few seconds later and
 // replaces the text of that same card (numbers are unchanged; both versions passed the server's verification gate)
-// Advisory lab section (additive): appended under the verified answer; it never changes the plan, receipt or map
-function labHTML(p) {
-  const en = window.RLANG !== 'ar', L = p.lab;
-  if (!L) return LAB_PENDING.has(p.receipt_id) ? `<div class="lab pend">${en ? 'Simulation lab: testing alternative techniques for this zone in the background...' : 'مختبر المحاكاة يختبر تقنيات بديلة لهذه المنطقة في الخلفية...'}</div>` : '';
-  const pct = v => (v > 0 ? '+' : '') + v + '%', live = L.live || {}, src = (live.sources || []).map(s => s.name + (s.status === 'live' || s.status === 'fresh' ? '' : en ? ' (' + (s.status === 'stale' ? 'cached' : 'unavailable') + ')' : ' (' + (s.status === 'stale' ? 'مخزنة' : 'غير متاحة') + ')')).join(' · ');
-  const item = (x, bad) => `<div class="t"><b>${esc(x.name)}</b><span class="eff${x.effectiveness_vs_standard_pct < 0 ? ' neg' : ''}">${pct(x.effectiveness_vs_standard_pct)} ${en ? 'vs standard' : 'مقابل القياسي'}${x.marginal ? (en ? ' (marginal)' : ' (فرق ضئيل)') : ''}</span>${!bad && x.beats_verified_plan ? `<span class="eff">${en ? 'beats the verified plan' : 'تتفوق على الخطة الموثقة'}</span>` : ''}
-    <div class="n">${en ? 'Survival' : 'البقاء'} ${x.survival_pct}% · ${en ? 'Stabilisation' : 'التثبيت'} ${x.stabilisation_pct}% · ${en ? 'Water' : 'الماء'} ${x.water_m3.toLocaleString('en-US')} m³ — ${esc(x.numbers)}</div><div class="w">${esc(x.why)}</div></div>`;
-  return `<div class="lab"><h5>${en ? 'Evolutionary simulation lab recommendations for this zone' : 'توصيات مختبر المحاكاة التطوري للمنطقة'}</h5>
-    <div class="sub">${en ? `Advisory only: ${L.tested} techniques x ${L.scenarios_per_technique} five-year scenarios on the same species mix, weather conditioned on live data for ${live.lat}, ${live.lon}. The verified plan and its receipt are unchanged.` : `استشاري فقط: ${L.tested} تقنيات × ${L.scenarios_per_technique} سيناريوهات لخمس سنوات على نفس تركيبة الأنواع، بطقس مشروط ببيانات حية للإحداثيات ${live.lat}، ${live.lon}. الخطة الموثقة وإيصالها لم يتغيرا.`}${L.verified_plan ? ` ${en ? 'Verified plan' : 'الخطة الموثقة'}: ${pct(L.verified_plan.effectiveness_vs_standard_pct)} ${en ? 'vs standard' : 'مقابل القياسي'}.` : ''}${L.partial ? (en ? ' (time limit reached; partial results)' : ' (انتهت المهلة؛ نتائج جزئية)') : ''}</div>
-    ${L.context ? `<div class="n">${esc(L.context)}</div>` : ''}${L.top.map(x => item(x)).join('')}${L.not_suitable ? `<div class="t"><b>${en ? 'Least suitable here' : 'الأقل ملاءمة هنا'}:</b> ${item(L.not_suitable, true).replace('<div class="t">', '<div>')}</div>` : ''}
-    <div class="sub" style="margin:8px 0 0">${esc(L.fitness)}. ${en ? 'Sources' : 'المصادر'}: ${esc(src)}</div></div>`;
-}
-const LAB_PENDING = new Set();   // in-memory only, so a reload never shows a stale 'testing' note
+// Simulation lab (advisory): results are kept in the plan state for the Excel export only; nothing is shown in the chat
+const LAB_PENDING = new Set(), LAB_PROM = new Map();   // in-memory only, so a reload never shows a stale 'testing' note
 async function pollLab(id, m, sess) {
   LAB_PENDING.add(m.plan.receipt_id);
   for (let k = 0; k < 120; k++) {
     await new Promise(ok => setTimeout(ok, 1500));
     let r; try { r = await (await fetch('api/job/' + id + '/lab', { cache: 'no-store' })).json(); } catch (e) { continue; }
     if (r.status === 'pending') continue;
-    LAB_PENDING.delete(m.plan.receipt_id); if (r.status === 'ready' && r.lab) m.plan.lab = r.lab; save();
-    if (cur === sess && !busy) renderChat('keep'); return;
+    LAB_PENDING.delete(m.plan.receipt_id); if (r.status === 'ready' && r.lab) m.plan.lab = r.lab; save(); return;
   }
-  LAB_PENDING.delete(m.plan.receipt_id); if (cur === sess && !busy) renderChat('keep');
+  LAB_PENDING.delete(m.plan.receipt_id);
 }
 async function upgradeNarration(id, m, sess) {
   const n0 = m.plan.study && m.plan.study.narration; if (!n0 || n0.source !== 'deterministic') return;
@@ -981,7 +1000,7 @@ async function submit(text, url, body) {
     const m = j.markers ? { role: 'assistant', content: (j.study.narration && j.study.narration.summary) || '', plan: Object.assign(asPlan(j), { shown_ms: Math.round(performance.now() - t0) }) } : { role: 'assistant', content: j.reply, grounded: true, in_model: j.in_model };
     if (j.markers && j.qa) { m.plan.qa_note = j.qa.reply || ''; m.route = j.qa.route; }
     else if (j.simulation_receipt) { m.receipt = j.simulation_receipt; m.route = j.route; }
-    await PC.finish(true); cur.msgs.push(m); out = m; if (m.plan && jid) { upgradeNarration(jid, m, sess); pollLab(jid, m, sess); }
+    await PC.finish(true); cur.msgs.push(m); out = m; if (m.plan && jid) { upgradeNarration(jid, m, sess); LAB_PROM.set(m.plan.receipt_id, pollLab(jid, m, sess)); }
   } catch (e) { PC.finish(false); cur.msgs.push({ role: 'assistant', content: e.message || 'فشل التشغيل', err: 1, status: e.status || 'network_error' }); }
   busy = false; save(); renderChat(out && out.plan ? 'keep' : undefined); if (out && out.plan) showPlan(out.plan);
   if (out && out.plan && sess === cur) { const box = $('#msgs'), last = [...box.querySelectorAll('.a')].pop();   // align the new result's header with the top of the chat
@@ -1038,7 +1057,7 @@ $('#dictBtn').onclick = () => {
 newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
-<script src="export/plan-export.js?v=5"></script>
+<script src="export/plan-export.js?v=9"></script>
 <script src="tour/tour.js?v=8"></script>
 </body>
 </html>

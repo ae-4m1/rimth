@@ -135,14 +135,14 @@ The report has three sections: recommendation, summary cards, and application me
 
 ### Evolutionary simulation lab (advisory)
 
-After the verified answer is delivered, an additive background layer (`advisor.js` plus the `lab` operation in `evaluator.js`) replays alternative planting techniques for the same zone. It appends a final section to the answer, "Evolutionary simulation lab recommendations for this zone". It is advisory only. It never edits the receipt, the verified plan, the map, the execution file or any stored data.
+After the verified answer is delivered, an additive background layer (`advisor.js` plus the `lab` operation in `evaluator.js`) replays alternative planting techniques for the same zone. Nothing is shown in the chat, which keeps the verified answer short: the results are kept in the plan state and exported only in the "Simulation lab" sheet of the Excel execution plan. It is advisory only. It never edits the receipt, the verified plan, the map or any stored data.
 
 - **Live environmental context.** For the zone's own centre coordinates, three open sources are fetched in parallel, each with a hard 4-second timeout and a memory plus on-disk cache:
-  - Open-Meteo 16-day forecast: wind, gusts and direction, temperature, humidity, reference evapotranspiration, rain;
-  - NASA POWER monthly climatology: wind speed and direction, temperature, humidity;
+  - Open-Meteo 16-day forecast, kept day by day: wind, gusts and direction, temperature, humidity, reference evapotranspiration, rain and rain probability;
+  - NASA POWER monthly climatology for all 12 months: mean and highest temperature, humidity, wind speed and direction, rain;
   - ISRIC SoilGrids topsoil texture estimate.
 
-  A failed source falls back to its cached copy or to the engine's local weather record. The section states the status of each source.
+  A failed source falls back to its cached copy or to the engine's local weather record. The export states the status of each source.
 - **How live data reaches the champion.** The generation 8093 network is frozen, so no input neurons were added. The live forecast conditions the weather it already senses: the first 16 days come from the forecast and the rest of the five years from historical analogue years, with drift scaled by the wind-speed ratio. The SoilGrids estimate (250 m resolution) is used in the explanation only, not in the physics.
 - **Ten techniques**, all on the verified plan's species mix so that differences come from the technique, each over 4 five-year scenarios with common random numbers:
   - standard layout (role rows, standard spacing, no windbreaks) and the current verified plan;
@@ -154,14 +154,14 @@ After the verified answer is delivered, an additive background layer (`advisor.j
 - **Output:**
   - the best 2-3 techniques, each with its effectiveness versus the standard layout, the change in each criterion, and whether it beats the verified plan;
   - the least suitable technique;
-  - one line of live data for the zone.
+  - a summary of the live data for the zone.
 
   Differences under 1% are marked as marginal. Explanations are templates filled from the simulated numbers and the live data; no free text is generated.
 - **Guardrails:**
   - the lab starts only after the answer is returned and always yields to user jobs between techniques;
   - at most one lab runs at a time, with a queue limit of 3;
   - each lab has a 25 s compute budget, after which partial results are marked, and an overall 90 s cap;
-  - the client polls `GET /api/job/<id>/lab`.
+  - the client polls `GET /api/job/<id>/lab` in the background; Approve waits up to 15 s for a lab that is still running so the workbook includes it.
 
 ### Guided tour
 
@@ -188,13 +188,30 @@ While a study runs, the chat shows one progress card that is updated in place:
 
 ### Chat panel
 
-- **Approve in the chat:** the map has no floating summary card; every analysis card in the chat carries the full report, the receipt badge (Champion Gen, checksum, receipt link) and its own "Approve idea" button. Approving turns the button into "Idea approved" and the status pill green ("N trees on the map · approved"), in place, so the chat keeps its scroll position.
-- **Field execution plan (Excel):** approving downloads one Excel workbook in the UI language, `Rimth_Execution_Plan_EN_<timestamp>.xlsx` or `Rimth_Execution_Plan_AR_<timestamp>.xlsx`. It is written in the browser by a small dependency-free XLSX writer (`public/export/plan-export.js`), deflate-compressed. Clicking "Idea approved" downloads it again. Three styled sheets:
-  1. **Summary:** title band with the receipt ID, approval time (UAE time) and sector, then grouped sections (study, site conditions, expected results, construction and planting, water and schedule, verification). Contents: zone, area, groundwater depth, salinity, suitability, expected 5-year survival, sand drift and road-sand reduction, palm-frond fence length, soil policy (native species in site sand without mixing), ground preparation, seedling totals, planting windows, irrigation peak, weather window alerts, and the SHA-256 receipt checksum.
-  2. **Irrigation 5 years:** per row and year, litres per seedling per day, row m3/day, watering interval and pulse, and the rain-skip rule (pulse skipped after 10 mm of rain, in the every-two-weeks phase).
-  3. **Seedlings GPS:** every seedling position drawn on the map (ID, row, species, role, latitude, longitude, spacing, daily water, notes), with a filter on every column. On large zones the map draws a display sample per plot, so each row's notes also state the plot's full engine seedling count.
+- **Side approval bar:** the map has no floating summary card. While an unapproved plan is on the map, a compact bar on the right edge of the screen shows a green **Approve** button and a soft red round **X** (on phones it sits above the chat sheet).
+  - **Approve** records the approval (the receipt must pass the gate), downloads the Excel execution plan, hides the bar and shows a short confirmation ("Plan approved and the Excel file was downloaded"). The chat card's status pill turns green ("N trees on the map · approved") in place, so the chat keeps its scroll position.
+  - **X** removes the result and its request from the chat, clears the drawn zone and the plan layers from the map, hides the bar, and re-selects the last drawing tool so a new zone can be drawn straight away.
+  - **Download again:** every approved card shows a small "Excel" download link next to its approved pill. It re-downloads the workbook for that plan without showing the side bar again.
+- **Field execution plan (Excel):** one workbook in the UI language, `Rimth_Execution_Plan_EN_<timestamp>.xlsx` or `Rimth_Execution_Plan_AR_<timestamp>.xlsx`, written in the browser by a small dependency-free XLSX writer (`public/export/plan-export.js`), deflate-compressed. Six print-ready sheets:
+  1. **Summary:** title band with the receipt ID, approval time (UAE time) and sector, then grouped sections (study, site conditions, expected results, construction and planting, water and schedule, simulation lab, verification). Contents: zone, area, groundwater depth, salinity, suitability, expected 5-year survival, sand drift and road-sand reduction, palm-frond fence length, estimated 5-year cost (AED), soil policy, ground preparation, seedling totals, planting windows, irrigation peak, weather window alerts, the best simulation-lab technique, and the SHA-256 receipt checksum.
+  2. **Irrigation & weather schedule:** a dated plan starting on the approval day.
+     - Next 16 days (live forecast for the zone): date and weekday, maximum temperature, wind and gusts, humidity, ET0, rain and rain probability, whether to irrigate, the recommended time, litres per seedling for the pulse, total m3 and m3 per species, and operational notes.
+     - Rest of the year by month (NASA POWER climate normals): highest temperature, mean wind, humidity, monthly rain, irrigation pattern, recommended time, litres per seedling per day, total and per-species m3/day.
+     - Volumes are the engine-verified irrigation ranges (litres per seedling per day by date and row), so totals match the receipt. Pulse days follow the plan's watering interval, and a pulse carries the water of the days since the last one. Seedlings are irrigated only from their species' planting window.
+     - Declared field rules, printed on the sheet: dawn 04:30-06:00 at 40 C or more, 05:00-06:30 from 32 C, otherwise 06:00-08:00; 10 mm of rain replaces a pulse; 5 mm or a 70% chance postpones it to the next dry day; gusts of 45 km/h or more postpone it until after the storm.
+  3. **Emergency plan:** a response matrix for the four crisis types the engine stress-tests (sand storm and strong wind, heat wave and drought, heavy rain and flash flood, high salinity or water outage). For each: early-warning indicator, immediate preventive actions, response during and after the event, materials and equipment, and the zone's current status from the 16-day forecast (for example, dated gust warnings above 45 km/h). The rationing level (30%) matches the engine's outage crisis, and the salinity row ranks the plan's species by the engine's salt-tolerance parameters.
+  4. **Simulation lab:** advisory recommendations: the live weather and site data table, then the verified plan as a reference, the top techniques and the least suitable one, with effectiveness versus the standard layout, 5-year survival, sand stabilisation, water, whether each beats the verified plan, the change per criterion, and the scientific explanation. If the lab was not ready, the sheet says so.
+  5. **Irrigation 5 years:** per row and year, litres per seedling per day, row m3/day, watering interval and pulse, and the rain-skip rule (pulse skipped after 10 mm of rain, in the every-two-weeks phase).
+  6. **Seedlings GPS:** every seedling position drawn on the map (ID, row, species, role, latitude, longitude, spacing, daily water, notes), with a filter on every column. On large zones the map draws a display sample per plot, so each row's notes also state the plot's full engine seedling count.
 
-  Formatting: header rows are frozen, columns are sized to their content, and numbers and coordinates are stored as real numbers (coordinates to 7 decimal places). Arabic workbooks use right-to-left sheets. All values come from the verified study response; English files contain no Arabic text.
+  Formatting:
+  - emerald header rows with bold white text and desert-gold section bands and accent lines;
+  - columns auto-fitted to their content, with long text wrapped and row heights sized to it;
+  - numbers stored as real numbers: percentages as `0.0%`, effectiveness as `+0.0%`, cubic metres and AED as `#,##0`, coordinates to 7 decimal places;
+  - thin borders and zebra-striped rows, with frozen header rows on the long sheets;
+  - ready to print: A4, fit to page width, header rows repeated on each page, page numbers in the footer.
+
+  Arabic workbooks use right-to-left sheets. All plan values come from the verified study response; English files contain no Arabic text.
 - **Hide AI:** a compact yellow pill (#FFBD2E with dark text, "− Hide", tooltip "Hide AI panel") in the top-left of the chat header hides the whole panel, leaving the map unobstructed. A matching "+ Show AI" pill takes the panel's corner until clicked. Map fitting ignores the hidden panel.
 - **Scroll to the new result:** when a study finishes, the chat smoothly scrolls so that the top of the new result card (its "Recommendation" header) sits at the top of the chat, instead of jumping to the bottom.
 
@@ -391,6 +408,7 @@ rimth/
 - [x] Python Parts 1 and 2 (physics and phased planning)
 - [x] Evolutionary simulation lab with live weather, climatology and soil context (advisory)
 - [x] Instant receipt-based report and styled Excel execution plan
+- [x] Side approval bar, dated irrigation and weather schedule, and emergency response plan in the Excel export
 - [ ] **Future work: aesthetic point-cloud pipeline.** Generate 3D tree point clouds per species and growth stage. Use them to train an aesthetic layout objective with NEAT, scoring visual rhythm, canopy continuity and roadside composition. Render the planted corridors in 3D. Not implemented yet.
 - [ ] Faster server verification (the two-core server is the bottleneck in multi-corridor mode)
 - [ ] Calibration against field observations from Liwa plantings

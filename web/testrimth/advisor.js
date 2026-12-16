@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path');
 const CACHE_DIR = path.join(__dirname, 'data', 'live_cache');
 try { fs.mkdirSync(CACHE_DIR, { recursive: true }); } catch (e) { }
 const FETCH_MS = 4000;                       // hard timeout per external source
-const TTL = { forecast: 30 * 60e3, power: 30 * 864e5, soil: 90 * 864e5 };
+const TTL = { forecast2: 30 * 60e3, power2: 30 * 864e5, soil: 90 * 864e5 };
 const MEM = new Map();
 
 // ── Live environmental context (Open-Meteo forecast, NASA POWER climatology, ISRIC SoilGrids) ──
@@ -24,10 +24,10 @@ async function cached(src, lat, lon, load) {
 }
 async function getJSON(url) { const r = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), headers: { 'User-Agent': 'rimth-sandbox/1.0' } }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
 
-const FC_VARS = 'temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,et0_fao_evapotranspiration';
+const FC_VARS = 'temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,et0_fao_evapotranspiration,precipitation_probability_max';
 const loadForecast = (lat, lon) => getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=${FC_VARS}&forecast_days=16&timezone=Asia%2FDubai`)
   .then(j => { const d = j.daily; if (!d || !d.time || d.time.length < 7) throw new Error('forecast empty'); return { daily: d, source: 'Open-Meteo forecast API' }; });
-const loadPower = (lat, lon) => getJSON(`https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=T2M,RH2M,WS10M,WD10M&community=AG&longitude=${lon}&latitude=${lat}&format=JSON`)
+const loadPower = (lat, lon) => getJSON(`https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=T2M,T2M_MAX,RH2M,WS10M,WD10M,PRECTOTCORR&community=AG&longitude=${lon}&latitude=${lat}&format=JSON`)
   .then(j => { const p = j.properties && j.properties.parameter; if (!p || !p.WS10M) throw new Error('power empty'); return { p, source: 'NASA POWER climatology (MERRA-2)' }; });
 const loadSoil = (lat, lon) => getJSON(`https://rest.isric.org/soilgrids/v2.0/properties/query?lon=${lon}&lat=${lat}&property=sand&property=clay&property=soc&depth=0-5cm&value=mean`)
   .then(j => { const o = {}; for (const L of (j.properties && j.properties.layers) || []) { const v = L.depths && L.depths[0] && L.depths[0].values && L.depths[0].values.mean; if (v != null) o[L.name] = v / ((L.unit_measure && L.unit_measure.d_factor) || 1); }
@@ -40,15 +40,19 @@ function circMean(deg) { let x = 0, y = 0, n = 0; for (const d of deg) if (typeo
 // All three sources in parallel; the call never takes longer than FETCH_MS plus local work, and always resolves.
 async function liveContext(lat, lon) {
   const la = Math.round(lat * 100) / 100, lo = Math.round(lon * 100) / 100;
-  const [F, P, S] = await Promise.all([cached('forecast', la, lo, () => loadForecast(la, lo)), cached('power', la, lo, () => loadPower(la, lo)), cached('soil', la, lo, () => loadSoil(la, lo))]);
+  const [F, P, S] = await Promise.all([cached('forecast2', la, lo, () => loadForecast(la, lo)), cached('power2', la, lo, () => loadPower(la, lo)), cached('soil', la, lo, () => loadSoil(la, lo))]);
   const ctx = { lat: la, lon: lo, sources: [] };
   if (F.daily) { const d = F.daily; ctx.fc = Object.assign({}, d);
     ctx.wind_kmh_max = r1(avg(d.wind_speed_10m_max)); ctx.gust_kmh_max = r1(Math.max(...d.wind_gusts_10m_max.filter(x => x != null))); ctx.wind_dir_deg = Math.round(circMean(d.wind_direction_10m_dominant));
     ctx.tmax_c = r1(avg(d.temperature_2m_max)); ctx.rh_pct = Math.round(avg(d.relative_humidity_2m_mean)); ctx.et0_mm = r1(avg(d.et0_fao_evapotranspiration)); ctx.rain_mm = r1(d.precipitation_sum.reduce((s, x) => s + (x || 0), 0));
-    ctx.days = d.time.length; ctx.sources.push({ name: F.source, status: F.cache }); }
+    ctx.days = d.time.length; ctx.sources.push({ name: F.source, status: F.cache });
+    const pr = d.precipitation_probability_max || [];
+    ctx.daily = d.time.map((tm, i) => ({ date: tm, tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], rh: d.relative_humidity_2m_mean[i], wind_kmh: d.wind_speed_10m_max[i], gust_kmh: d.wind_gusts_10m_max[i],
+      dir_deg: d.wind_direction_10m_dominant[i], et0_mm: d.et0_fao_evapotranspiration[i], rain_mm: d.precipitation_sum[i], rain_prob_pct: pr[i] != null ? pr[i] : null })); }
   else ctx.sources.push({ name: 'Open-Meteo forecast API', status: 'unavailable' });
   if (P.p) { const m = MON[new Date(Date.now() + 4 * 3600e3).getUTCMonth()], p = P.p;
     ctx.season = { month: m, t2m_c: r1(p.T2M[m]), rh_pct: Math.round(p.RH2M[m]), ws_ms: r1(p.WS10M[m]), wd_deg: Math.round(p.WD10M[m]), ws_ms_annual: r1(p.WS10M.ANN), wd_deg_annual: Math.round(p.WD10M.ANN) };
+    ctx.climate = MON.map((k, i) => ({ month: i + 1, t2m_c: r1(p.T2M[k]), tmax_c: p.T2M_MAX ? r1(p.T2M_MAX[k]) : null, rh_pct: Math.round(p.RH2M[k]), ws_ms: r1(p.WS10M[k]), wd_deg: Math.round(p.WD10M[k]), rain_mm_day: p.PRECTOTCORR ? r1(p.PRECTOTCORR[k]) : null }));
     ctx.sources.push({ name: P.source, status: P.cache }); }
   else ctx.sources.push({ name: 'NASA POWER climatology', status: 'unavailable' });
   if (S.soil) { ctx.soil = { sand_pct: Math.round(S.soil.sand), clay_pct: Math.round(S.soil.clay), soc_gkg: r1(S.soil.soc) }; ctx.sources.push({ name: S.source, status: S.cache }); }
@@ -150,7 +154,7 @@ function report(res, ctx, rc, L, ms, partial) {
   return { version: 1, lang: L, advisory_only: true, partial: !!partial, runtime_ms: ms, scenarios_per_technique: std.a.n, horizon_years: 5, tested: res.length,
     fitness: L === 'ar' ? 'اللياقة = 40٪ تثبيت الرمل + 40٪ بقاء الشتلات 5 سنوات + 20٪ كفاءة الماء (شتلات حية لكل م³)، وكل معيار منسوب إلى التوزيع القياسي' : 'Fitness = 40% sand stabilisation + 40% five-year seedling survival + 20% water efficiency (living seedlings per m3), each relative to the standard layout',
     verified_plan: rec ? { effectiveness_vs_standard_pct: Math.round(1000 * (rec.score / s0 - 1)) / 10, survival_pct: r1(100 * rec.a.surv), stabilisation_pct: r1(100 * rec.a.stab) } : null,
-    context: contextLine(ctx, rc, L), top, not_suitable: worst, live: { lat: ctx.lat, lon: ctx.lon, wind_kmh_max: ctx.wind_kmh_max ?? null, gust_kmh_max: ctx.gust_kmh_max ?? null, wind_dir_deg: ctx.wind_dir_deg ?? null, tmax_c: ctx.tmax_c ?? null, rh_pct: ctx.rh_pct ?? null, et0_mm: ctx.et0_mm ?? null, season: ctx.season || null, soil: ctx.soil || null, sources: ctx.sources },
+    context: contextLine(ctx, rc, L), top, not_suitable: worst, live: { lat: ctx.lat, lon: ctx.lon, wind_kmh_max: ctx.wind_kmh_max ?? null, gust_kmh_max: ctx.gust_kmh_max ?? null, wind_dir_deg: ctx.wind_dir_deg ?? null, tmax_c: ctx.tmax_c ?? null, rh_pct: ctx.rh_pct ?? null, et0_mm: ctx.et0_mm ?? null, rain_mm: ctx.rain_mm ?? null, season: ctx.season || null, daily: ctx.daily || null, climate: ctx.climate || null, soil: ctx.soil || null, sources: ctx.sources },
     receipt_id: String(rc.checksum || '').slice(0, 16) };
 }
 
