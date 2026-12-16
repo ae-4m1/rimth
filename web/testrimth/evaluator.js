@@ -878,7 +878,7 @@ const PLOT_R = Math.sqrt(2500 / Math.PI);   // A disc with the same area as the 
 // Actionable corridor: the headline is measured only on exposed segments that lie within ROAD_PLAN_M downwind of a planted
 // plot or fence (plot edge), so distant roads the plan never reaches do not dilute it. Replicated dune belts shelter the road
 // with the stability of the representative plot the engine simulated for their stratum (extra = [[lat, lon, repIdx], ...]).
-const ROAD_BUF_M = 400, ROAD_CORR_MIN_M = 50, ROAD_TARGET_SHARE = 0.5, ROAD_PLAN_M = 200;
+const ROAD_BUF_M = 400, ROAD_CORR_MIN_M = 50, ROAD_TARGET_SHARE = 0.5, ROAD_PLAN_M = 450;   // the engine's shelter kernel still acts at ~420 m (Mzaira'a road strip)
 function roadDrift(env, geo, runs, extra, planted) {
   const S = (geo && geo.road_samples) || []; if (!S.length || !runs || !runs.length) return null;
   const T = (grid.wind && grid.wind.T) || { x: 0.41, y: -0.91 }, tn = Math.hypot(T.x, T.y), tx = T.x / tn, ty = T.y / tn, SM = E.SHELTER_M || 2500, SX = E.SHELTER_MAX || 0.7;

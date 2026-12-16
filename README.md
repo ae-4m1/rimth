@@ -88,9 +88,9 @@ The system then frames the zone, runs the pipeline and returns a verified plan.
   - Only exposed road can be sheltered by the plan.
 - **No roads in range:** when no road is exposed, no percentage is computed. The tile reads "No roads in range" in a neutral colour, the details and the Excel summary say so, and the plan is judged only on dune stabilisation and seedling survival. No road gap appears in the alert.
 - **Actionable road corridor:**
-  - The headline reduction is measured only on exposed segments within 200 m downwind of a planted plot or fence (from the plot edge). Exposed road farther away does not dilute the figure.
+  - The headline reduction is measured only on exposed segments within 450 m downwind of a planted plot or fence (from the plot edge), the range at which the engine's shelter kernel still acts. Exposed road farther away does not dilute the figure.
   - It compares the sand reaching that covered road with and without the plan, cumulative over 5 years.
-  - The covered and exposed lengths are reported together ("8.7 km protected out of 23.8 km exposed") in the details and in the Excel summary sheet. The all-exposed and all-roads values stay in the receipt for transparency.
+  - The covered and exposed lengths are reported together ("18.6 km protected out of 23.8 km exposed") in the details and in the Excel summary sheet. The all-exposed and all-roads values stay in the receipt for transparency.
   - When exposed road exists but none lies within the plan's reach, the tile reads "No road within plan reach" in a neutral colour, with the exposed length, and the plan is judged on dunes and survival.
 - **Replicated dune belts shelter roads:**
   - In dune-belt zones the engine simulates one representative plot per stratum and replicates it to the other belts.

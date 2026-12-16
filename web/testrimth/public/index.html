@@ -1112,7 +1112,7 @@ function studyHTML(p) {
   const r0 = D.reasons && D.reasons[0] ? esc(D.reasons[0]).replace(/\d{4}-\d{2}-\d{2}/g, x => dt(x)) : '';
   const al = D.code === 'no' ? { c: 'no', b: esc(verdict), s: r0 }
     : !anyPass && missCore ? { c: '', b: T2('أفضل خيار متاح — لم يحقق كل الأهداف', 'Best available option: not every target was met'),
-        s: (miss.length ? T2('الفجوة: ', 'Gap: ') + miss.join(T2('، ', ', ')) + '. ' : '') + (roadOnP ? T2('نصيحة: ركّز المنطقة على الطريق المهدد أو الكثبان النشطة، وراجع ورقة «مختبر المحاكاة» في ملف Excel لتقنيات بديلة.', 'Tip: focus the zone on the threatened road or the active dunes, and check the Simulation lab sheet in the Excel file for alternative techniques.') : RP && RP.status === 'out_of_reach' ? T2('نصيحة: الطريق المعرّض أبعد من 200 م عن الشتلات والمصدات، فمدّ المنطقة نحو الطريق أعلى الريح منه، وراجع ورقة «مختبر المحاكاة» في ملف Excel لتقنيات بديلة.', 'Tip: the exposed road lies more than 200 m from the seedlings and fences, so extend the zone toward the road on its upwind side, and check the Simulation lab sheet in the Excel file for alternative techniques.')
+        s: (miss.length ? T2('الفجوة: ', 'Gap: ') + miss.join(T2('، ', ', ')) + '. ' : '') + (roadOnP ? T2('نصيحة: ركّز المنطقة على الطريق المهدد أو الكثبان النشطة، وراجع ورقة «مختبر المحاكاة» في ملف Excel لتقنيات بديلة.', 'Tip: focus the zone on the threatened road or the active dunes, and check the Simulation lab sheet in the Excel file for alternative techniques.') : RP && RP.status === 'out_of_reach' ? T2(`نصيحة: الطريق المعرّض أبعد من ${num(RP.plan_reach_m)} م عن الشتلات والمصدات، فمدّ المنطقة نحو الطريق أعلى الريح منه، وراجع ورقة «مختبر المحاكاة» في ملف Excel لتقنيات بديلة.`, `Tip: the exposed road lies more than ${RP.plan_reach_m} m from the seedlings and fences, so extend the zone toward the road on its upwind side, and check the Simulation lab sheet in the Excel file for alternative techniques.'`)
         : T2('نصيحة: لا طرق في النطاق، فركّز المنطقة على الكثبان النشطة، وراجع ورقة «مختبر المحاكاة» في ملف Excel لتقنيات بديلة.', 'Tip: there are no roads in range, so focus the zone on the active dunes, and check the Simulation lab sheet in the Excel file for alternative techniques.')) }
     : cond ? { c: '', b: T2('توصية بشروط', 'Recommended with conditions'), s: r0 }
     : { c: 'ok', b: T2('حققت الخطة كل الأهداف', 'The plan meets every target'), s: r0 };
@@ -1379,7 +1379,7 @@ stages(-1); renderLegend(); sheet('peek');
 newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
-<script src="export/plan-export.js?v=11"></script>
+<script src="export/plan-export.js?v=12"></script>
 <script src="tour/tour.js?v=10"></script>
 </body>
 </html>
