@@ -878,7 +878,8 @@ const PLOT_R = Math.sqrt(2500 / Math.PI);   // A disc with the same area as the 
 // Actionable corridor: the headline is measured only on exposed segments that lie within ROAD_PLAN_M downwind of a planted
 // plot or fence (plot edge), so distant roads the plan never reaches do not dilute it. Replicated dune belts shelter the road
 // with the stability of the representative plot the engine simulated for their stratum (extra = [[lat, lon, repIdx], ...]).
-const ROAD_BUF_M = 400, ROAD_CORR_MIN_M = 50, ROAD_TARGET_SHARE = 0.5, ROAD_PLAN_M = 450;   // the engine's shelter kernel still acts at ~420 m (Mzaira'a road strip)
+const ROAD_BUF_M = 400, ROAD_CORR_MIN_M = 50, ROAD_TARGET_SHARE = 0.5, ROAD_PLAN_M = 450, ROAD_MIN_COVER_M = 250;   // below 250 m of covered road no percentage is shown (a sliver is not a corridor);
+// the 450 m reach is the range at which the engine's shelter kernel still acts
 function roadDrift(env, geo, runs, extra, planted) {
   const S = (geo && geo.road_samples) || []; if (!S.length || !runs || !runs.length) return null;
   const T = (grid.wind && grid.wind.T) || { x: 0.41, y: -0.91 }, tn = Math.hypot(T.x, T.y), tx = T.x / tn, ty = T.y / tn, SM = E.SHELTER_M || 2500, SX = E.SHELTER_MAX || 0.7;
@@ -901,14 +902,14 @@ function roadDrift(env, geo, runs, extra, planted) {
     let B = 0, I = 0, XB = 0, XI = 0; for (const a of snaps) { const [b, ii, xb, xi] = pass(a, (p, inc, k) => { const o = byR.get(nm(p.ri)), w = p.len / runs.length / snaps.length; o.inc += inc * w; if (CV[k]) o.einc += inc * w; }); B += b; I += ii; XB += xb; XI += xi; }
     perRun.push(B > 0 ? 100 * (1 - I / B) : 0); perRunX.push(XB > 0 ? 100 * (1 - XI / XB) : 0); XBt += XB; XIt += XI; }
   const L = [...byR.values()], Bt = L.reduce((a, o) => a + o.b, 0), It = L.reduce((a, o) => a + o.inc, 0), mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
-  const exL = Math.round(L.reduce((a, o) => a + o.ex, 0)), cvL = Math.round(L.reduce((a, o) => a + o.cv, 0)), applies = cvL > 0, srt = (applies ? perRunX : perRun).slice().sort((a, b) => a - b);
+  const exL = Math.round(L.reduce((a, o) => a + o.ex, 0)), cvL = Math.round(L.reduce((a, o) => a + o.cv, 0)), applies = cvL >= ROAD_MIN_COVER_M, srt = (applies ? perRunX : perRun).slice().sort((a, b) => a - b);
   const exRed = EB > 0 ? r1(100 * (1 - EI / EB)) : null;
   const pot = applies ? (() => { const [, , xb, xi] = pass(new Float64Array(nS0).fill(1)); return xb > 0 ? r1(100 * (1 - xi / xb)) : 0; })() : null;   // geometric potential of this layout on the exposed road
   const red = applies ? (XBt > 0 ? r1(100 * (1 - XIt / XBt)) : 0) : null, target = applies ? r1(ROAD_TARGET_SHARE * pot) : null;
   return { method: 'عيّنات كل 25 م على الطرق داخل المنطقة وأسفل الريح منها حتى 150 م؛ مؤشر انجراف المحرك (Fryberger، وليس Bagnold) قبل الخطة وبعدها بنواة حماية المحرك؛ الخفض تراكمي على 5 سنوات من ثبات كل قطعة في نهاية كل سنة محاكاة (منها المصدات في أول سنتين)، مع حالة نهاية السنة الخامسة وسقف حماية المحرك',
     scenarios: runs.length, samples: S.length, road_length_m: Math.round(L.reduce((a, o) => a + o.L, 0)), threatened_length_m: Math.round(L.reduce((a, o) => a + o.thr, 0)), active_sand_threshold: E.STAB_T,
-    buffer_m: ROAD_BUF_M, corridor_min_m: ROAD_CORR_MIN_M, exposed_length_m: exL, plan_reach_m: ROAD_PLAN_M, covered_length_m: cvL, exposed_reduction_pct: exRed, replicated_shelters: XR.length, applies, status: applies ? 'covered' : exL > 0 ? 'out_of_reach' : 'not_exposed',
-    coverage_rule: `The headline reduction is measured on exposed road segments within ${ROAD_PLAN_M} m downwind of a planted plot or fence (plot edge); the rest of the exposed road is reported as length only.`,
+    buffer_m: ROAD_BUF_M, corridor_min_m: ROAD_CORR_MIN_M, exposed_length_m: exL, plan_reach_m: ROAD_PLAN_M, min_covered_m: ROAD_MIN_COVER_M, covered_length_m: cvL, exposed_reduction_pct: exRed, replicated_shelters: XR.length, applies, status: applies ? 'covered' : exL > 0 ? 'out_of_reach' : 'not_exposed',
+    coverage_rule: `The headline reduction is measured on exposed road segments within ${ROAD_PLAN_M} m downwind of a planted plot or fence (plot edge); the rest of the exposed road is reported as length only. Below ${ROAD_MIN_COVER_M} m of covered road no percentage is given.`,
     exposure_rule: `Roads inside the zone or up to ${ROAD_BUF_M} m downwind of it. A road segment is exposed when its baseline drift is at or above the active-sand threshold and at least ${ROAD_CORR_MIN_M} m of the zone lies in its upwind corridor (within ${ROAD_BUF_M} m). The reduction is measured on the exposed segments inside the plan's reach.`,
     potential_reduction_pct: pot, target_pct: target, target_rule: `${Math.round(ROAD_TARGET_SHARE * 100)}% of the reduction this layout would give on the covered road if every plot were fully stabilised`, meets_target: applies ? red >= target : null,
     all_roads_reduction_pct: Bt > 0 ? r1(100 * (1 - It / Bt)) : 0,

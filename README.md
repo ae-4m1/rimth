@@ -91,7 +91,8 @@ The system then frames the zone, runs the pipeline and returns a verified plan.
   - The headline reduction is measured only on exposed segments within 450 m downwind of a planted plot or fence (from the plot edge), the range at which the engine's shelter kernel still acts. Exposed road farther away does not dilute the figure.
   - It compares the sand reaching that covered road with and without the plan, cumulative over 5 years.
   - The covered and exposed lengths are reported together ("18.6 km protected out of 23.8 km exposed") in the details and in the Excel summary sheet. The all-exposed and all-roads values stay in the receipt for transparency.
-  - When exposed road exists but none lies within the plan's reach, the tile reads "No road within plan reach" in a neutral colour, with the exposed length, and the plan is judged on dunes and survival.
+  - A percentage is shown only when at least 250 m of exposed road lies within the plan's reach; a shorter sliver is not treated as a protected corridor.
+  - Otherwise the tile reads "No road within plan reach" in a neutral colour, with the exposed length, any covered metres, and a prompt to extend the drawn zone toward the road on its upwind side. The Excel summary sheet says the same, and the plan is judged on dunes and survival.
 - **Replicated dune belts shelter roads:**
   - In dune-belt zones the engine simulates one representative plot per stratum and replicates it to the other belts.
   - Each replicated belt now shelters the road with its representative's yearly stability. Earlier, only the simulated plots were counted, which understated road protection in large belt zones.
