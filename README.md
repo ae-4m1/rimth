@@ -4,6 +4,8 @@
 
 > **Status: research prototype.** Scope is restricted to the Liwa / Mzaira'a sector (a 16 x 16 km grid at 100 m resolution).
 > All parameter values are model calibrations and literature estimates, not field measurements. Results are exploratory.
+>
+> Last updated: 2026-12-16.
 
 ---
 
