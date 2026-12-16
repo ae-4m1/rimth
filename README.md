@@ -163,14 +163,34 @@ After the verified answer is delivered, an additive background layer (`advisor.j
   - each lab has a 25 s compute budget, after which partial results are marked, and an overall 90 s cap;
   - the client polls `GET /api/job/<id>/lab` in the background; Approve waits up to 15 s for a lab that is still running so the workbook includes it.
 
+### Interface: Desert Liquid Glass
+
+The dashboard is a full-screen live satellite map with warm amber glass surfaces floating over it (`backdrop-filter: blur(20px) saturate(140%)`, `rgba(48, 36, 20, 0.72)` panels with a `rgba(235, 200, 130, 0.22)` glass rim and soft shadows, so text stays readable over the Liwa imagery). Accents: desert gold `#E5C17B` for active buttons and headings, turquoise `#4FD1C5` for success states and the study-zone outline, coral `#E07A5F` for warnings and exposed rows. Text uses IBM Plex Sans Arabic; numbers and percentages are isolated left-to-right (`89.8%`, `10.2 m³/day`). The layout mirrors with the language: the panel sits on the right in Arabic and on the left in English. Only the front end changed; the API routes, the engine and the Excel export logic are untouched.
+
+- **Top bar, three floating capsules:**
+  - identity: the round gold Rimth logo (it also opens the tour) and the active sector pill ("Liwa · Mzaira'a");
+  - live weather: today's maximum temperature, wind speed with a direction arrow, and gusts from the live forecast, plus a small GPU-worker status dot;
+  - controls: "How it works?" (tour), the language switch (EN / AR) and the account menu (saved chats and theme).
+- **Chat and result panel:** a floating glass card (24 px corners) with the study title and a `+` button for a new study, then a four-stage progress strip (Check, Simulate, Verify, Result) driven by the backend job stages. A result card shows:
+  - a smart alert framed in gold (or turquoise when every target is met, coral when the plan is not recommended) with the gap to each missed target and an improvement tip;
+  - the recommendation title with one summary line (seedlings, spacing, fence length, soil);
+  - a 3x2 metric grid: 5-year survival with the worst-10% value, road protection with its target status, crest coverage with stabilising belts, cost in million AED over 5 years, water in m3/day with the peak month, and area in hectares with the zone shape;
+  - segmented tabs for the details: Planting (species, counts, spacing and planting windows), Irrigation, Soil, and Receipt (the verified receipt badge and all technical details).
+- **Action row inside the panel:** a large glossy gold **Approve plan** button, an **Excel** button (enabled after approval, for downloading again) and a coral **X**, with the text input ("Ask about the plan or request a change...") and the dictation microphone directly below.
+- **Map overlays:** the drawing toolbar floats at the bottom centre of the map (Free polygon in active gold, Circle, Square, Hexagon); the map key card sits in the opposite bottom corner (species in the plan, existing tree cover, the dashed turquoise study zone, fences on exposed rows, protected roads, rejected points, and an "All species" toggle); zoom, full screen, fit and planted-sites buttons form a vertical capsule in the top corner. On the map the study zone is a dashed turquoise line, seedlings are species-coloured dots with a white rim, and a small glass label above each group shows its name, species, seedling count and spacing.
+- **Mobile:** a compact top bar (menu, "Rimth · Liwa · Mzaira'a · 31°", gold logo), zoom buttons on one side and a round gold drawing button on the other that opens the zone tools. The panel becomes a draggable bottom sheet: collapsed, it shows the recommendation, a one-line alert and the three key metrics (survival, road, cost) with "Swipe up for details"; expanded, it shows everything. A fixed bottom row holds the wide gold Approve button, a round download button and a round chat button.
+
 ### Guided tour
 
-An `Info` button next to the brand opens a five-step spotlight walkthrough (`public/tour/tour.js`). The tour also opens by itself on every new visit (once per browser tab, so reloading or switching the language does not restart it). Clicking outside the tour card or pressing Esc closes it; the steps have no Skip button. The steps cover:
+A "How it works?" button in the top control capsule (or the gold logo) opens an eight-step spotlight walkthrough (`public/tour/tour.js`) that explains both the interface and how the system works. The tour also opens by itself on every new visit (once per browser tab, so reloading or switching the language does not restart it). Clicking outside the tour card or pressing Esc closes it; the steps have no Skip button. The steps cover:
 1. the Liwa - Mzaira'a digital twin map and its data (Copernicus 30 m DEM, Sentinel-2 vegetation mask, OpenStreetMap roads, 1,825-day simulation);
-2. the chat input and zone drawing tools;
-3. the NEAT generation 8093 + RTX 5060 telemetry bar, with server CPU fallback;
-4. the three-section engineering report;
-5. the verification gate and SHA-256 receipt.
+2. drawing a zone with the floating tools, or asking in the chat;
+3. the live weather capsule and how the 16-day forecast drives the simulation, planting windows and irrigation timing;
+4. the neural network at work: the four-stage strip, the frozen NEAT generation 8093 champion, RTX 5060 screening of species and layout combinations across scenarios, and the server re-run in the exact Liwa physics engine (Fryberger drift index), with server CPU fallback;
+5. the result panel: smart alert, recommendation, six metrics and detail tabs;
+6. seedlings and layers on the map, with the map key;
+7. the verification gate and SHA-256 receipt (the Receipt tab);
+8. approving the plan and the six-sheet Excel workbook.
 
 The tour text is written in English and Arabic and follows the language toggle. On the last step, the "Run the sample" button (in place of Finish) closes the tour, flies the map to a fixed dune-belt polygon and draws it with the normal dashed zone outline. It then runs the polygon as a free-polygon study in the active UI language. The polygon is the belt between Mahdar Wafd (west) and Merwan (north), southwest of Mzaira'a, bounded by the desert road loop. Its 22 vertices are copied from a successful free-polygon run on 2026-12-13 (receipt 5e770072c80a7772).
 
@@ -188,10 +208,11 @@ While a study runs, the chat shows one progress card that is updated in place:
 
 ### Chat panel
 
-- **Side approval bar:** the map has no floating summary card. While an unapproved plan is on the map, a compact bar on the right edge of the screen shows a green **Approve** button and a soft red round **X** (on phones it sits above the chat sheet).
-  - **Approve** records the approval (the receipt must pass the gate), downloads the Excel execution plan, hides the bar and shows a short confirmation ("Plan approved and the Excel file was downloaded"). The chat card's status pill turns green ("N trees on the map · approved") in place, so the chat keeps its scroll position.
-  - **X** removes the result and its request from the chat, clears the drawn zone and the plan layers from the map, hides the bar, and re-selects the last drawing tool so a new zone can be drawn straight away.
-  - **Download again:** every approved card shows a small "Excel" download link next to its approved pill. It re-downloads the workbook for that plan without showing the side bar again.
+- **Approval:** the action row inside the panel appears while a plan is on the map.
+  - **Approve plan** records the approval (the receipt must pass the gate), downloads the Excel execution plan and shows a short confirmation ("Plan approved and the Excel file was downloaded"). The button then reads "Plan approved", and the chat card's status pill turns green in place, so the chat keeps its scroll position.
+  - **Excel** downloads the approved plan's workbook again.
+  - **X** removes the result and its request from the chat, clears the drawn zone and the plan layers from the map, and re-selects the last drawing tool so a new zone can be drawn straight away.
+  - **Download again:** every approved card in the chat history also shows a small "Excel" download link next to its approved pill.
 - **Field execution plan (Excel):** one workbook in the UI language, `Rimth_Execution_Plan_EN_<timestamp>.xlsx` or `Rimth_Execution_Plan_AR_<timestamp>.xlsx`, written in the browser by a small dependency-free XLSX writer (`public/export/plan-export.js`), deflate-compressed. Six print-ready sheets:
   1. **Summary:** title band with the receipt ID, approval time (UAE time) and sector, then grouped sections (study, site conditions, expected results, construction and planting, water and schedule, simulation lab, verification). Contents: zone, area, groundwater depth, salinity, suitability, expected 5-year survival, sand drift and road-sand reduction, palm-frond fence length, estimated 5-year cost (AED), soil policy, ground preparation, seedling totals, planting windows, irrigation peak, weather window alerts, the best simulation-lab technique, and the SHA-256 receipt checksum.
   2. **Irrigation & weather schedule:** a dated plan starting on the approval day.
@@ -212,8 +233,8 @@ While a study runs, the chat shows one progress card that is updated in place:
   - ready to print: A4, fit to page width, header rows repeated on each page, page numbers in the footer.
 
   Arabic workbooks use right-to-left sheets. All plan values come from the verified study response; English files contain no Arabic text.
-- **Hide AI:** a compact yellow pill (#FFBD2E with dark text, "− Hide", tooltip "Hide AI panel") in the top-left of the chat header hides the whole panel, leaving the map unobstructed. A matching "+ Show AI" pill takes the panel's corner until clicked. Map fitting ignores the hidden panel.
-- **Scroll to the new result:** when a study finishes, the chat smoothly scrolls so that the top of the new result card (its "Recommendation" header) sits at the top of the chat, instead of jumping to the bottom.
+- **Scroll to the new result:** when a study finishes, the chat smoothly scrolls so that the top of the new result card (its smart alert) sits at the top of the chat, instead of jumping to the bottom.
+- **Hide AI:** a compact gold pill ("− Hide", tooltip "Hide AI panel") in the chat header hides the whole panel, leaving the map unobstructed. A matching "+ Show AI" pill takes the panel's corner until clicked. Map fitting ignores the hidden panel.
 
 ### Language
 
@@ -409,6 +430,7 @@ rimth/
 - [x] Evolutionary simulation lab with live weather, climatology and soil context (advisory)
 - [x] Instant receipt-based report and styled Excel execution plan
 - [x] Side approval bar, dated irrigation and weather schedule, and emergency response plan in the Excel export
+- [x] Desert Liquid Glass interface (desktop and mobile bottom sheet) and an eight-step how-it-works tour
 - [ ] **Future work: aesthetic point-cloud pipeline.** Generate 3D tree point clouds per species and growth stage. Use them to train an aesthetic layout objective with NEAT, scoring visual rhythm, canopy continuity and roadside composition. Render the planted corridors in 3D. Not implemented yet.
 - [ ] Faster server verification (the two-core server is the bottleneck in multi-corridor mode)
 - [ ] Calibration against field observations from Liwa plantings

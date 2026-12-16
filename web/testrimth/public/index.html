@@ -8,7 +8,7 @@
 <link rel="icon" href="brand/favicon.ico?v=2" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png?v=2">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png?v=2">
-<meta name="theme-color" content="#0A0E13">
+<meta name="theme-color" content="#2A1F12">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/leaflet.css">
@@ -216,14 +216,6 @@ body.aihid #showAI{display:inline-flex}
 .leaflet-tooltip.gt::before{display:none}
 .gt b{font-size:14px}
 .gt em{display:block;color:var(--mute);font-style:normal;font-size:11.5px;direction:ltr;text-align:right}
-#actbar{position:fixed;z-index:30;right:var(--gap);top:50%;transform:translate(0,-50%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;border-radius:26px;transition:opacity .25s,transform .25s}
-#actbar[hidden]{display:flex!important;opacity:0;pointer-events:none;transform:translate(16px,-50%)}
-#actbar .ab-ok{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:74px;padding:12px 10px;border:0;border-radius:18px;background:linear-gradient(180deg,#2FAE86,#1F7A63);color:#fff;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(31,122,99,.35)}
-#actbar .ab-ok:hover{filter:brightness(1.08)}#actbar .ab-ok svg{width:20px;height:20px}
-#actbar .ab-x{width:40px;height:40px;border-radius:50%;border:1px solid rgba(224,108,108,.45);background:rgba(224,108,108,.16);color:#E06C6C;font:500 20px/1 Inter,system-ui,sans-serif;cursor:pointer;display:grid;place-items:center}
-#actbar .ab-x:hover{background:rgba(224,108,108,.28)}body.light #actbar .ab-x{color:#B84545}
-#actbar .ab-t{font-size:10.5px;color:var(--mute);max-width:84px;text-align:center;line-height:1.3}
-@media (max-width:760px){#actbar{top:auto;bottom:calc(56vh + var(--gap)*2);transform:none;flex-direction:row;padding:8px}#actbar[hidden]{transform:translateY(10px)}#actbar .ab-ok{flex-direction:row;min-width:0;padding:10px 14px}#actbar .ab-t{display:none}}
 .toast{position:fixed;z-index:40;left:50%;top:calc(var(--hdr) + 30px);transform:translateX(-50%);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.3s;pointer-events:none}
 .toast.on{opacity:1}
 
@@ -442,25 +434,267 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 .inbar .micisle svg{width:20px;height:20px}
 .inbar{gap:10px}
 .inp{padding-inline-start:18px}
+
+/* ── Desert Liquid Glass: warm amber glass over the live satellite map ── */
+:root{
+  --sand:rgba(48,36,20,.72);--sand-deep:rgba(40,30,16,.80);--rim:rgba(235,200,130,.22);--rim-hi:rgba(235,200,130,.42);
+  --gold:#E5C17B;--gold-d:#C99A4A;--turq:#4FD1C5;--coral:#E07A5F;
+  --ink:#F7EDDC;--mute:#CDBB9C;--faint:#9E8C70;
+  --mint:#4FD1C5;--cyan:#4FD1C5;--teal:#3BB3A8;
+  --grad:linear-gradient(135deg,#F6DEA4 0%,#E5C17B 52%,#C99A4A 100%);
+  --active:rgba(229,193,123,.16);--active-edge:rgba(229,193,123,.58);
+  --blur:blur(20px) saturate(140%);
+  --og-blur:blur(20px) saturate(140%);--og-tint:var(--sand);--og-tint-deep:rgba(44,33,18,.78);--og-card:rgba(255,232,190,.06);
+  --og-sheen:linear-gradient(125deg,rgba(255,236,200,.10) 0%,rgba(255,236,200,0) 42%);
+  --og-rim:linear-gradient(135deg,rgba(245,214,150,.45) 0%,rgba(235,200,130,.12) 45%,rgba(235,200,130,.05) 75%,rgba(245,214,150,.26) 100%);
+  --og-rim-hi:linear-gradient(135deg,rgba(250,222,160,.7) 0%,rgba(235,200,130,.2) 45%,rgba(235,200,130,.08) 75%,rgba(250,222,160,.36) 100%);
+  --og-shadow:inset 0 1px .5px rgba(255,236,200,.22),inset 0 -1px 0 rgba(0,0,0,.25),0 18px 42px rgba(20,12,2,.45);
+  --side:420px;--hdr:52px;--gap:14px;
+}
+body.light{--sand:rgba(250,240,222,.80);--og-tint:var(--sand);--og-tint-deep:rgba(250,242,228,.86);--og-card:rgba(120,80,20,.06);--ink:#2B1E0E;--mute:#6B5638;--faint:#8F7A5A;--rim:rgba(160,120,50,.28)}
+body{font-family:"IBM Plex Sans Arabic","Inter",system-ui,sans-serif;background:#1a130a}
+.n,bdi.n{font-family:Inter,"IBM Plex Sans Arabic",sans-serif;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.glass,.rpill,.cpill,.leaflet-tooltip.gt,.gp .leaflet-popup-content-wrapper{background:var(--og-sheen),var(--sand);border:1px solid var(--rim);-webkit-backdrop-filter:var(--og-blur);backdrop-filter:var(--og-blur);box-shadow:var(--og-shadow)}
+#side,.gp .leaflet-popup-content-wrapper{background:var(--og-sheen),var(--sand-deep)}
+#side::before{background:radial-gradient(closest-side,rgba(229,193,123,.16),rgba(201,154,74,.06) 55%,transparent)}
+#map .leaflet-tile-pane{filter:brightness(.78) saturate(.95) contrast(1.04)}
+.ib,.inp,.title{background:linear-gradient(180deg,rgba(255,236,200,.09),rgba(255,236,200,.03));border:1px solid var(--rim)}
+.ib:hover,.zt:hover,.sugg button:hover{border-color:var(--rim-hi);background:linear-gradient(180deg,rgba(255,236,200,.16),rgba(255,236,200,.05))}
+.inp:focus-within{border-color:var(--active-edge);box-shadow:inset 0 1px .5px rgba(255,236,200,.4),0 0 0 3px rgba(229,193,123,.14)}
+button:focus-visible,input:focus-visible{outline-color:var(--gold)}
+.bar{background:transparent;border-bottom:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+body.light .bar{background:transparent}
+.send{background:var(--grad);color:#2B1E0E}
+
+/* top bar: three floating capsules */
+#brand{top:var(--gap);left:auto;inset-inline-start:var(--gap);height:var(--hdr);padding:0 8px 0 8px;gap:10px;direction:inherit}
+#brand .lg{flex:none;padding:0;border:0;cursor:pointer;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#F6DEA4,#C99A4A);box-shadow:0 0 0 1px rgba(255,236,200,.35),0 4px 14px rgba(201,154,74,.45)}
+#brand .lg img{width:26px;height:26px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+#brand .nm{font:700 17px/1 "IBM Plex Sans Arabic",Inter,sans-serif;color:var(--gold);letter-spacing:.2px}
+#brand .sec{padding:6px 12px;border-radius:999px;background:rgba(255,236,200,.08);border:1px solid var(--rim);font-size:12.5px;color:var(--ink);white-space:nowrap}
+#brand .mmenu,#brand .mtemp{display:none}
+#hud{top:var(--gap);right:auto;left:50%;transform:translateX(-50%);height:var(--hdr);padding:0 8px 0 16px;gap:0;align-items:center;font-size:13px;color:var(--ink);direction:inherit}
+#hud span+span{border:0;padding:0}
+#hud .wt{display:flex;align-items:center;gap:14px}
+#hud .wi{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#hud .wi svg{width:16px;height:16px;color:var(--gold);flex:none}
+#hud .wi b{font:600 15px Inter,sans-serif;color:var(--ink)}
+#hud .wi small{color:var(--mute);font-size:11.5px}
+#hud .wi+.wi{padding-inline-start:14px;border-inline-start:1px solid var(--rim)}
+#hud .dev{display:inline-flex;align-items:center;gap:6px;margin-inline-start:14px;padding:5px 10px;border-radius:999px;background:rgba(255,236,200,.06);border:1px solid var(--rim);font:600 11px Inter,sans-serif;color:var(--mute)}
+#hud .dev i{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+#hud .dev.on i{background:var(--turq);box-shadow:0 0 8px var(--turq)}
+#hud .dev b{color:var(--mute);font-weight:600}
+#ctl{position:fixed;z-index:20;top:var(--gap);inset-inline-end:var(--gap);height:var(--hdr);display:flex;align-items:center;gap:6px;padding:0 6px;border-radius:999px}
+#ctl .ib{width:40px;height:40px}
+#ctl .langb{font:700 12.5px/1 Inter,"IBM Plex Sans Arabic",sans-serif;color:var(--gold);margin:0}
+#ctl .rt-info{height:40px;padding:0 14px;margin:0;border-radius:999px;background:linear-gradient(180deg,rgba(255,236,200,.10),rgba(255,236,200,.03));border:1px solid var(--rim);color:var(--ink);font-size:13px}
+#ctl .rt-info:hover{border-color:var(--rim-hi)}
+
+/* right (start) panel: chat and results */
+#side{left:auto;inset-inline-start:var(--gap);top:calc(var(--hdr) + var(--gap)*2);width:var(--side);border-radius:24px;border:1px solid var(--rim)}
+#hideAI{left:auto;inset-inline-end:16px;background:rgba(229,193,123,.18);color:var(--gold);border-color:var(--rim-hi);box-shadow:none}
+#showAI{background:var(--grad);color:#2B1E0E}
+#chat>.bar{padding-top:34px}
+.title{border-radius:16px;font-size:15px}
+#newBtn{background:var(--grad);color:#2B1E0E;border:0}
+#stages{flex:none;display:flex;align-items:center;justify-content:space-between;gap:4px;margin:10px 2px 0;padding:8px 12px;border-radius:999px;background:rgba(255,236,200,.05);border:1px solid var(--rim);font-size:12px;color:var(--faint)}
+#stages span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#stages span i{width:8px;height:8px;border-radius:50%;background:rgba(255,236,200,.18);flex:none;transition:.25s}
+#stages b{font-weight:400;color:var(--faint);opacity:.6}
+#stages span.done{color:var(--mute)}#stages span.done i{background:var(--turq);box-shadow:0 0 6px rgba(79,209,197,.7)}
+#stages span.now{color:var(--gold);font-weight:600}#stages span.now i{background:var(--gold);box-shadow:0 0 0 3px rgba(229,193,123,.22);animation:pulse 1.2s infinite}
+#msgs{padding-top:14px}
+.u{background:linear-gradient(180deg,rgba(229,193,123,.22),rgba(201,154,74,.14));border:1px solid var(--rim-hi)}
+.show{background:rgba(79,209,197,.12);border-color:rgba(79,209,197,.45);color:var(--turq)}
+.chips .show.ok{background:rgba(79,209,197,.22);border-color:rgba(79,209,197,.75);color:#C9FFF8}
+.audit{background:rgba(255,236,200,.05);border-color:var(--rim)}.audit b{color:var(--gold)}.audit a{color:var(--turq)}
+.study{background:transparent;border:0;box-shadow:none;padding:0}
+.stpill i{background:var(--turq);box-shadow:0 0 8px rgba(79,209,197,.8)}
+.empty .sugg button:hover,.empty .sugg button:focus-visible{border-color:var(--active-edge);box-shadow:0 6px 18px rgba(0,0,0,.28),0 0 0 1px rgba(229,193,123,.3)}
+.prog{background:rgba(255,236,200,.05);border-color:var(--rim)}.bar2 i{background:var(--grad)}
+.rep h5{color:var(--gold)}.rep h5 i{background:var(--grad);color:#2B1E0E}
+.steps>li::before{background:var(--grad);color:#2B1E0E}
+.t th{background:rgba(255,236,200,.07)}
+
+/* result: smart alert, recommendation, metric grid, segmented tabs */
+.gl .alert{display:flex;flex-direction:column;gap:3px;padding:10px 14px;border-radius:16px;border:1px solid rgba(229,193,123,.55);background:linear-gradient(180deg,rgba(229,193,123,.14),rgba(229,193,123,.05));margin-bottom:10px}
+.gl .alert b{font-size:13.5px;color:var(--gold)}
+.gl .alert span{font-size:12.5px;color:var(--mute);line-height:1.6}
+.gl .alert.ok{border-color:rgba(79,209,197,.55);background:linear-gradient(180deg,rgba(79,209,197,.14),rgba(79,209,197,.04))}.gl .alert.ok b{color:var(--turq)}
+.gl .alert.no{border-color:rgba(224,122,95,.6);background:linear-gradient(180deg,rgba(224,122,95,.16),rgba(224,122,95,.05))}.gl .alert.no b{color:#F2A58F}
+.gl .recc{padding:12px 14px;border-radius:18px;background:rgba(255,236,200,.06);border:1px solid var(--rim);margin-bottom:10px}
+.gl .recc .rt{display:block;font-size:16.5px;font-weight:700;color:var(--ink);line-height:1.45}
+.gl .recc p{margin:4px 0 0;font-size:12.5px;color:var(--mute);line-height:1.7}
+.gl .recc p i{font-style:normal;color:var(--faint);margin:0 5px}
+.gl .mx{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.gl .m{padding:9px 10px;border-radius:14px;background:rgba(255,236,200,.06);border:1px solid var(--rim);display:flex;flex-direction:column;gap:1px;min-height:84px}
+.gl .m .k{font-size:11px;color:var(--mute);line-height:1.35}
+.gl .m .v{font:700 18px/1.25 Inter,"IBM Plex Sans Arabic",sans-serif;color:var(--ink);margin-top:2px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px}
+.gl .m .v u{text-decoration:none;font:500 11px "IBM Plex Sans Arabic",Inter,sans-serif;color:var(--mute);white-space:nowrap}
+.gl .m small{font-size:10.5px;color:var(--faint);line-height:1.4}
+.gl .m.tq{border-color:rgba(79,209,197,.45);background:linear-gradient(180deg,rgba(79,209,197,.13),rgba(79,209,197,.03))}.gl .m.tq .v{color:var(--turq)}
+.gl .m.co .v{color:#F2A58F}.gl .m.co{border-color:rgba(224,122,95,.42)}
+.gl .m small.y{color:var(--turq)}.gl .m small.x{color:#F2A58F}
+.gl .seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(0,0,0,.18);border:1px solid var(--rim);margin-bottom:10px}
+.gl .seg button{flex:1;height:32px;border:0;border-radius:999px;background:none;color:var(--mute);font-size:12.5px;font-weight:600;transition:.2s}
+.gl .seg button:hover{color:var(--ink)}
+.gl .seg button.on{background:var(--grad);color:#2B1E0E;box-shadow:0 2px 10px rgba(201,154,74,.35)}
+.gl .tabp[hidden]{display:none}
+.gl .tabp>b{display:block;font-size:13px;color:var(--gold);margin:2px 0 8px}
+.gl .tabp .more{margin-top:10px}
+.gl .tabp .wins2{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.gl .tabp .wins2 span{font-size:11.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--rim);color:var(--mute)}
+
+/* in-panel action row (approve, Excel, cancel) */
+#actbar{position:static;transform:none;flex:none;display:flex;flex-direction:row;align-items:center;gap:8px;padding:10px 0 2px;border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0}
+#actbar[hidden]{display:none!important}
+#actbar [hidden]{display:none!important}
+#actbar .ab-ok{flex:1;height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:16px;background:var(--grad);color:#2B1E0E;font:700 15px "IBM Plex Sans Arabic",Inter,sans-serif;cursor:pointer;box-shadow:0 0 0 1px rgba(255,236,200,.4) inset,0 8px 22px rgba(201,154,74,.45);position:relative;overflow:hidden}
+#actbar .ab-ok::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-120%);animation:gshine 3.2s ease-in-out infinite}
+@keyframes gshine{60%,100%{transform:translateX(120%)}}
+#actbar .ab-ok svg{width:20px;height:20px}
+#actbar .ab-ok:hover{filter:brightness(1.06)}
+#actbar .ab-ok.done{background:rgba(79,209,197,.2);color:var(--turq);box-shadow:inset 0 0 0 1px rgba(79,209,197,.6);cursor:default}#actbar .ab-ok.done::after{display:none}
+#actbar .ab-xl{height:48px;display:flex;align-items:center;gap:6px;padding:0 14px;border-radius:16px;border:1px solid var(--rim-hi);background:rgba(255,236,200,.07);color:var(--ink);font:600 13px Inter,sans-serif;cursor:pointer}
+#actbar .ab-xl svg{width:17px;height:17px;color:var(--gold)}
+#actbar .ab-xl:disabled{opacity:.45;cursor:not-allowed}
+#actbar .ab-x{width:48px;height:48px;flex:none;border-radius:16px;border:1px solid rgba(224,122,95,.5);background:rgba(224,122,95,.14);color:#F2A58F;font:500 22px/1 Inter,sans-serif;cursor:pointer;display:grid;place-items:center}
+#actbar .ab-x:hover{background:rgba(224,122,95,.26)}
+#actbar .ab-c{display:none}
+#actbar .ab-t{display:none}
+.grab,.peek{display:none}
+.inbar{padding-top:10px}
+
+/* floating map controls */
+#mapctl{top:calc(var(--hdr) + var(--gap)*2);right:auto;inset-inline-end:var(--gap);flex-direction:column;gap:6px;padding:6px;border-radius:999px}
+#mapctl .ib{width:38px;height:38px}
+#mapctl .ib.on{background:var(--active);border-color:var(--active-edge);color:var(--gold)}
+#legend{top:auto;right:auto;bottom:calc(var(--gap) + 16px);inset-inline-end:var(--gap);width:220px;padding:12px 14px;border-radius:20px;flex-direction:column;align-items:stretch;gap:6px;font-size:12px;color:var(--ink);direction:inherit;max-height:calc(100vh - 260px);overflow:auto;scrollbar-width:thin}
+#legend h6{margin:0 0 2px;font-size:12.5px;color:var(--gold);font-weight:700}
+#legend span{display:flex;align-items:center;gap:8px;white-space:normal;line-height:1.35}
+#legend i{flex:none;width:11px;height:11px;border-radius:50%}
+#legend i.sw{border:1.5px solid #fff}
+#legend i.zn{width:18px;height:0;border-radius:0;border-top:2px dashed var(--turq)}
+#legend i.rd{width:18px;height:4px;border-radius:2px;background:#FFB454}
+#legend i.fc{background:transparent;border:1.5px dashed #E07A5F}
+#legend i.cn{border-radius:3px;background:rgba(150,214,160,.6)}
+#legend i.rj{background:transparent;border:1.5px solid #bba}
+#legend .all{margin-top:4px;height:30px;border-radius:999px;border:1px solid var(--rim-hi);background:rgba(255,236,200,.07);color:var(--gold);font:600 12px "IBM Plex Sans Arabic",Inter,sans-serif;cursor:pointer}
+#legend .sub{display:flex;flex-direction:column;gap:5px;padding-top:4px;border-top:1px solid var(--rim)}
+#zones{left:max(calc((100vw - var(--side) - var(--gap)*2) / 2),calc(var(--gap) + 220px + 24px + 190px));right:auto;bottom:calc(var(--gap) + 16px);transform:translateX(-50%);max-width:none;flex-wrap:nowrap;padding:6px;gap:4px;border-radius:999px}
+html[dir=ltr] #zones{left:min(calc(var(--side) + var(--gap)*2 + (100vw - var(--side) - var(--gap)*2) / 2),calc(100vw - var(--gap) - 220px - 24px - 190px))}
+.zt{height:40px;padding:0 14px;border-radius:999px;background:transparent;border:1px solid transparent;color:var(--mute);box-shadow:none;font-weight:600}
+.zt.on{background:var(--grad);color:#2B1E0E;border-color:transparent;box-shadow:0 4px 14px rgba(201,154,74,.45)}
+.zt.fin{background:var(--turq);color:#08241F}
+#zHint{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 12px;border-radius:999px;background:var(--sand-deep);border:1px solid var(--rim);color:var(--mute);font-size:11.5px;pointer-events:none}
+#zHint:empty{display:none}
+#engine{display:none!important}
+#drawFab{display:none}
+.toast{background:var(--og-sheen),var(--sand-deep);border:1px solid var(--rim-hi);color:var(--ink)}
+.rpill{background:rgba(40,30,16,.72);border:1px solid var(--rim);border-inline-start:3px solid var(--c);color:var(--ink)}
+.cpill{background:rgba(40,30,16,.72);border-color:rgba(79,209,197,.45);color:#C9FFF8}
+.leaflet-tooltip.gt .nn{color:var(--turq)}.gt .ph{color:var(--gold)}
+html[dir=rtl] #drawer{inset:0 0 0 18%;transform:translateX(104%)}
+html[dir=rtl] #drawer.open{transform:none}
+#drawer{background:var(--og-sheen),rgba(36,27,14,.95)}
+.av{background:var(--grad);color:#2B1E0E}
+#recent button.on{background:var(--active);border-color:var(--active-edge);box-shadow:none}
+
+@media (min-width:821px) and (max-width:1180px){
+  :root{--side:360px}
+  #brand .sec{display:none}
+  #hud{display:flex}
+  #hud .dev{display:none}
+  #zones{left:calc((100vw - var(--side) - var(--gap)*2) / 2);bottom:calc(var(--gap) + 16px);top:auto;right:auto}
+  html[dir=ltr] #zones{left:calc(var(--side) + var(--gap)*2 + (100vw - var(--side) - var(--gap)*2) / 2)}
+  .zt span{display:none}
+  #legend{bottom:calc(var(--gap) + 76px);width:200px}
+  .gl .mx{grid-template-columns:repeat(2,1fr)}
+}
+@media (min-width:821px) and (max-width:1000px){#hud .wi:nth-child(3){display:none}}
+
+/* mobile: compact top bar, floating buttons, draggable bottom sheet */
+@media (max-width:820px){
+  :root{--hdr:48px;--gap:10px;--sheet:46dvh}
+  #brand{left:var(--gap);right:var(--gap);inset-inline-start:var(--gap);padding:0 6px;gap:8px;justify-content:space-between}
+  #brand .mmenu{display:grid;width:38px;height:38px;order:0}
+  #brand .nm{order:1;flex:1;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #brand .sec{display:none}
+  #brand .nm::after{content:" · " attr(data-sec);color:var(--mute);font-weight:500}
+  #brand .mtemp{display:inline;order:2;font:600 14px Inter,sans-serif;color:var(--gold)}
+  #brand .lg{order:3;width:34px;height:34px}
+  #hud,#ctl,#legend{display:none!important}
+  #mapctl{top:calc(var(--hdr) + var(--gap)*2);inset-inline-end:var(--gap);flex-direction:column;padding:5px;border-radius:999px}
+  #mapctl #home,#mapctl #curBtn,#mapctl #fsBtn{display:none}
+  #mapctl .ib{width:38px;height:38px}
+  #drawFab{display:grid;place-items:center;position:fixed;z-index:14;top:calc(var(--hdr) + var(--gap)*2);inset-inline-start:var(--gap);width:48px;height:48px;border-radius:50%;border:0;background:var(--grad);color:#2B1E0E;box-shadow:0 8px 22px rgba(201,154,74,.5),inset 0 0 0 1px rgba(255,236,200,.4)}
+  #drawFab svg{width:22px;height:22px}
+  #zones{display:none;left:var(--gap);right:var(--gap);transform:none;top:calc(var(--hdr) + var(--gap)*2);inset-inline-start:calc(var(--gap)*2 + 48px);inset-inline-end:calc(var(--gap)*2 + 48px);bottom:auto;justify-content:center;flex-wrap:wrap}
+  html[dir=ltr] #zones{left:calc(var(--gap)*2 + 48px);right:calc(var(--gap)*2 + 48px)}
+  html[dir=rtl] #zones{right:calc(var(--gap)*2 + 48px);left:calc(var(--gap)*2 + 48px)}
+  body.zopen #zones{display:flex}
+  .zt{height:38px;padding:0 10px}.zt span{display:none}
+  #side{left:0;right:0;inset-inline-start:0;bottom:0;top:auto;width:auto;height:var(--sheet);border-radius:24px 24px 0 0;border-bottom:0;transition:height .32s cubic-bezier(.2,.8,.2,1)}
+  #side[data-s=full]{height:calc(100dvh - var(--hdr) - var(--gap)*2 - 6px)}
+  #side.drag{transition:none}
+  .grab{display:flex;justify-content:center;align-items:center;flex:none;height:22px;margin:-8px 0 0;cursor:grab;touch-action:none}
+  .grab i{width:44px;height:5px;border-radius:999px;background:rgba(255,236,200,.35)}
+  #chat>.bar{padding-top:6px}
+  #hideAI{display:none}
+  #stages{margin-top:6px;padding:6px 10px;font-size:11px}
+  .gl .mx{grid-template-columns:repeat(3,1fr);gap:6px}
+  .gl .m{min-height:76px;padding:8px}
+  .gl .m .v{font-size:16px}
+  #actbar{padding:8px 0 calc(4px + env(safe-area-inset-bottom))}
+  #actbar .ab-ok{height:50px;border-radius:999px}
+  #actbar .ab-xl{width:50px;height:50px;padding:0;border-radius:50%;justify-content:center}#actbar .ab-xl span{display:none}
+  #actbar .ab-c{display:grid;place-items:center;width:50px;height:50px;flex:none;border-radius:50%;border:1px solid var(--rim-hi);background:rgba(255,236,200,.07);color:var(--ink);cursor:pointer}
+  #actbar .ab-c svg{width:20px;height:20px}
+  #actbar .ab-x{width:50px;height:50px;border-radius:50%}
+}
+@media (max-width:820px) and (orientation:landscape) and (max-height:500px){
+  #side{top:calc(var(--hdr) + var(--gap)*2);bottom:var(--gap);left:auto;right:auto;inset-inline-start:var(--gap);width:min(46vw,380px);height:auto;border-radius:24px}
+  #side[data-s=full]{height:auto}
+  .grab{display:none}
+}
+@media (max-width:820px) and (min-height:501px){
+#side[data-s=peek].hasplan #chat>.bar,#side[data-s=peek].hasplan #stages{display:none}
+#side[data-s=peek].hasplan #msgs{padding-top:4px}
+#side[data-s=peek] .gl .alert{padding:7px 12px;margin-bottom:8px}#side[data-s=peek] .gl .alert span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden}
+#side[data-s=peek] .gl .recc{padding:9px 12px;margin-bottom:8px}#side[data-s=peek] .gl .recc .rt{font-size:15px}#side[data-s=peek] .gl .recc p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden}
+#side[data-s=peek] .gl .mx{margin-bottom:0}
+  #side[data-s=peek] #msgs>:not(:last-child){display:none}
+  #side[data-s=peek] .gl .mx .m:nth-child(n+4),#side[data-s=peek] .gl .seg,#side[data-s=peek] .gl .tabp,#side[data-s=peek] .a .chips,#side[data-s=peek] .a>.audit,#side[data-s=peek] .gnote{display:none!important}
+  #side[data-s=peek].hasplan .inbar{display:none}
+  #side[data-s=peek].hasplan .peek{display:block;flex:none;text-align:center;font-size:12px;color:var(--gold);padding:4px 0 0;text-decoration:none}
+  #side[data-s=peek] #actbar .ab-x{display:none}
+  #side[data-s=peek] #msgs>:not(:last-child){display:flex}
+}
+@media (prefers-reduced-motion:reduce){#actbar .ab-ok::after{animation:none}}
 </style>
 <script src="i18n/i18n.js?v=23"></script>
 </head>
 <body>
 <div id="map" role="application" aria-label="خريطة ليوا"></div>
 
-<div id="brand" class="glass"><img id="logoImg" src="brand/rimth-logo-128.png?v=2" alt="" width="34" height="34"><b>Rimth Dashboard</b></div>
+<div id="brand" class="glass"><button type="button" class="ib mmenu" id="mMenu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button><button type="button" class="lg" id="bLogo"><img id="logoImg" src="brand/rimth-logo-128.png?v=2" alt="" width="26" height="26"></button><b class="nm" id="bName">Rimth</b><span class="sec" id="bSec"></span><span class="mtemp n" id="bTemp"></span></div>
+<div id="ctl" class="glass"><button type="button" class="ib" id="acct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5c1.3-3.2 4-4.8 7-4.8s5.7 1.6 7 4.8"/></svg></button></div>
 
 <button type="button" id="showAI" class="aipill" title="Show AI panel" aria-label="Show AI panel"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5h6M5 2v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Show AI</span></button>
 <aside id="side" class="glass" aria-label="مساعد رِمْث">
   <!-- 1) Text chat -->
   <section class="view" id="chat">
+    <div class="grab" id="grab"><i></i></div>
     <div class="bar">
       <button type="button" class="aipill" id="hideAI" title="Hide AI panel" aria-label="Hide AI panel"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Hide</span></button>
       <button class="ib" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
       <div class="title"><span class="tt" id="chatName">محادثة جديدة</span></div>
       <button class="ib" id="newBtn" aria-label="محادثة جديدة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
+    <div id="stages" aria-hidden="true"></div>
     <div id="msgs" aria-live="polite"></div>
+    <a class="peek" id="peekMore" href="#"></a>
+    <div id="actbar" hidden role="group"><button type="button" class="ab-ok" id="abOk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="abOkT"></span></button><button type="button" class="ab-xl" id="abXl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Excel</span></button><button type="button" class="ab-x" id="abX">&times;</button><button type="button" class="ab-c" id="abChat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg></button></div>
     <div class="inbar">
       <button type="button" class="ib mic micisle" id="dictBtn" aria-label="إملاء صوتي" title="إملاء صوتي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <form class="inp" id="form"><textarea id="q" rows="1" autocomplete="off" placeholder="اكتب هنا…" aria-label="رسالتك" enterkeyhint="send"></textarea><button class="send" aria-label="إرسال"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></form>
@@ -486,22 +720,23 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 <div id="mapctl" class="glass">
   <button class="ib" id="zin" aria-label="تكبير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class="ib" id="zout" aria-label="تصغير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
-  <button class="ib" id="home" aria-label="عرض المنطقة كاملة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="ib" id="fsBtn" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button class="ib" id="home" aria-label="عرض المنطقة كاملة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <button class="ib" id="curBtn" aria-label="المواقع المزروعة حاليًا في المحاكاة" title="المواقع المزروعة حاليًا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="8" r="2"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="16" r="2"/><circle cx="18" cy="16" r="2"/></svg></button>
 </div>
 <div id="legend" class="glass"></div>
-<div id="hud" class="glass" aria-live="polite"><span>NEAT gen <b id="hGen">8093</b></span><span id="hDev">GPU</span><span id="hWx">الطقس…</span></div>
+<div id="hud" class="glass" aria-live="polite"><span class="wt" id="hWx"></span><span class="dev" id="hDev"><i></i><span>Gen <b id="hGen">8093</b></span></span></div>
 
+<button type="button" id="drawFab" aria-label="أدوات الرسم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7l8-3 6 6-3 9-9-2z"/></svg></button>
 <div id="zones" class="glass" role="toolbar" aria-label="أدوات المناطق">
+  <button class="zt" data-t="polygon" aria-label="مضلع حر"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 7l8-3 6 6-3 9-9-2z"/></svg><span>مضلع حر</span></button>
   <button class="zt" data-t="circle" aria-label="دائرة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg><span>دائرة</span></button>
   <button class="zt" data-t="square" aria-label="شبكة مربعة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg><span>شبكة مربعة</span></button>
   <button class="zt" data-t="hex" aria-label="شبكة سداسية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 8.5l3 1.75v3.5L12 15.5l-3-1.75v-3.5z"/></svg><span>شبكة سداسية</span></button>
-  <button class="zt" data-t="polygon" aria-label="مضلع حر"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 7l8-3 6 6-3 9-9-2z"/></svg><span>مضلع حر</span></button>
   <button class="zt fin" id="zFinish" hidden>إنهاء</button>
   <div id="zHint"></div>
 </div>
 <div id="engine" class="glass"></div>
-<div id="actbar" class="glass" hidden role="group"><button type="button" class="ab-ok" id="abOk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="abOkT"></span></button><button type="button" class="ab-x" id="abX">&times;</button><div class="ab-t" id="abT"></div></div>
 <div class="toast glass" id="toast"></div>
 
 <script src="vendor/leaflet.js"></script>
@@ -515,7 +750,7 @@ const mobile = () => matchMedia('(max-width:820px)').matches;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
 
 /* -- Halo (from the AI Orb design, mint and cyan palette) -- */
-const PAL = ['#00C9A7', '#22E1FF', '#A8FFEA'];
+const PAL = ['#C99A4A', '#E5C17B', '#4FD1C5'];
 const ST = { idle: { amp: .03, spd: .35, glow: .75, rot: .15 }, listen: { amp: .06, spd: 1.1, glow: 1, rot: .4 }, think: { amp: .04, spd: .6, glow: .85, rot: 1.8 }, speak: { amp: .1, spd: 1.6, glow: 1.1, rot: .6 } };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function hex(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; }
@@ -552,19 +787,20 @@ const map = L.map('map', { zoomControl: false, attributionControl: true, minZoom
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 22, attribution: 'صور: Esri World Imagery' }).addTo(map);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 22, opacity: .7 }).addTo(map);
 const sideW = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side'));
-function pad() { const hid = document.body.classList.contains('aihid'); return mobile() ? { paddingTopLeft: [16, 64], paddingBottomRight: [16, hid ? 90 : innerHeight * .56 + 30] } : { paddingTopLeft: [hid ? 60 : sideW() + 40, 70], paddingBottomRight: [80, 90] }; }
+function pad() { const hid = document.body.classList.contains('aihid'); if (mobile()) { const sh = hid ? 90 : ($('#side').getBoundingClientRect().height || innerHeight * .46) + 24; return { paddingTopLeft: [16, 120], paddingBottomRight: [16, sh] }; }
+  const s = hid ? 60 : sideW() + 40, rtl = document.documentElement.dir !== 'ltr'; return rtl ? { paddingTopLeft: [80, 80], paddingBottomRight: [s, 90] } : { paddingTopLeft: [s, 80], paddingBottomRight: [80, 90] }; }
 const bounds = () => L.latLngBounds([G.lat1 - G.rows * G.dlat, G.lon0], [G.lat1, G.lon0 + G.cols * G.dlon]);
 function home() { if (G) map.flyToBounds(bounds(), Object.assign({ duration: .8 }, pad())); }
 $('#zin').onclick = () => map.zoomIn(); $('#zout').onclick = () => map.zoomOut(); $('#home').onclick = home;
 function legendHTML(fk) { return Object.entries(SP).filter(([k]) => !FLOWER_KEYS.includes(k) || k === fk).map(([k, s]) => `<span><i style="background:${s.c};box-shadow:0 0 8px ${s.c}"></i>${FLOWER_KEYS.includes(k) ? 'زهري: ' + s.ar : s.ar}</span>`).join('') + LEG_TAIL; }
 const LEG_TAIL = '' + '<span><i style="background:rgba(150,214,160,.55);border-radius:3px"></i>غطاء شجري قائم</span><span><i style="background:transparent;border:1.5px solid #9aa"></i>نقطة مرفوضة</span>';
-$('#legend').innerHTML = legendHTML('ward');
+let LEG_ALL = false;
 const latlngOf = i => { const r = Math.floor(i / G.cols), c = i % G.cols; return [G.lat1 - (r + .5) * G.dlat, G.lon0 + (c + .5) * G.dlon]; };
 async function loadMeta() {
   try {
     const r = await fetch('api/meta'); G = await r.json(); if (!r.ok) throw 0;
-    L.rectangle(bounds(), { color: '#A8FFEA', weight: 1.2, opacity: .7, dashArray: '6 6', fill: false, interactive: false }).addTo(map);
-    map.setMaxBounds(bounds().pad(.35)); map.fitBounds(bounds(), pad());
+    L.rectangle(bounds(), { color: '#E5C17B', weight: 1.2, opacity: .55, dashArray: '4 8', fill: false, interactive: false }).addTo(map);
+    map.setMaxBounds(bounds().pad(1)); map.fitBounds(bounds(), pad());
     { const sp = document.querySelector('.stpill'); if (sp) { sp.classList.remove('wait'); sp.lastChild.textContent = 'قطاع ليوا (مزيرعة) • جاهز للمحاكاة'; } }
     $('#engine').textContent = `ليوا · قطاع مزيرعة · بطل الجيل ${G.gen} · ${G.combos_open} تركيبة · ${G.budget.final.toLocaleString('en')} سيناريو للفائزة`;
   } catch { G = null; toast('الـ Sandbox لم يجهز بعد — أعد تحميل الصفحة بعد دقيقة'); }
@@ -582,7 +818,7 @@ const kx = lat => M * Math.cos(lat * Math.PI / 180);
 const distM = (a, b) => Math.hypot((b.lng - a.lng) * kx(a.lat), (b.lat - a.lat) * M);
 function hexLL(c, R) { const p = []; for (let k = 0; k < 6; k++) p.push([c.lat + R * Math.sin(k * Math.PI / 3) / M, c.lng + R * Math.cos(k * Math.PI / 3) / kx(c.lat)]); return p; }
 function sqLL(c, h) { const dy = h / M, dx = h / kx(c.lat); return [[c.lat - dy, c.lng - dx], [c.lat + dy, c.lng + dx]]; }
-const ZSTYLE = { color: '#22E1FF', weight: 1.6, dashArray: '5 5', fillColor: '#22E1FF', fillOpacity: .08 };
+const ZSTYLE = { color: '#4FD1C5', weight: 2, dashArray: '7 6', fillColor: '#4FD1C5', fillOpacity: .07 };
 let hoverLL = null, overUI = false, snapMk = null, dragC = false, downPt = null, skipClick = false;
 function setTool(t) {
   tool = tool === t ? null : t; zPts = []; hoverLL = null; if (zPrev) { zPrev.remove(); zPrev = null; } if (snapMk) { snapMk.remove(); snapMk = null; }
@@ -608,7 +844,7 @@ function snapUpdate() {
 }
 const clampB = ll => G ? L.latLng(Math.min(G.lat1, Math.max(G.lat1 - G.rows * G.dlat, ll.lat)), Math.min(G.lon0 + G.cols * G.dlon, Math.max(G.lon0, ll.lng))) : ll;
 // Freeze the preview over UI elements or outside the map
-const UI_SEL = '#zones,#side,#brand,#legend,#mapctl,#hud,#engine,.leaflet-control-container';
+const UI_SEL = '#zones,#side,#brand,#legend,#mapctl,#hud,#engine,#ctl,#drawFab,.leaflet-control-container';
 document.querySelectorAll(UI_SEL).forEach(el => { el.addEventListener('pointerenter', () => { overUI = true; hoverLL = null; if (tool === 'polygon') { preview(null); snapUpdate(); } }); el.addEventListener('pointerleave', () => { overUI = false; }); });
 map.getContainer().addEventListener('pointerleave', () => { hoverLL = null; if (tool === 'polygon') preview(null); });
 map.on('mousemove', e => { if (!tool || overUI || !zPts.length) return; if (e.originalEvent && e.originalEvent.target && e.originalEvent.target.closest && e.originalEvent.target.closest(UI_SEL)) return;
@@ -638,7 +874,7 @@ const ZNAME = { circle: 'دائرة', square: 'شبكة مربعة', hex: 'شب�
 let LAST_TOOL = null;
 async function finishZone(z) {   // the user bubble is never auto-translated, so its label is written in the UI language
   const t = tool; LAST_TOOL = t; if (zLayer) zLayer.remove(); zLayer = zPrev; zPrev = null; if (snapMk) { snapMk.remove(); snapMk = null; } setTool(null); tool = null;
-  const label = window.RLANG === 'en' ? `Study zone: ${ZNAME_EN[t]}` : `دراسة منطقة: ${ZNAME[t]}`; if (mobile()) toast('تُدرس المنطقة الآن…');
+  document.body.classList.remove('zopen'); const label = window.RLANG === 'en' ? `Study zone: ${ZNAME_EN[t]}` : `دراسة منطقة: ${ZNAME[t]}`; if (mobile()) toast('تُدرس المنطقة الآن…');
   showPlan(null);   // fresh-receipt isolation: drop the previous plan and its receipt id before a new zone runs
   await submit(label, 'api/zone', { zone: z, title: ZNAME[t], lang: window.RLANG || 'ar' });
 }
@@ -650,12 +886,11 @@ function rowCard(r) {
   return `<b>الصف ${r.row} — ${esc(r.role_ar)}</b><span class="rc"><span>النوع</span><b>${esc((r.species_ar || []).join(' و') || '—')}</b><span>عدد الشتلات</span><b>${r.seedlings.toLocaleString('en')}</b><span>حسب النوع</span><b>${sp}</b><span>تباعد الشتلات</span><b>${(r.plant_spacing_m || []).join(' / ') || '—'} م</b><span>بين الصفوف</span><b>${r.row_spacing_m} م</b><span>بين القطع على الصف</span><b>${r.along_m} م</b><span>القطع</span><b>${r.plots} مزروعة${r.rejected ? ' · ' + r.rejected + ' مرفوضة' : ''}</b><span>الماء الجوفي</span><b>${r.gwd != null ? r.gwd + ' م · ' + r.gwec + ' dS/m' : '—'}</b><span>ماء يومي</span><b>${r.water_m3_day} م³</b><span>البقاء</span><b>${r.surv != null ? r.surv + '٪' : '—'}</b></span>`;
 }
 function showPlan(p, fly = true) {
-  if (p) $('#legend').innerHTML = legendHTML((p.decision && p.decision.mode && p.decision.mode.flower && p.decision.mode.flower.key) || 'ward');
-  if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); plan = p; actBar();
+  if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); plan = p; actBar(); renderLegend(); if (p && p.markers) stages(4); else if (!p) stages(-1);
   if (!p || !p.markers) return;
   sugLayer = L.layerGroup().addTo(map); rejLayer = L.layerGroup().addTo(map);
   if (p.place && p.zone && p.zone.parts) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } drawNet(sugLayer, p.zone, p.place); }
-  else if (p.place && p.zone && p.zone.polygon) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } sugLayer.addLayer(L.polygon(p.zone.polygon, { color: '#F4F7F5', weight: 2, dashArray: '7 6', fillOpacity: .04, interactive: false }));
+  else if (p.place && p.zone && p.zone.polygon) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } sugLayer.addLayer(L.polygon(p.zone.polygon, { color: '#4FD1C5', weight: 2.2, dashArray: '8 6', fillColor: '#4FD1C5', fillOpacity: .05, interactive: false }));
     const zb = L.latLngBounds(p.zone.polygon); sugLayer.addLayer(L.marker([zb.getNorth(), zb.getCenter().lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">${esc(p.place.name_ar)}</div>`, iconSize: [0, 0] }) })); }
   const X = p.existing; if (X && X.overlay) { const ov = L.imageOverlay(X.overlay.png, X.overlay.bounds, { opacity: .85, interactive: false, className: 'canopy' }); sugLayer.addLayer(ov);
     const b = X.overlay.bounds; sugLayer.addLayer(L.marker([b[1][0] - (b[1][0] - b[0][0]) * .04, (b[0][1] + b[1][1]) / 2], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">غطاء شجري قائم · ${X.canopy_ha.toLocaleString('en')} هكتار</div>`, iconSize: [0, 0] }) })); }
@@ -683,11 +918,11 @@ function showPlan(p, fly = true) {
     const sp0 = q ? q.pitch_m : (m.spacing || 5), rm = Math.min(0.42 * sp0, 1.6), geo = q ? q.geometry : null, grpId = m.row ? (geo === 'rows' ? 'الصف ' : 'المجموعة ') + m.row : m.id;
     for (const ll of pts) {
       const h = L.circleMarker(ll, { renderer: CVG, radius: Math.max(pxR(rm), Math.min(pxR(rm) * 1.6, 0.49 * sp0 / mpp())), stroke: false, fillColor: s.c, fillOpacity: .42, interactive: false });
-      const d = L.circleMarker(ll, { renderer: CVD, radius: pxR(rm), color: 'rgba(8,12,16,.85)', weight: .7, fillColor: s.c, fillOpacity: 1 });
+      const d = L.circleMarker(ll, { renderer: CVD, radius: pxR(rm), color: 'rgba(255,255,255,.92)', weight: .9, fillColor: s.c, fillOpacity: 1 });
       h._rm = d._rm = rm; h._sp = sp0; h._glow = true; allDots.push(h, d); grp.push(h, d); }
     const tip = `<b>${esc(s.ar)}</b> <small>${esc(grpId)} · القطعة ${esc(m.id)}</small><em>التباعد ${q ? q.pitch_m : m.spacing} م${geo ? ' · ' + GEO_AR[geo] : ''} · ${(q ? q.seedlings_placed : m.seedlings).toLocaleString('en')} شتلة</em><span class="nn${m.surv < 50 ? ' bad' : ''}">ماء جوفي ${m.gwd} م · ملوحة ${m.gwec} dS/m · بقاء ${m.surv}٪</span>${q ? `<span class="ph">${esc(q.basis)}</span>` : ''}`;
     const hit = L.circle([m.lat, m.lon], { renderer: CVD, radius: 28, stroke: false, fill: true, fillOpacity: 0 });
-    if (m.row && expRows.has(m.row)) grp.push(L.circle([m.lat, m.lon], { renderer: CVD, radius: 34, color: '#ff6b81', weight: 1.2, opacity: .7, dashArray: '3 5', fill: false, interactive: false }));
+    if (m.row && expRows.has(m.row)) grp.push(L.circle([m.lat, m.lon], { renderer: CVD, radius: 34, color: '#E07A5F', weight: 1.4, opacity: .8, dashArray: '3 5', fill: false, interactive: false }));
     const fg = L.featureGroup([hit].concat(grp)).bindTooltip(tip, { className: 'gt', sticky: true, direction: 'top', offset: [0, -8] });
     if (byRow[m.row]) fg.bindPopup(rowCard(byRow[m.row]), { className: 'gp', maxWidth: 300 });
     sugLayer.addLayer(fg); plots[m.id] = { fg, ll: L.latLng(m.lat, m.lon) }; ms.push({ getLatLng: () => L.latLng(m.lat, m.lon), openTooltip: () => fg.openTooltip(L.latLng(m.lat, m.lon)) });
@@ -711,8 +946,8 @@ function showPlan(p, fly = true) {
   if (fly && pts.length) map.flyToBounds(L.latLngBounds(pts).pad(.2), Object.assign({ duration: .9, maxZoom: 15 }, pad()));
 }
 async function hud() {
-  try { const g = await (await fetch('api/gpu/status', { cache: 'no-store' })).json(); $('#hDev').innerHTML = g.online ? `<span class="on">${esc(String(g.device || 'GPU').replace(/^NVIDIA GeForce /, ''))}</span> screening + Stage 2 + server verification` : g.outdated ? `Server CPU (${esc(String(g.outdated.device).replace(/^NVIDIA GeForce /, ''))} worker outdated: restart the one-liner)` : 'Server CPU (GPU worker offline)'; } catch { }
-  try { const w = await (await fetch('api/weather', { cache: 'no-store' })).json(); if (w.today) $('#hWx').textContent = `Liwa ${w.today.date} · ${Math.round(w.today.tmax)}°C · wind ${Math.round(w.today.wind_kmh)} km/h from ${w.today.dir_deg}° · gust ${Math.round(w.today.gust_kmh)}`; } catch { }
+  try { const g = await (await fetch('api/gpu/status', { cache: 'no-store' })).json(), dv = $('#hDev'); dv.classList.toggle('on', !!g.online); dv.title = g.online ? `${String(g.device || 'GPU').replace(/^NVIDIA GeForce /, '')} screening + Stage 2 + server verification` : g.outdated ? `Server CPU (${String(g.outdated.device).replace(/^NVIDIA GeForce /, '')} worker outdated: restart the one-liner)` : 'Server CPU (GPU worker offline)'; } catch { }
+  try { const w = await (await fetch('api/weather', { cache: 'no-store' })).json(); if (w.today) wxCap(w.today); } catch { }
 }
 hud(); setInterval(hud, 30000);
 function rcptHTML(r) { return `<span class="audit"><span>simulation_receipt</span><span>Champion Gen <b>${esc(r.champion_gen)}</b></span><span>Scenarios <b>${Number(r.scenarios_tested).toLocaleString('en')}</b></span>${r.totals ? `<span>Water <b>${esc(r.totals.water_m3_day)} m³/day</b></span>` : ''}${r.device ? `<span class="dev">Device <b>${esc(r.device)}</b></span>` : ''}<span>Checksum <b>${esc(r.checksum)}</b></span><a href="api/receipt/${esc(r.receipt_id)}" target="_blank" rel="noopener">الإيصال</a></span>`; }
@@ -735,11 +970,13 @@ async function approvePlan(p) {
   } catch (e) { toast(EN() ? 'Approval failed: the receipt did not pass verification' : 'تعذّر الاعتماد — الإيصال لم يجتز التحقق'); }
   finally { approvePlan.busy = false; $('#abOk').disabled = false; }
 }
-// Side action bar: shown while an unapproved plan is on the map
+// In-panel action row: approve (downloads the Excel plan), Excel re-download after approval, cancel
 function actBar() {
-  const b = $('#actbar'); if (!b) return; const on = !!(plan && plan.receipt_id && !plan.approved);
-  $('#abOkT').textContent = EN() ? 'Approve' : 'اعتماد'; $('#abX').title = EN() ? 'Cancel and clear this plan' : 'إلغاء ومسح هذه الخطة'; $('#abX').setAttribute('aria-label', $('#abX').title);
-  $('#abT').textContent = EN() ? 'Download the Excel plan' : 'تنزيل خطة Excel'; b.setAttribute('aria-label', EN() ? 'Plan actions' : 'إجراءات الخطة'); b.hidden = !on;
+  const b = $('#actbar'); if (!b) return; const on = !!(plan && plan.receipt_id), ok = on && !!plan.approved, en = EN(), lab = (e, s) => { e.title = s; e.setAttribute('aria-label', s); };
+  $('#abOkT').textContent = ok ? (en ? 'Plan approved' : 'الخطة معتمدة') : (en ? 'Approve plan' : 'اعتماد الخطة'); $('#abOk').classList.toggle('done', ok);
+  const xl = $('#abXl'); xl.disabled = !ok; lab(xl, ok ? (en ? 'Download Excel' : 'تنزيل ملف Excel') : (en ? 'Approve the plan to download the Excel file' : 'اعتمد الخطة لتنزيل ملف Excel'));
+  $('#abX').hidden = ok; lab($('#abX'), en ? 'Cancel and clear this plan' : 'إلغاء ومسح هذه الخطة'); lab($('#abChat'), en ? 'Open the chat' : 'فتح المحادثة');
+  b.setAttribute('aria-label', en ? 'Plan actions' : 'إجراءات الخطة'); b.hidden = !on; $('#side').classList.toggle('hasplan', on);
 }
 // Cancel: drop the result from the chat, clear the drawn zone and the plan layers, and get the map ready for a new zone
 function cancelPlan() {
@@ -752,7 +989,8 @@ function cancelPlan() {
   renderChat('keep'); if (LAST_TOOL && !mobile()) setTool(LAST_TOOL);
   toast(EN() ? 'Plan cancelled. Draw a new zone on the map' : 'أُلغيت الخطة. ارسم منطقة جديدة على الخريطة');
 }
-$('#abOk').onclick = () => { if (plan) approvePlan(plan); };
+$('#abOk').onclick = () => { if (plan && !plan.approved) approvePlan(plan); };
+$('#abXl').onclick = () => { const p = plan; if (!p || !p.approved || !window.rimthExportPlan) return; $('#abXl').disabled = true; Promise.resolve(window.rimthExportPlan(p, { title: cur && cur.name })).then(() => toast(EN() ? 'Excel file downloaded' : 'تم تنزيل ملف Excel')).catch(() => toast(EN() ? 'Could not download the file' : 'تعذّر تنزيل الملف')).finally(() => { $('#abXl').disabled = false; }); };
 $('#abX').onclick = cancelPlan;
 
 /* -- Conversations -- */
@@ -772,7 +1010,7 @@ function renderChat(scroll) {   // scroll: default = bottom of the chat, 'keep' 
     box.querySelector('.sugg').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.dataset.ar || b.textContent); };
   } else box.innerHTML = cur.msgs.map((m, i) => m.role === 'user' ? `<div class="u">${esc(m.content)}</div>` : m.err ? `<div class="a"><div class="errc"><b>لا توجد نتيجة</b>${esc(m.content)}<small>${esc(m.status || '')}</small></div></div>` :
     `<div class="a">${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show${m.plan.approved ? ' ok' : ''}" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg><span>${m.plan.markers.length} شجرة على الخريطة</span>${m.plan.approved ? '<span class="okt">معتمدة</span>' : ''}</button>${m.plan.approved ? `<button type="button" class="redl" data-i="${i}" title="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}" aria-label="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Excel</span></button>` : ''}</div>` : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}${m.receipt ? rcptHTML(m.receipt) : ''}</div>`).join('');
-  box.scrollTop = scroll === 'keep' ? keep : box.scrollHeight; renderRecent();
+  box.scrollTop = scroll === 'keep' ? keep : box.scrollHeight; peekTop(); renderRecent();
 }
 function opsHTML(p) {
   const O = p.operations; if (!O) return p.weather === null ? '<p class="lim">تعذّر جلب الطقس الحي؛ لم تُحسب جداول الري والرياح والمواسم.</p>' : '';
@@ -860,13 +1098,49 @@ function studyHTML(p) {
   const gpHTML = GP && GP.options && GP.options.length ? `<h6>مقارنة خيارات تجهيز الأرض</h6><div class="tw"><table class="t"><thead><tr><th>الخيار</th><th>البقاء</th><th>خفض الزحف</th><th>تثبيت</th>${GP.thresholds.road_applies ? '<th>الطريق</th>' : ''}<th>درهم/قطعة</th></tr></thead><tbody>${GP.options.map(o => `<tr${o.prep === GP.chosen ? ' class="sel"' : ''}><td>${esc(o.ar)}</td><td>${num(o.survival_pct)}٪</td><td>${num(o.drift_red_pct)}٪</td><td>${num(o.dunes_stab_pct)}٪</td>${GP.thresholds.road_applies ? `<td>${num(o.road_drift_red_pct)}٪</td>` : ''}<td>${num(o.cost_aed_per_site)}</td></tr>`).join('')}</tbody></table></div><ul class="bd"><li>${esc(GP.why.join('؛ '))}</li><li>${GP.thresholds.sand_applies ? `العتبات: بقاء ${num(GP.thresholds.survival_pct)}٪ فأكثر، وخفض زحف ${num(GP.thresholds.drift_red_pct_min)}٪ فأكثر، وتثبيت كثبان ${num(GP.thresholds.dunes_stab_pct_min)}٪ فأكثر` : esc(GP.thresholds.sand_rule)}</li>${gq.fence_m ? `<li>${esc(gq.fence_basis)}</li>` : ''}${(gq.spray_schedule || []).map(x => `<li>رش قبل ${esc(x.species_ar)}: ${dt(x.spray_on, 1)}</li>`).join('')}${GP.options.some(o => o.prep === 'spray') ? `<li>${esc(GP.spray_model_ar)}</li>` : ''}</ul>` : '';
   const infHTML = INF ? `<h6>نطاقات الأمان</h6><ul class="bd"><li>${num(INF.rules.building_buffer_m)} م حول المباني، ${num(INF.rules.road_clear_m)} م من حافة الطريق، ${num(INF.rules.junction_sight_m)} م عند التقاطعات و${num(INF.rules.bend_sight_m)} م عند المنعطفات</li><li>المباني داخل المنطقة ${num(INF.buildings_in_zone)}، والقطع المستبعدة بسببها ${num(INF.plots_excluded)}</li></ul>` : '';
   const windHTML = O ? `<h6>الرياح والميدان</h6><ul class="bd">${O.wind.exposed_rows.length ? `<li>سياج سعف للصفوف ${O.wind.exposed_rows.join(' و')}</li>` : ''}${gust.length ? `<li>هبّات قوية متوقعة: ${gust.map(x => dt(x)).join('، ')}</li>` : ''}<li>أوتاد للشتلات، ورشّ خفيف قبل يوم الهبّة</li>${O.calendar_note ? `<li>${esc(O.calendar_note)}</li>` : ''}</ul>` : '';
-  return `<div class="study rep">${pvBan}
-    <h5>التوصية</h5>
-    <div class="dec ${D.code}"><b>${esc(verdict)}</b>${condNote}<ul class="rs">${B.slice(0, 4).map(x => `<li>${x}</li>`).join('')}</ul></div>
-    <h5>الملخص</h5>
-    <div class="ex">${cards.join('')}</div>
-    <h5>طريقة التطبيق</h5>
-    <ol class="steps">${steps.map(x => `<li>${x}</li>`).join('')}</ol>
+  const en = EN(), T2 = (a, e) => en ? e : a, pc = v => `<bdi dir="ltr" class="n">${typeof v === 'number' ? v.toLocaleString('en') : v}%</bdi>`;
+  // smart alert: target status of the chosen ground-preparation option and the verdict
+  const TH = GP && GP.thresholds, miss = [], gap = (k, v, m) => `${k} ${pc(v)} (${T2('الهدف', 'target')} ${pc(m)})`;
+  if (chO && TH) {
+    if (chO.survival_pct < TH.survival_pct) miss.push(gap(T2('البقاء', 'Survival'), chO.survival_pct, TH.survival_pct));
+    if (TH.sand_applies && chO.drift_red_pct < TH.drift_red_pct_min) miss.push(gap(T2('خفض الزحف', 'Drift reduction'), chO.drift_red_pct, TH.drift_red_pct_min));
+    if (TH.sand_applies && chO.dunes_stab_pct < TH.dunes_stab_pct_min) miss.push(gap(T2('تثبيت الكثبان', 'Dune stabilisation'), chO.dunes_stab_pct, TH.dunes_stab_pct_min));
+    if (TH.road_applies && chO.road_drift_red_pct < TH.road_drift_red_pct_min) miss.push(gap(T2('حماية الطريق', 'Road protection'), chO.road_drift_red_pct, TH.road_drift_red_pct_min)); }
+  const r0 = D.reasons && D.reasons[0] ? esc(D.reasons[0]).replace(/\d{4}-\d{2}-\d{2}/g, x => dt(x)) : '';
+  const al = D.code === 'no' ? { c: 'no', b: esc(verdict), s: r0 }
+    : !anyPass ? { c: '', b: T2('أفضل خيار متاح — لم يحقق كل الأهداف', 'Best available option: not every target was met'),
+        s: (miss.length ? T2('الفجوة: ', 'Gap: ') + miss.join(T2('، ', ', ')) + '. ' : '') + T2('نصيحة: ركّز المنطقة على الطريق المهدد أو الكثبان النشطة، وراجع ورقة «مختبر المحاكاة» في ملف Excel لتقنيات بديلة.', 'Tip: focus the zone on the threatened road or the active dunes, and check the Simulation lab sheet in the Excel file for alternative techniques.') }
+    : cond ? { c: '', b: T2('توصية بشروط', 'Recommended with conditions'), s: r0 }
+    : { c: 'ok', b: T2('حققت الخطة كل الأهداف', 'The plan meets every target'), s: r0 };
+  // recommendation card: title plus one summary line
+  const allSp = spOrder.flatMap(k => by[k].sp), fenceM = GP && GP.windbreak ? GP.windbreak.fence_m + (GP.chosen === 'fence' || GP.chosen === 'hybrid' ? Math.max(0, gq.fence_m - GP.windbreak.fence_m) : 0) : gq ? gq.fence_m : 0;
+  const line = [`${num(E.seedlings)} ${T2('شتلة', 'seedlings')}`, allSp.length ? `${T2('تباعد', 'spacing')} ${spc(allSp).replace(' م', T2(' م', ' m'))}` : null,
+    fenceM > 0 ? `${T2('مصدات', 'fences')} ${num(fenceM)} ${T2('م', 'm')}` : GP && (GP.chosen === 'spray' || GP.chosen === 'hybrid') ? T2('رش مثبت حيوي', 'bio-stabiliser spray') : T2('بدون مصدات', 'no fences'),
+    SO ? (orn.length ? T2('حفر مخلوطة للمزهرات', 'mixed pits for flowering shrubs') : T2('تربة الموقع دون خلط', 'site soil, no mixing')) : null].filter(Boolean).join('<i>·</i>');
+  // six metric tiles
+  const mt = (cls, k, v, sub, sc) => `<div class="m ${cls}"><span class="k">${k}</span><b class="v">${v}</b>${sub ? `<small${sc ? ` class="${sc}"` : ''}>${sub}</small>` : ''}</div>`, uu = s => `<u>${s}</u>`;
+  const MOE = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const peaks = O ? O.irrigation.map(x => x.peak).filter(Boolean) : [], pk = peaks.length ? peaks.reduce((a, b) => b.m3_day > a.m3_day ? b : a) : null, pkM3 = peaks.reduce((a, b) => a + (b.m3_day || 0), 0);
+  const roadOn = RP && RP.threatened_length_m > 0, roadMet = roadOn && TH && TH.road_applies ? RP.reduction_pct >= TH.road_drift_red_pct_min : null;
+  const ha = E.area_m2 != null ? E.area_m2 / 1e4 : null, shp = p.place ? esc(en ? (p.place.name_en || p.place.name_ar) : p.place.name_ar) : (en ? ZNAME_EN : ZNAME)[LAST_TOOL || 'polygon'];
+  const tiles = [
+    mt('tq', T2('البقاء 5 سنوات', '5-year survival'), pc(E.survival_pct), E.p10_survival_pct != null ? `${T2('أسوأ 10٪:', 'Worst 10%:')} ${pc(E.p10_survival_pct)}` : ''),
+    mt('co', T2('حماية الطريق', 'Road protection'), roadOn ? pc(RP.reduction_pct) : '—', !roadOn ? T2('لا طريق مهدد', 'No threatened road') : roadMet == null ? T2('تراكمي 5 سنوات', '5-year cumulative') : `${roadMet ? T2('الهدف محقق', 'Target met') : T2('دون الهدف', 'Below target')} (${pc(TH.road_drift_red_pct_min)})`, roadMet == null ? '' : roadMet ? 'y' : 'x'),
+    E.ridge ? mt('', T2('تغطية القمم', 'Crest coverage'), pc(E.ridge.coverage_pct), `${num(E.ridge.belts_planted)} ${T2('شريط تثبيت', 'stabilising belts')}`)
+      : mt('', T2('تثبيت الكثبان', 'Dune stabilisation'), chO ? pc(chO.dunes_stab_pct) : '—', T2('نتيجة المحرك', 'engine result')),
+    mt('', T2('التكلفة', 'Cost'), E.cost_aed_5y != null ? num(+(E.cost_aed_5y / 1e6).toFixed(2)) + uu(T2('مليون درهم', 'M AED')) : '—', T2('على 5 سنوات', 'over 5 years')),
+    mt('', T2('المياه', 'Water'), num(E.water_m3_day) + uu(T2('م³/يوم', 'm³/day')), pk ? `${T2('ذروة', 'Peak')} ${(en ? MOE : MO)[+pk.from.slice(5, 7) - 1]} ${num(Math.round(pkM3))} ${T2('م³/يوم', 'm³/day')}` : T2('متوسط 5 سنوات', '5-year mean')),
+    mt('', T2('المساحة', 'Area'), ha != null ? num(ha >= 100 ? Math.round(ha) : Math.round(ha * 10) / 10) + uu(T2('هكتار', 'ha')) : '—', shp)];
+  // segmented detail tabs
+  const SEG = [['pl', T2('الزراعة', 'Planting')], ['ir', T2('الري', 'Irrigation')], ['so', T2('التربة', 'Soil')], ['rc', T2('الإيصال', 'Receipt')]];
+  const pane = (k, h, on) => `<div class="tabp" data-tab="${k}" role="tabpanel"${on ? '' : ' hidden'}>${h}</div>`;
+  return `<div class="study rep gl">
+    <div class="alert ${al.c}"><b>${al.b}</b>${al.s ? `<span>${al.s}</span>` : ''}</div>
+    <div class="recc"><b class="rt">${esc(verdict)}</b><p>${line}</p></div>
+    <div class="mx">${tiles.join('')}</div>
+    <div class="seg" role="tablist">${SEG.map(([k, l], x) => `<button type="button" role="tab" data-tab="${k}"${x ? '' : ' class="on"'}>${l}</button>`).join('')}</div>
+    ${pane('pl', s1, 1)}${pane('ir', s3 || `<b>${T2('جدول الري', 'Irrigation schedule')}</b><p class="ln">${T2('لا ري في المحاكاة (أنواع بعلية)', 'No irrigation in the simulation (rain-fed species)')}</p>`)}${pane('so', s2)}
+    ${pane('rc', `${E.large_note ? `<p class="ln">${esc(E.large_note)}</p>` : ''}${badge(st.audit)}${tm}
     <details class="risks more"><summary>تفاصيل إضافية</summary>
       ${ridgeHTML}${modeHTML}${effHTML}${flHTML}${soHTML}${rpHTML}${gpHTML}${infHTML}${windHTML}
       ${D.reasons.length > 1 || (D.canopy_notes || []).length ? `<h6>ملاحظات القرار</h6><ul class="bd">${li(D.reasons)}${li(D.canopy_notes)}</ul>` : ''}
@@ -876,8 +1150,7 @@ function studyHTML(p) {
       ${boqHTML(p)}
       ${opsHTML(p)}
       <h6>عتبات القرار</h6><ul class="bd"><li>نعم: البقاء ${D.thresholds.survival_yes}٪ فأكثر وأسوأ 10٪ لا يقل عن ${D.thresholds.p10_min}٪ بلا شروط</li><li>لا: البقاء أقل من ${D.thresholds.survival_no}٪</li>${D.outside_model.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <h6>إيصال المحاكاة</h6>${E.large_note ? `<p class="ln">${esc(E.large_note)}</p>` : ''}${badge(st.audit)}${tm}
-    </details></div>`;
+    </details>`)}</div>`;
 }
 function soilLine(SO, FL, hasOrn, shadeAr) {   // Soil line in step 2: soil type and the mixing decision
   const T = SO.plots_by_texture, main = Object.entries(T).sort((a, b) => b[1] - a[1])[0], tx = main ? SO.texture_ar[main[0]] : '';
@@ -886,7 +1159,7 @@ function soilLine(SO, FL, hasOrn, shadeAr) {   // Soil line in step 2: soil type
   const M = SO.pit_mix, fl = esc(FL ? FL.ar : 'الشجيرات المزهرة');
   return `${esc(tx)}؛ ${nat}. ${M.plots ? `حفر ${fl}: خلط تربة الحفرة ${M.sand_pct}٪ رمل الموقع + ${M.loam_pct}٪ تربة طينية/طميية لحفظ الرطوبة + ${M.compost_pct}٪ سماد عضوي متحلل` : `${fl}: التربة متماسكة وتُزرع مباشرة دون خلط`}.`;
 }
-$('#msgs').addEventListener('click', e => { const rd = e.target.closest('.redl'); if (rd) { const m = cur.msgs[+rd.dataset.i]; if (m && m.plan && window.rimthExportPlan) { rd.disabled = true; Promise.resolve(window.rimthExportPlan(m.plan, { title: cur && cur.name })).then(() => toast(EN() ? 'Excel file downloaded' : 'تم تنزيل ملف Excel')).catch(() => toast(EN() ? 'Could not download the file' : 'تعذّر تنزيل الملف')).finally(() => { rd.disabled = false; }); } return; } const ap = e.target.closest('.capr'); if (ap) { approvePlan(cur.msgs[+ap.dataset.i].plan); return; } const b = e.target.closest('.show'); if (b) { showPlan(cur.msgs[+b.dataset.i].plan); if (mobile()) toast('انظر الخريطة بالأعلى'); } });
+$('#msgs').addEventListener('click', e => { const tb = e.target.closest('.gl .seg [data-tab]'); if (tb) { const c = tb.closest('.gl'); c.querySelectorAll('.seg [data-tab]').forEach(b => b.classList.toggle('on', b === tb)); c.querySelectorAll('.tabp').forEach(q => { q.hidden = q.dataset.tab !== tb.dataset.tab; }); return; } const rd = e.target.closest('.redl'); if (rd) { const m = cur.msgs[+rd.dataset.i]; if (m && m.plan && window.rimthExportPlan) { rd.disabled = true; Promise.resolve(window.rimthExportPlan(m.plan, { title: cur && cur.name })).then(() => toast(EN() ? 'Excel file downloaded' : 'تم تنزيل ملف Excel')).catch(() => toast(EN() ? 'Could not download the file' : 'تعذّر تنزيل الملف')).finally(() => { rd.disabled = false; }); } return; } const ap = e.target.closest('.capr'); if (ap) { approvePlan(cur.msgs[+ap.dataset.i].plan); return; } const b = e.target.closest('.show'); if (b) { showPlan(cur.msgs[+b.dataset.i].plan); if (mobile()) toast('انظر الخريطة بالأعلى'); } });
 function renderRecent() {
   const f = $('#find').value.trim(), list = chats.filter(c => !f || c.name.includes(f) || c.msgs.some(m => m.content.includes(f)));
   $('#recent').innerHTML = list.length ? list.map(c => `<button data-id="${c.id}" class="${cur && c.id === cur.id ? 'on' : ''}" title="${esc(c.name)}"><span>${esc(c.name)}</span></button>`).join('') : '<div style="color:var(--faint);padding:8px 14px;font-size:13px">لا توجد محادثات بعد</div>';
@@ -914,15 +1187,15 @@ function progressCard(kind) {
     const cap = en ? `${el_s.toFixed(1)}s` : `${el_s.toFixed(1)} ث`;   // seconds counter only, no time estimate
     if (cap !== lastCap) { lastCap = cap; const n = q('.eta'); if (n) n.textContent = cap; }
   };
-  const timer = setInterval(tick, 100), frame = () => { tick(); raf = requestAnimationFrame(frame); }; raf = requestAnimationFrame(frame); tick();
+  stages(0); const timer = setInterval(tick, 100), frame = () => { tick(); raf = requestAnimationFrame(frame); }; raf = requestAnimationFrame(frame); tick();
   return {
     update(j) { job = j; let s = j.status === 'queued' ? 'q' : j.progress ? j.progress.stage : 0; if (s !== 'q' && st !== 'q' && +s < +st) s = st;   // stages only move forward
-      if (s !== st) { st = s; stT = performance.now(); }
+      if (s !== st) { st = s; stT = performance.now(); } stages(st === 'q' || +st === 0 ? 0 : +st <= 3 ? 1 : 2);
       if (j.status === 'queued') { setTxt('.pgT', 'في الطابور'); setTxt('.pgS', `ترتيبك ${j.position} — تعمل وظيفة واحدة في كل مرة`); setTxt('.pgR', ''); return; }
       const p = j.progress; if (!p) { setTxt('.pgT', 'بدأ التشغيل في الـ Sandbox'); setTxt('.pgS', 'تحميل نسخة الشبكة والمحرك…'); return; }
       setTxt('.pgT', `المرحلة ${p.stage} من 6: ${STAGE_AR[p.stage] || ''}`); setTxt('.pgS', p.label || '');
       setTxt('.pgR', p.total > 1 ? `${p.done.toLocaleString('en')} / ${p.total.toLocaleString('en')} ${en ? 'runs' : 'تشغيل'}` : ''); },
-    async finish(ok) { finished = !!ok; tick(); if (ok) await new Promise(r => setTimeout(r, 260)); clearInterval(timer); cancelAnimationFrame(raf); }
+    async finish(ok) { finished = !!ok; stages(ok ? 3 : -1); tick(); if (ok) await new Promise(r => setTimeout(r, 260)); clearInterval(timer); cancelAnimationFrame(raf); }
   };
 }
 // The session title is generated without waiting (does not delay the simulation) and updates the title bar and the drawer together
@@ -938,7 +1211,7 @@ const NETC = { exposed: '#E8A33D', sheltered: '#4FD1A1', blocked: '#8E9AA2' }, N
 function drawNet(layer, z, place) {   // Road network: all classified segments plus the selected study corridors
   if (!map.getPane('infra')) { map.createPane('infra'); map.getPane('infra').style.zIndex = 405; }
   const N = place && place.network, B = L.latLngBounds([]);
-  if (N && N.boundary && N.boundary.length > 2) { const bd = L.polygon(N.boundary, { color: '#F4F1E8', weight: 2.5, opacity: .95, dashArray: '10 6', fill: true, fillColor: '#F4F1E8', fillOpacity: .04, pane: 'infra', interactive: false }); layer.addLayer(bd); B.extend(bd.getBounds());   // locality boundary outline: only roads inside it are studied
+  if (N && N.boundary && N.boundary.length > 2) { const bd = L.polygon(N.boundary, { color: '#4FD1C5', weight: 2.5, opacity: .95, dashArray: '10 6', fill: true, fillColor: '#4FD1C5', fillOpacity: .05, pane: 'infra', interactive: false }); layer.addLayer(bd); B.extend(bd.getBounds());   // locality boundary outline: only roads inside it are studied
     const tl = bd.getBounds().getNorthWest(); layer.addLayer(L.marker(tl, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">حدود ${esc((place.short_ar || '').replace(/^طرق /, '') || 'المنطقة')}</div>`, iconSize: [0, 0] }) })); }
   if (N && N.segments) for (const g of N.segments) { if (g.pts.length < 2) continue; const ln = L.polyline(g.pts, { color: NETC[g.cls] || '#fff', weight: g.sel ? 6 : g.cls === 'blocked' ? 2 : 3.5, opacity: g.cls === 'blocked' ? .55 : .9, dashArray: g.cls === 'blocked' ? '4 5' : null, pane: 'infra', interactive: true })
     .bindTooltip(`مقطع ${N.segment_m} م · ${NETAR[g.cls] || g.cls}${g.sel ? ' · ضمن الدراسة' : ''}`, { sticky: true }); layer.addLayer(ln); B.extend(ln.getBounds()); }
@@ -951,7 +1224,7 @@ function frameZone(z, place) {   // Framing a named place: draw the zone and fly
   if (!z || !Array.isArray(z.polygon)) return;
   if (frameLayer) frameLayer.remove(); frameLayer = L.layerGroup().addTo(map);
   if (z.parts) { const B = drawNet(frameLayer, z, place); if (B.isValid()) map.flyToBounds(B.pad(.08), Object.assign({ duration: 1.2, maxZoom: 16 }, pad())); if (mobile()) toast('تأطير: ' + place.name_ar); return; }
-  const poly = L.polygon(z.polygon, { color: '#F4F7F5', weight: 2, dashArray: '7 6', fillColor: '#F4F7F5', fillOpacity: .05, interactive: false }); frameLayer.addLayer(poly);
+  const poly = L.polygon(z.polygon, { color: '#4FD1C5', weight: 2.2, dashArray: '8 6', fillColor: '#4FD1C5', fillOpacity: .05, interactive: false }); frameLayer.addLayer(poly);
   const b = poly.getBounds(); frameLayer.addLayer(L.marker([b.getNorth(), b.getCenter().lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">${esc(place.name_ar)}</div>`, iconSize: [0, 0] }) }));
   map.flyToBounds(b.pad(.35), Object.assign({ duration: 1.2, maxZoom: 16 }, pad())); if (mobile()) toast('تأطير: ' + place.name_ar);
 }
@@ -1054,10 +1327,51 @@ $('#dictBtn').onclick = () => {
   dict.start();
 };
 
+/* ── Desert Liquid Glass shell: top capsules, stage strip, map key, mobile sheet ── */
+function stages(k) { const el = $('#stages'); if (!el) return; const L = EN() ? ['Check', 'Simulate', 'Verify', 'Result'] : ['فحص', 'محاكاة', 'تحقق', 'النتيجة'];
+  el.innerHTML = L.map((l, i) => `<span class="${k === 4 || k > i ? 'done' : k === i ? 'now' : ''}"><i></i>${l}</span>`).join('<b>•</b>'); }
+function wxCap(d) { const en = EN(), i = Math.round((((d.dir_deg || 0) % 360) + 360) % 360 / 45) % 8,
+    C = en ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] : ['الشمال', 'الشمال الشرقي', 'الشرق', 'الجنوب الشرقي', 'الجنوب', 'الجنوب الغربي', 'الغرب', 'الشمال الغربي'], ic = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${p}`;
+  $('#hWx').innerHTML = `<span class="wi">${ic('><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg>')}<b class="n">${Math.round(d.tmax)}°</b></span>`
+    + `<span class="wi">${ic(` style="transform:rotate(${((d.dir_deg || 0) + 180) % 360}deg)"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`)}<b class="n">${Math.round(d.wind_kmh)}</b><small>${en ? 'km/h from ' + C[i] : 'كم/س من ' + C[i]}</small></span>`
+    + `<span class="wi"><small>${en ? 'Gust' : 'هبّات'}</small><b class="n">${Math.round(d.gust_kmh)}</b><small>${en ? 'km/h' : 'كم/س'}</small></span>`;
+  $('#hud').title = (en ? 'Liwa live forecast, ' : 'توقعات ليوا الحية، ') + d.date; $('#bTemp').textContent = Math.round(d.tmax) + '°'; }
+const SPEN = { ghaf: 'Ghaf', samr: 'Samr', rimth: 'Rimth', thumam: 'Thumam', arta: 'Arta', nakhl: 'Date palm', sidr: 'Sidr', ward: 'Bougainvillea', dafla: 'Oleander', plumeria: 'Plumeria' };
+function renderLegend() { const el = $('#legend'); if (!el) return; const en = EN(), p = plan && plan.markers ? plan : null, nm = k => en ? SPEN[k] || k : (SP[k] || {}).ar || k;
+  const fk = (p && p.decision && p.decision.mode && p.decision.mode.flower && p.decision.mode.flower.key) || 'ward', inPlan = p ? [...new Set(p.markers.map(m => m.sp))] : [];
+  const it = (cls, bg, txt) => `<span><i class="${cls}"${bg ? ` style="background:${bg}"` : ''}></i>${txt}</span>`;
+  el.innerHTML = `<h6>${en ? 'Map key' : 'مفتاح الخريطة'}</h6>` + inPlan.map(k => it('sw', (SP[k] || SP.ghaf).c, en ? `${nm(k)} in the plan` : `${nm(k)} في الخطة`)).join('')
+    + it('cn', '', en ? 'Existing tree cover' : 'غطاء شجري قائم') + it('zn', '', en ? 'Study zone' : 'منطقة الدراسة') + it('fc', '', en ? 'Fences on exposed rows' : 'المصدات (صفوف مكشوفة)')
+    + it('rd', '', en ? 'Protected road' : 'طريق محمي') + it('rj', '', en ? 'Rejected point' : 'نقطة مرفوضة')
+    + (LEG_ALL ? `<div class="sub">${Object.keys(SP).filter(k => !FLOWER_KEYS.includes(k) || k === fk).map(k => it('sw', SP[k].c, nm(k))).join('')}</div>` : '')
+    + `<button type="button" class="all">${LEG_ALL ? (en ? 'Hide species' : 'إخفاء الأنواع') : (en ? 'All species' : 'كل الأنواع')}</button>`; }
+$('#legend').addEventListener('click', e => { if (e.target.closest('.all')) { LEG_ALL = !LEG_ALL; renderLegend(); } });
+function peekTop() { const sd = $('#side'); if (mobile() && sd.dataset.s === 'peek' && sd.classList.contains('hasplan')) $('#msgs').scrollTop = 0; }   // collapsed sheet: the plan summary opens at its top
+function sheet(s) { const sd = $('#side'); sd.dataset.s = s; peekTop(); setTimeout(() => map.invalidateSize(), 340); }
+{ const g = $('#grab'), sd = $('#side'); let y0 = null, h0 = 0, moved = 0;
+  g.addEventListener('pointerdown', e => { y0 = e.clientY; h0 = sd.getBoundingClientRect().height; moved = 0; sd.classList.add('drag'); g.setPointerCapture(e.pointerId); });
+  g.addEventListener('pointermove', e => { if (y0 == null) return; moved = y0 - e.clientY; sd.style.height = Math.max(120, Math.min(innerHeight - 70, h0 + moved)) + 'px'; });
+  const end = () => { if (y0 == null) return; y0 = null; sd.classList.remove('drag'); sd.style.height = ''; sheet(Math.abs(moved) < 8 ? (sd.dataset.s === 'full' ? 'peek' : 'full') : moved > 0 ? 'full' : 'peek'); };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end); }
+$('#peekMore').onclick = e => { e.preventDefault(); sheet('full'); };
+$('#abChat').onclick = () => { sheet('full'); setTimeout(() => $('#q').focus(), 350); };
+$('#drawFab').onclick = () => { const o = !document.body.classList.contains('zopen'); document.body.classList.toggle('zopen', o); if (!o && tool) setTool(null); if (o) sheet('peek'); };
+$('#fsBtn').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); };
+$('#acct').onclick = $('#mMenu').onclick = () => drawer(true);
+$('#bLogo').onclick = () => { if (window.rimthTour) window.rimthTour(); };
+{ const en = EN(), lab = (e, s) => { if (e) { e.title = s; e.setAttribute('aria-label', s); } };
+  $('#bName').textContent = en ? 'Rimth' : 'رمث'; $('#bSec').textContent = en ? "Liwa · Mzaira'a" : 'ليوا · المزيرعة'; $('#bName').dataset.sec = $('#bSec').textContent;
+  lab($('#acct'), en ? 'Account and chats' : 'الحساب والمحادثات'); lab($('#bLogo'), en ? 'How it works' : 'كيف يعمل؟'); lab($('#mMenu'), en ? 'Menu' : 'القائمة'); lab($('#fsBtn'), en ? 'Full screen' : 'ملء الشاشة'); lab($('#drawFab'), en ? 'Drawing tools' : 'أدوات الرسم');
+  $('#q').placeholder = en ? 'Ask about the plan or request a change...' : 'اسأل عن الخطة أو اطلب تعديلاً...';
+  $('#peekMore').textContent = en ? 'Swipe up for details' : 'اسحب للأعلى للتفاصيل';
+  const ZL = { polygon: ['مضلع حر', 'Free polygon'], circle: ['دائرة', 'Circle'], square: ['مربعة', 'Square'], hex: ['سداسية', 'Hexagon'] };
+  document.querySelectorAll('#zones [data-t]').forEach(b => { const z = ZL[b.dataset.t]; if (!z) return; b.querySelector('span').textContent = z[en ? 1 : 0]; lab(b, z[en ? 1 : 0]); }); }
+document.addEventListener('DOMContentLoaded', () => { const lb = document.querySelector('#chat .bar .langb'), c = $('#ctl'); if (lb && c) c.insertBefore(lb, $('#acct')); });
+stages(-1); renderLegend(); sheet('peek');
 newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
 <script src="export/plan-export.js?v=9"></script>
-<script src="tour/tour.js?v=8"></script>
+<script src="tour/tour.js?v=10"></script>
 </body>
 </html>
