@@ -5,7 +5,7 @@
 // road loop; vertices copied from the successful 2026-12-13 free-polygon run (receipt 5e770072c80a7772, Arta windbreak row)
 const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752],[23.109102,53.747177],[23.109102,53.742027],[23.109102,53.732414],[23.108155,53.726406],[23.101523,53.710785],[23.100734,53.706322],[23.101997,53.701515],[23.084153,53.70512],[23.089049,53.71542],[23.089838,53.719883],[23.08747,53.72263],[23.085259,53.724346],[23.083364,53.739452],[23.084311,53.743229],[23.090312,53.754902],[23.092207,53.761253],[23.09347,53.765888],[23.102155,53.768806],[23.110839,53.762798]];
 (function () {
-  const L = window.RLANG === 'ar' ? 'ar' : 'en', SEEN = 'rimth.tour.seen';
+  const L = window.RLANG === 'ar' ? 'ar' : 'en', SEEN = 'rimth.tour.seen', AUTO = 'rimth.tour.auto';
   const T = {
     en: {
       info: 'Info', prompt: 'Welcome to Rimth. Take a one-minute guided tour of the dashboard?', start: 'Start tour', skip: 'Skip',
@@ -93,7 +93,7 @@ const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752]
     const n = T.steps.length, [h, p] = T.steps[idx], last = idx === n - 1;
     ui.card.innerHTML = `<small>${esc(T.step(idx + 1, n))}</small><h4>${esc(h)}</h4><p>${esc(p)}</p>${last && !hasReceipt() ? `<div class="rt-note">${esc(T.noReceipt)}</div>` : ''}
       <div class="rt-row"><div class="rt-dots">${T.steps.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('')}</div><span class="sp"></span>
-      ${last ? '' : `<button class="rt-btn lnk" data-a="skip">${esc(T.skip)}</button>`}${idx ? `<button class="rt-btn" data-a="back">${esc(T.back)}</button>` : ''}<button class="rt-btn pri" data-a="${last ? 'run' : 'next'}">${esc(last ? T.run : T.next)}</button></div>`;   // the last step ends with the sample run instead of Finish, and has no Skip
+      ${idx ? `<button class="rt-btn" data-a="back">${esc(T.back)}</button>` : ''}<button class="rt-btn pri" data-a="${last ? 'run' : 'next'}">${esc(last ? T.run : T.next)}</button></div>`;   // the last step ends with the sample run instead of Finish, and has no Skip
     place(); requestAnimationFrame(place);
   }
   function go(i) { if (!ui) return; if (i < 0 || i >= T.steps.length) return; idx = i; render(); }
@@ -102,6 +102,7 @@ const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752]
     if (document.getElementById('drawer') && document.getElementById('drawer').classList.contains('open') && document.getElementById('scrim')) document.getElementById('scrim').click();
     close(); idx = 0;
     ui = { block: el('div', 'rt-block'), hole: el('div', 'rt-hole'), card: el('div', 'rt-card') };
+    ui.block.onclick = close;   // no Skip button in the steps: clicking outside the card (or Esc) leaves the tour
     ui.card.dir = L === 'ar' ? 'rtl' : 'ltr'; ui.card.setAttribute('role', 'dialog'); ui.card.setAttribute('aria-modal', 'true');
     ui.card.onclick = e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
       if (a === 'next') go(idx + 1); else if (a === 'back') go(idx - 1); else if (a === 'skip' || a === 'done') close();
@@ -113,13 +114,9 @@ const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752]
   function mount() {
     const brand = document.getElementById('brand'); if (!brand || brand.querySelector('.rt-info')) return;
     const b = el('button', 'rt-info', esc(T.info)); b.type = 'button'; b.title = T.info; b.setAttribute('aria-label', T.info); b.onclick = start; brand.appendChild(b);
-    if (!localStorage.getItem(SEEN)) setTimeout(() => {
-      if (ui || localStorage.getItem(SEEN)) return;
-      const c = el('div', 'rt-card rt-prompt', `<p>${esc(T.prompt)}</p><div class="rt-row"><span class="sp"></span><button class="rt-btn lnk" data-a="skip">${esc(T.skip)}</button><button class="rt-btn pri" data-a="start">${esc(T.start)}</button></div>`);
-      c.dir = L === 'ar' ? 'rtl' : 'ltr'; c.setAttribute('role', 'dialog');
-      c.onclick = e => { const x = e.target.closest('button'); if (!x) return; if (x.dataset.a === 'start') start(); else { localStorage.setItem(SEEN, '1'); c.remove(); } };
-      document.body.appendChild(c);
-    }, 1200);
+    // The tour opens by itself on every visit (once per browser tab, so switching the language does not restart it);
+    // clicking outside the card or pressing Esc closes it
+    if (!sessionStorage.getItem(AUTO)) setTimeout(() => { if (ui) return; sessionStorage.setItem(AUTO, '1'); localStorage.setItem(SEEN, '1'); start(); }, 900);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

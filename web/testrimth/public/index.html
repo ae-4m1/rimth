@@ -290,6 +290,12 @@ body.light .audit b{color:#00798a}
 .t .nw,.d{white-space:nowrap}.t .mut{color:var(--mute)}.t td:nth-child(n+3),.t th:nth-child(n+3){white-space:nowrap}
 .rn{font-style:normal;display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.08);font:600 11.5px Inter,sans-serif}
 .more{margin-top:12px}
+.lab{margin-top:12px;border-radius:20px;padding:12px 14px;background:rgba(255,189,46,.06);border:1px solid rgba(255,189,46,.28);white-space:normal;font-size:13px;line-height:1.6}
+.lab h5{margin:0 0 4px;font-size:13px;color:#FFBD2E;font-weight:600}body.light .lab h5{color:#9a6a00}
+.lab .sub{font-size:11.5px;color:var(--mute);margin-bottom:8px}.lab .t{margin-top:9px;padding-top:9px;border-top:1px solid var(--edge)}
+.lab .t b{color:var(--ink)}.lab .eff{display:inline-block;margin-inline-start:6px;padding:0 8px;border-radius:10px;font-size:11.5px;font-weight:600;background:rgba(40,200,120,.16);color:#3fd08a}
+.lab .eff.neg{background:rgba(255,90,90,.14);color:#ff7a7a}.lab .n{font-size:12px;color:var(--mute)}.lab .w{margin-top:2px;color:var(--ink);opacity:.9}
+.lab.pend{background:transparent;border-style:dashed;color:var(--mute);font-size:12px}
 .study .lim{font-size:11.5px;color:var(--mute);margin-top:6px}
 
 /* -- Mobile: map on top, assistant as a bottom sheet -- */
@@ -433,7 +439,7 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 .inbar{gap:10px}
 .inp{padding-inline-start:18px}
 </style>
-<script src="i18n/i18n.js?v=22"></script>
+<script src="i18n/i18n.js?v=23"></script>
 </head>
 <body>
 <div id="map" role="application" aria-label="خريطة ليوا"></div>
@@ -708,7 +714,7 @@ function badge(a) { return `<span class="audit" title="${esc(a.checksum)}"><span
 // One approval state shared by the plan card button and the in-chat button: every copy of the same receipt is updated
 async function approvePlan(p) {
   if (!p || !p.receipt_id) return;
-  const dl = () => { try { if (window.rimthExportPlan) window.rimthExportPlan(p, { title: cur && cur.name }); } catch (e) { toast('تعذّر تنزيل ملف التنفيذ'); } };   // field execution plan CSV in the UI language
+  const dl = () => { if (window.rimthExportPlan) Promise.resolve().then(() => window.rimthExportPlan(p, { title: cur && cur.name })).catch(() => toast('تعذّر تنزيل ملف التنفيذ')); };   // field execution plan workbook (.xlsx) in the UI language
   if (p.approved) return dl();
   try { const r = await fetch('api/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receipt_id: p.receipt_id }) }); const j = await r.json(); if (!r.ok || j.status !== 'ok') throw 0;
     p.approved = true; for (const c of chats.concat([cur])) for (const m of (c && c.msgs) || []) if (m.plan && m.plan.receipt_id === p.receipt_id) m.plan.approved = true;
@@ -734,7 +740,7 @@ function renderChat(scroll) {   // scroll: default = bottom of the chat, 'keep' 
     Orb($('#emptyOrb'), { fixed: true, r: .3 });
     box.querySelector('.sugg').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.dataset.ar || b.textContent); };
   } else box.innerHTML = cur.msgs.map((m, i) => m.role === 'user' ? `<div class="u">${esc(m.content)}</div>` : m.err ? `<div class="a"><div class="errc"><b>لا توجد نتيجة</b>${esc(m.content)}<small>${esc(m.status || '')}</small></div></div>` :
-    `<div class="a">${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show${m.plan.approved ? ' ok' : ''}" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg><span>${m.plan.markers.length} شجرة على الخريطة</span>${m.plan.approved ? '<span class="okt">معتمدة</span>' : ''}</button></div>${m.plan.receipt_id ? `<button type="button" class="approve capr${m.plan.approved ? ' done' : ''}" data-i="${i}">${m.plan.approved ? 'اعتُمدت الفكرة' : 'اعتماد الفكرة'}</button>` : ''}` : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}${m.receipt ? rcptHTML(m.receipt) : ''}</div>`).join('');
+    `<div class="a">${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show${m.plan.approved ? ' ok' : ''}" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg><span>${m.plan.markers.length} شجرة على الخريطة</span>${m.plan.approved ? '<span class="okt">معتمدة</span>' : ''}</button></div>${m.plan.receipt_id ? `<button type="button" class="approve capr${m.plan.approved ? ' done' : ''}" data-i="${i}">${m.plan.approved ? 'اعتُمدت الفكرة' : 'اعتماد الفكرة'}</button>` : ''}` : ''}${m.plan ? labHTML(m.plan) : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}${m.receipt ? rcptHTML(m.receipt) : ''}</div>`).join('');
   box.scrollTop = scroll === 'keep' ? keep : box.scrollHeight; renderRecent();
 }
 function opsHTML(p) {
@@ -918,6 +924,42 @@ function frameZone(z, place) {   // Framing a named place: draw the zone and fly
   const b = poly.getBounds(); frameLayer.addLayer(L.marker([b.getNorth(), b.getCenter().lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">${esc(place.name_ar)}</div>`, iconSize: [0, 0] }) }));
   map.flyToBounds(b.pad(.35), Object.assign({ duration: 1.2, maxZoom: 16 }, pad())); if (mobile()) toast('تأطير: ' + place.name_ar);
 }
+// The study arrives with the receipt-backed report; the language model's verified wording follows a few seconds later and
+// replaces the text of that same card (numbers are unchanged; both versions passed the server's verification gate)
+// Advisory lab section (additive): appended under the verified answer; it never changes the plan, receipt or map
+function labHTML(p) {
+  const en = window.RLANG !== 'ar', L = p.lab;
+  if (!L) return LAB_PENDING.has(p.receipt_id) ? `<div class="lab pend">${en ? 'Simulation lab: testing alternative techniques for this zone in the background...' : 'مختبر المحاكاة يختبر تقنيات بديلة لهذه المنطقة في الخلفية...'}</div>` : '';
+  const pct = v => (v > 0 ? '+' : '') + v + '%', live = L.live || {}, src = (live.sources || []).map(s => s.name + (s.status === 'live' || s.status === 'fresh' ? '' : en ? ' (' + (s.status === 'stale' ? 'cached' : 'unavailable') + ')' : ' (' + (s.status === 'stale' ? 'مخزنة' : 'غير متاحة') + ')')).join(' · ');
+  const item = (x, bad) => `<div class="t"><b>${esc(x.name)}</b><span class="eff${x.effectiveness_vs_standard_pct < 0 ? ' neg' : ''}">${pct(x.effectiveness_vs_standard_pct)} ${en ? 'vs standard' : 'مقابل القياسي'}${x.marginal ? (en ? ' (marginal)' : ' (فرق ضئيل)') : ''}</span>${!bad && x.beats_verified_plan ? `<span class="eff">${en ? 'beats the verified plan' : 'تتفوق على الخطة الموثقة'}</span>` : ''}
+    <div class="n">${en ? 'Survival' : 'البقاء'} ${x.survival_pct}% · ${en ? 'Stabilisation' : 'التثبيت'} ${x.stabilisation_pct}% · ${en ? 'Water' : 'الماء'} ${x.water_m3.toLocaleString('en-US')} m³ — ${esc(x.numbers)}</div><div class="w">${esc(x.why)}</div></div>`;
+  return `<div class="lab"><h5>${en ? 'Evolutionary simulation lab recommendations for this zone' : 'توصيات مختبر المحاكاة التطوري للمنطقة'}</h5>
+    <div class="sub">${en ? `Advisory only: ${L.tested} techniques x ${L.scenarios_per_technique} five-year scenarios on the same species mix, weather conditioned on live data for ${live.lat}, ${live.lon}. The verified plan and its receipt are unchanged.` : `استشاري فقط: ${L.tested} تقنيات × ${L.scenarios_per_technique} سيناريوهات لخمس سنوات على نفس تركيبة الأنواع، بطقس مشروط ببيانات حية للإحداثيات ${live.lat}، ${live.lon}. الخطة الموثقة وإيصالها لم يتغيرا.`}${L.verified_plan ? ` ${en ? 'Verified plan' : 'الخطة الموثقة'}: ${pct(L.verified_plan.effectiveness_vs_standard_pct)} ${en ? 'vs standard' : 'مقابل القياسي'}.` : ''}${L.partial ? (en ? ' (time limit reached; partial results)' : ' (انتهت المهلة؛ نتائج جزئية)') : ''}</div>
+    ${L.context ? `<div class="n">${esc(L.context)}</div>` : ''}${L.top.map(x => item(x)).join('')}${L.not_suitable ? `<div class="t"><b>${en ? 'Least suitable here' : 'الأقل ملاءمة هنا'}:</b> ${item(L.not_suitable, true).replace('<div class="t">', '<div>')}</div>` : ''}
+    <div class="sub" style="margin:8px 0 0">${esc(L.fitness)}. ${en ? 'Sources' : 'المصادر'}: ${esc(src)}</div></div>`;
+}
+const LAB_PENDING = new Set();   // in-memory only, so a reload never shows a stale 'testing' note
+async function pollLab(id, m, sess) {
+  LAB_PENDING.add(m.plan.receipt_id);
+  for (let k = 0; k < 120; k++) {
+    await new Promise(ok => setTimeout(ok, 1500));
+    let r; try { r = await (await fetch('api/job/' + id + '/lab', { cache: 'no-store' })).json(); } catch (e) { continue; }
+    if (r.status === 'pending') continue;
+    LAB_PENDING.delete(m.plan.receipt_id); if (r.status === 'ready' && r.lab) m.plan.lab = r.lab; save();
+    if (cur === sess && !busy) renderChat('keep'); return;
+  }
+  LAB_PENDING.delete(m.plan.receipt_id); if (cur === sess && !busy) renderChat('keep');
+}
+async function upgradeNarration(id, m, sess) {
+  const n0 = m.plan.study && m.plan.study.narration; if (!n0 || n0.source !== 'deterministic') return;
+  for (let k = 0; k < 40; k++) {
+    await new Promise(ok => setTimeout(ok, 1000));
+    let r; try { r = await (await fetch('api/job/' + id + '/narration', { cache: 'no-store' })).json(); } catch (e) { continue; }
+    if (r.status === 'pending') continue; if (r.status !== 'ready' || !r.narration) return;
+    m.plan.study.narration = r.narration; m.content = r.narration.summary || m.content; save();
+    if (cur === sess && !busy) renderChat('keep'); return;
+  }
+}
 async function submit(text, url, body) {
   if (busy) { toast('انتظر انتهاء الدراسة الحالية'); return null; } busy = true;
   const first = !cur.msgs.length, sess = cur;
@@ -927,7 +969,7 @@ async function submit(text, url, body) {
   let out = null;
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let j = await r.json();
-    let framed = false; const t0 = performance.now();
+    let framed = false; const t0 = performance.now(), jid = j.job_id;
     const asPlan = j => ({ zone: j.zone || null, place: j.place || null, infra: j.infra || null, title: j.title, receipt_id: j.receipt_id, existing: j.existing, decision: j.decision, operations: j.operations, weather: j.weather, device: j.device, markers: j.markers, rows: j.rows, layout: j.layout, totals: j.totals, wind_dir_deg: j.wind_dir_deg, model_limits: j.model_limits, rejected: j.rejected, study: j.study, preliminary: !!j.preliminary, timing: j.timing || null });
     while (j.status === 'queued' || j.status === 'running') {
       if (j.place && j.zone && !framed) { framed = true; frameZone(j.zone, j.place); }
@@ -939,7 +981,7 @@ async function submit(text, url, body) {
     const m = j.markers ? { role: 'assistant', content: (j.study.narration && j.study.narration.summary) || '', plan: Object.assign(asPlan(j), { shown_ms: Math.round(performance.now() - t0) }) } : { role: 'assistant', content: j.reply, grounded: true, in_model: j.in_model };
     if (j.markers && j.qa) { m.plan.qa_note = j.qa.reply || ''; m.route = j.qa.route; }
     else if (j.simulation_receipt) { m.receipt = j.simulation_receipt; m.route = j.route; }
-    await PC.finish(true); cur.msgs.push(m); out = m;
+    await PC.finish(true); cur.msgs.push(m); out = m; if (m.plan && jid) { upgradeNarration(jid, m, sess); pollLab(jid, m, sess); }
   } catch (e) { PC.finish(false); cur.msgs.push({ role: 'assistant', content: e.message || 'فشل التشغيل', err: 1, status: e.status || 'network_error' }); }
   busy = false; save(); renderChat(out && out.plan ? 'keep' : undefined); if (out && out.plan) showPlan(out.plan);
   if (out && out.plan && sess === cur) { const box = $('#msgs'), last = [...box.querySelectorAll('.a')].pop();   // align the new result's header with the top of the chat
@@ -996,7 +1038,7 @@ $('#dictBtn').onclick = () => {
 newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
-<script src="export/plan-export.js?v=2"></script>
-<script src="tour/tour.js?v=6"></script>
+<script src="export/plan-export.js?v=5"></script>
+<script src="tour/tour.js?v=8"></script>
 </body>
 </html>

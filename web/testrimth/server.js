@@ -347,6 +347,22 @@ function jobView(j) {
   if (j.status === 'failed') return { status: j.code, error: ERR_AR[j.code] || 'فشل تشغيل الشبكة العصبية أو المحرك — لا توجد نتيجة', job_id: j.id };
   return { status: j.status, job_id: j.id, position: j.status === 'queued' ? QUEUE.indexOf(j) + 1 : 0, progress: j.progress, preview_ready: !!j.preview, preview_receipt: j.preview ? j.preview.receipt_id : null, place: j.place || null, zone: j.place ? j.zoneShow : null };
 }
+// ── Advisory R&D lab (additive): runs after the verified answer is delivered, one at a time, always yielding to user jobs ──
+const ADVISOR = require('./advisor.js');
+let LAB_CHAIN = Promise.resolve(), LAB_WAITING = 0;
+const idle = async () => { while (RUNNING || QUEUE.length) await new Promise(ok => setTimeout(ok, 300)); };
+function scheduleLab(j, rc) {
+  if (LAB_WAITING >= 3) { j.lab = { status: 'none', reason: 'busy' }; return; }
+  j.lab = { status: 'pending' }; LAB_WAITING++;
+  const lang = j.lang, jid = j.id;
+  LAB_CHAIN = LAB_CHAIN.then(async () => {
+    const t = Date.now();
+    try { const out = await Promise.race([ADVISOR.runLab({ rc, lang, nn, idle }), new Promise(ok => setTimeout(() => ok('timeout'), 90000))]);
+      if (out === 'timeout' || !out) { j.lab = { status: 'none', reason: out === 'timeout' ? 'timeout' : 'not_applicable' }; console.log('lab', jid, j.lab.reason); }
+      else { j.lab = { status: 'ready', lab: out }; console.log('lab', jid, JSON.stringify({ ms: Date.now() - t, tested: out.tested, top: out.top.map(x => x.id + ':' + x.effectiveness_vs_standard_pct), live: out.live.sources.map(s => s.status).join('/') })); }
+    } catch (e) { console.error('lab', jid, e.message); j.lab = { status: 'none', reason: 'error' }; }
+    finally { LAB_WAITING--; } });
+}
 async function pump() {
   if (RUNNING || !QUEUE.length) return; const j = RUNNING = QUEUE.shift(); j.status = 'running';
   try {
@@ -364,7 +380,9 @@ async function pump() {
     const rc = out.receipt;
     if (!receiptOk(rc)) { const e = new Error('receipt checksum failed'); e.code = 'receipt_invalid'; throw e; }
     saveReceipt(rc); j.progress = { stage: 6, label: 'كتابة التقرير والتحقق من أرقامه', done: rc.scenarios_tested, total: rc.scenarios_tested };
-    t1 = Date.now(); const NR = await narrate(rc, j.lang); TL.narrate_ms = Date.now() - t1; console.log('timing', j.id, JSON.stringify(TL));
+    // Fast path: the first answer uses the receipt-backed deterministic report (no language-model wait); the model's wording is
+    // prepared in the background, checked by the same verification gate, and offered at /api/job/<id>/narration
+    t1 = Date.now(); const NR = deterministicNarration(rc, facts(rc)); TL.narrate_ms = Date.now() - t1; console.log('timing', j.id, JSON.stringify(TL));
     let resp = buildResponse(rc, NR, j.title || (rc.mode === 'open_species_auto_discovery' ? 'أفضل تركيبة أنواع' : 'خطة بأنواع محددة'));
     j.t.final_ms = Date.now() - j.created; resp.timing = Object.assign({}, j.t); if (j.preview) resp.replaces_preview = j.preview.receipt_id;
     let why = verifyGate(resp, rc);
@@ -377,6 +395,12 @@ async function pump() {
     if (j.req.qa) { j.progress = { stage: 6, label: 'الإجابة عن السؤال من إيصال المقطع التمثيلي', done: rc.scenarios_tested, total: rc.scenarios_tested };
       resp.qa = Object.assign({ question: j.req.qa.question, route: j.place ? 'named_place' : 'general_transect', simulation_receipt: receiptCard(rc) }, await answerFromReceipt(rc, j.req.qa.question, j.req.qa.msgs)); }
     j.result = resp; j.status = 'done';
+    if (!j.req.qa) scheduleLab(j, rc);
+    if (!j.req.qa) { j.narr = { status: 'pending' }; const lang = j.lang, title = resp.title, jid = j.id;
+      narrate(rc, lang).then(N => { if (!N || N.source === 'deterministic') { j.narr = { status: 'none' }; return; }
+        const R = buildResponse(rc, N, title), bad = verifyGate(R, rc);
+        if (bad) { console.error('gate rejected background narration', JSON.stringify({ job: jid, receipt: String(rc.checksum || '').slice(0, 16), mismatch: bad })); j.narr = { status: 'none' }; return; }
+        j.narr = { status: 'ready', narration: R.study.narration }; }).catch(e => { console.error('background narration', e.message); j.narr = { status: 'none' }; }); }
   } catch (e) { j.status = 'failed'; j.code = e.code || 'simulation_failed'; console.error('job', j.id, j.code, e.message); }
   RUNNING = null; j.req = null; setImmediate(pump);
 }
@@ -788,6 +812,10 @@ http.createServer(async (req, res) => {
     const jm = /^\/api\/job\/([0-9a-f]{16})$/.exec(p);
     const jp = /^\/api\/job\/([0-9a-f]{16})\/preview$/.exec(p);
     if (req.method === 'GET' && jp) { const j = JOBS.get(jp[1]); if (!j || !j.preview) return J(res, { status: 'not_found' }, 404); return J(res, j.preview); }
+    const jl = /^\/api\/job\/([0-9a-f]{16})\/lab$/.exec(p);
+    if (req.method === 'GET' && jl) { const j = JOBS.get(jl[1]); if (!j) return J(res, { status: 'not_found' }, 404); return J(res, j.lab || { status: 'none' }); }
+    const jn = /^\/api\/job\/([0-9a-f]{16})\/narration$/.exec(p);
+    if (req.method === 'GET' && jn) { const j = JOBS.get(jn[1]); if (!j) return J(res, { status: 'not_found' }, 404); return J(res, j.narr || { status: 'none' }); }
     if (req.method === 'GET' && jm) { const j = JOBS.get(jm[1]); if (!j) return J(res, { status: 'not_found' }, 404); return J(res, jobView(j)); }
     if (req.method === 'POST' && p === '/api/tr') {   // display translation for free text (LLM replies, titles); numbers must survive unchanged
       if (trLimited(ip)) return J(res, { error: 'rate_limited' }, 429);

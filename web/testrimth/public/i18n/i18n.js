@@ -22,7 +22,7 @@
   const de = document.documentElement; de.lang = 'en'; de.dir = 'ltr';
   st.textContent += 'html[dir=ltr] #legend,html[dir=ltr] .leaflet-tooltip.gt,html[dir=ltr] .gp .leaflet-popup-content,html[dir=ltr] .rpill{direction:ltr}';
   let D = { exact: {}, patterns: [] };
-  try { const x = new XMLHttpRequest(); x.open('GET', 'i18n/en.json?v=20', false); x.send(); if (x.status === 200) D = JSON.parse(x.responseText); } catch (e) { }
+  try { const x = new XMLHttpRequest(); x.open('GET', 'i18n/en.json?v=21', false); x.send(); if (x.status === 200) D = JSON.parse(x.responseText); } catch (e) { }
   const AR = /[\u0600-\u06FF]/, ARW = '\u0621-\u063A\u0640-\u0652\u066E-\u06D3',   // fragment word boundaries: letters and diacritics only
     norm = s => String(s).replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/\s+/g, ' ').trim();   // diacritics and tatweel are ignored when matching
   const EX = new Map(Object.entries(D.exact).map(([k, v]) => [norm(k), v]));

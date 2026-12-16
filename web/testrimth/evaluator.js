@@ -51,6 +51,10 @@ class PlanEnv extends E.LiwaEnv {
     return PLAN.map((p, idx) => { const site = siteOf(this.g, p.cell), acc = accessOf(site), treated = site.sabkha ? 1 : 0;
       return { idx, cell: p.cell, k: site.k, site, acc, treated, siteCost: acc.pipe + acc.tanker + (treated ? 3000 : 0) + (site.k === CLS.crest ? 600 : 0) }; });
   }
+  // Advisory lab only: pulse irrigation delivers the same water as the daily drip, in one pulse every N days (N = this._pulse).
+  // Unset (0) on every verified run, so the default path is unchanged.
+  day(R) { this._d = R.d; return super.day(R); }
+  stepTree(t, w, dry, rng, ex, res, ev) { if (this._pulse > 1) { const k = this._d % this._pulse === 0 ? this._pulse : 0; ex = Object.assign({}, ex, { sL: ex.sL * k, dL: ex.dL * k }); } return super.stepTree(t, w, dry, rng, ex, res, ev); }
   allowed(st) { const a = super.allowed(st); return st.allow ? a.filter(i => st.allow.includes(i)) : a.filter(i => !SPECIES[i].sandbox_addition); }   // No plan: the six Liwa species only (the original reference)
 }
 function mkEnv(cells, plots) { PLAN = cells ? cells.map(c => ({ cell: c })) : null; const env = new PlanEnv(grid, W); PLAN = null; if (plots) env.sites.forEach((st, i) => { st.role = plots[i].role; st.tier = plots[i].tier || null; st.aes = !!plots[i].aes; st.subline = !!plots[i].subline; st.pit = !!plots[i].pit; st.row = plots[i].row; st.pos = plots[i].pos; st.extShelter = plots[i].ext_shelter || 0; st.areaFrac = plots[i].area_frac || 1; st.crestFence = !!plots[i].crest_fence; st.seg = plots[i].seg_mode || (plots[i].protect ? 'protect' : null); if (plots[i].gw_factor != null && typeof st.site.gwAvail === 'number') { st.site = Object.assign({}, st.site); st.site.gwAvail *= plots[i].gw_factor; } }); env.plugins = plugins; env.plants = plantsW; env.methods = B.methods || []; return env; }
@@ -555,6 +559,25 @@ function callHelper(task, local) {   // Sends half the work to the helper, runs 
   const m = WT.receiveMessageOnPort(H.port); if (!m || !m.message || m.message.err) { console.error('helper failed', m && m.message && m.message.err); return [mine, null]; }
   return [mine, m.message.ok];
 }
+// ── Advisory R&D lab: one technique x scenarios, five years, weather conditioned on the zone's live forecast ──
+const LAB_DAYS = 1825;
+function labRun(env, cfg, fc, k, pulse) {
+  applyConfig(env, cfg); const sc = scenario(70000 + k), y = HIST_YEARS[(k * 7 + 3) % HIST_YEARS.length];
+  for (const st of env.sites) { const s = st._soil; if ('gwec' in s) st.site.gwec = s.gwec * sc.gwecMul; if ('gwec0' in s) st.site.gwec0 = s.gwec0 * sc.gwecMul; if ('gwd' in s) st.site.gwd = s.gwd * sc.gwdMul; if ('gwd0' in s) st.site.gwd0 = s.gwd0 * sc.gwdMul; if ('ec0' in s) st.site.ec0 = s.ec0 * sc.ecMul; }
+  const g = Genome.fromJSON(B.hof); g._net = null; env._pulse = pulse || 0;
+  try {
+    const opts = { days: LAB_DAYS, window: y, seed: sc.seed, strategy: strat() }; if (fc && fc.time) opts.W = forecastWeather(fc, y, LAB_DAYS);
+    const R = env.start(x => g.activate(x), opts);
+    while (R.d < R.days) { if (sc.stress && R.d === sc.stress.day) R.force = { type: sc.stress.type, mag: sc.stress.mag }; env.day(R); }
+    const r = env.finish(R); let n0 = 0, n = 0; for (const t of r.plotsOut || []) { n0 += t.n0 || 0; n += Math.max(0, t.n || 0); }
+    return { surv: r.surv || 0, stab: 0.5 * (r.driftRed || 0) + 0.5 * (r.dunesStab || 0), drift: r.driftRed || 0, dunes: r.dunesStab || 0, water: r.water || 0, alive: n, planted: n0, valid: !!r.valid, cost: r.costs || 0 };
+  } finally { env._pulse = 0; for (const st of env.sites) Object.assign(st.site, st._soil); }
+}
+function labVariant(m) {
+  const env = envFor(m.zreq), ks = m.ks || [0, 1, 2, 3], h = Math.ceil(ks.length / 2), mineK = ks.slice(0, h), otherK = ks.slice(h);
+  const [mine, other] = callHelper({ op: 'lab', zreq: m.zreq, cfg: m.cfg, fc: m.fc, ks: otherK, pulse: m.pulse }, () => mineK.map(k => labRun(env, m.cfg, m.fc, k, m.pulse)));
+  return mine.concat(other || otherK.map(k => labRun(env, m.cfg, m.fc, k, m.pulse)));
+}
 const pack = r => ({ fitness: r.fitness, wue: r.wue, plantedSites: r.plantedSites, surv: r.surv, water: r.water, costs: r.costs, dunesStab: r.dunesStab, driftRed: r.driftRed, valid: r.valid, _stress: !!r._stress,
   plotsOut: (r.plotsOut || []).map(t => ({ idx: t.idx, cell: t.cell, key: t.key, n0: t.n0, n: t.n, health: t.health, fence: t.fence, stab: t.stab })), _go: r._go, _plots: r._plots, _stY: r._stY, causes: r.causes,
   chaos: r.chaos ? { floods: r.chaos.floods || 0, scour: r.chaos.scour || 0 } : null, bankrupt: r.bankrupt || 0, violated: r.violated || [] });
@@ -956,6 +979,7 @@ if (require('worker_threads').isMainThread) {
     try { const env = envFor(m.zreq);
       if (m.op === 'vruns') out = { ok: vruns(env, m.cfgs, m.scs, m.days) };
       else if (m.op === 'fruns') out = { ok: fpart(env, m.cfg, m.fc, m.ks, m.CAL) };
+      else if (m.op === 'lab') out = { ok: m.ks.map(k => labRun(env, m.cfg, m.fc, k, m.pulse)) };
       else if (m.op === 'probe') { const o = {}; for (const c of m.keys) { applyConfig(env, { mix: c.mix, layout: c.layout, spacing: 1, amend: 'none' }); const r = run(env, scenario(60000), 730); let n0 = 0, n = 0; for (const t of r.plotsOut || []) { n0 += t.n0; n += t.n; } o[mixKey(c) + '|' + c.layout] = n0 ? Math.round(1000 * n / n0) / 1000 : 0; } out = { ok: o }; }
       else out = { err: 'bad op' };
     } catch (e) { out = { err: String(e && e.message || e).slice(0, 300) }; }
@@ -969,6 +993,7 @@ if (require('worker_threads').isMainThread) {
       else if (m.op === 'base') ok = baseline();
       else if (m.op === 'layout') ok = seedlingLayout(m.tp, m.cfg || { layout: 'free' });
       else if (m.op === 'prep') ok = prepGPU(m.req);
+      else if (m.op === 'lab') ok = labVariant(m);
       else if (m.op === 'job') ok = job(m.req, p => parentPort.postMessage({ id: m.id, progress: p }));
       parentPort.postMessage({ id: m.id, ok });
     } catch (e) { console.error('job error', e && e.stack ? String(e.stack).split('\n').slice(0, 4).join(' | ') : e); parentPort.postMessage({ id: m.id, err: String(e && e.message || e).slice(0, 300) }); }

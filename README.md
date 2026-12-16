@@ -91,7 +91,8 @@ request -> zone points (strict clipping, canopy and infrastructure buffers)
         -> Stage 3  server: finalists x stratified scenarios with the full engine
         -> Stage 4  server: ground preparation comparison (direct, bio-binder spray, frond fence, hybrid)
         -> Stage 5  server: live 16-day forecast track + historical analogue years
-        -> receipt -> verification gate -> report (language model narrates verified numbers only)
+        -> receipt -> verification gate -> instant report (built from the receipt)
+        -> background: language-model wording (re-checked by the gate) + evolutionary simulation lab (advisory)
 ```
 
 - **Multi-corridor fast mode.** For road networks with a GPU stage 2, the finalists are ranked on the GPU in one batch covering all corridors. The server screens the top 4 finalists on 4 scenarios with the full engine, then verifies the selected winner on 16 stratified scenarios.
@@ -129,16 +130,49 @@ The verification gate checks that all irrigation volumes are consistent and that
 
 The report has three sections: recommendation, summary cards, and application method. Technical details sit behind an expandable panel.
 
+- **Instant report.** As soon as the receipt passes verification, the answer is returned with a deterministic report written from the receipt alone, so the user does not wait for the language model (typically 2-5 s saved; end-to-end runs measure about 10-15 s).
+- **Background wording.** The language model then writes its narration in the background. The same verification gate re-checks it, and if it passes, the client swaps the text into the same card without moving the scroll position (`GET /api/job/<id>/narration`). If the model is rate-limited or a number is rejected, the receipt-based report simply stays. Numbers never change between the two versions.
+
+### Evolutionary simulation lab (advisory)
+
+After the verified answer is delivered, an additive background layer (`advisor.js` plus the `lab` operation in `evaluator.js`) replays alternative planting techniques for the same zone. It appends a final section to the answer, "Evolutionary simulation lab recommendations for this zone". It is advisory only. It never edits the receipt, the verified plan, the map, the execution file or any stored data.
+
+- **Live environmental context.** For the zone's own centre coordinates, three open sources are fetched in parallel, each with a hard 4-second timeout and a memory plus on-disk cache:
+  - Open-Meteo 16-day forecast: wind, gusts and direction, temperature, humidity, reference evapotranspiration, rain;
+  - NASA POWER monthly climatology: wind speed and direction, temperature, humidity;
+  - ISRIC SoilGrids topsoil texture estimate.
+
+  A failed source falls back to its cached copy or to the engine's local weather record. The section states the status of each source.
+- **How live data reaches the champion.** The generation 8093 network is frozen, so no input neurons were added. The live forecast conditions the weather it already senses: the first 16 days come from the forecast and the rest of the five years from historical analogue years, with drift scaled by the wind-speed ratio. The SoilGrids estimate (250 m resolution) is used in the explanation only, not in the physics.
+- **Ten techniques**, all on the verified plan's species mix so that differences come from the technique, each over 4 five-year scenarios with common random numbers:
+  - standard layout (role rows, standard spacing, no windbreaks) and the current verified plan;
+  - higher and lower density (spacing x0.8 and x1.3);
+  - palm-frond fences on every plot, fences plus bio soil-stabiliser spray, and spray alone;
+  - the alternative layout (rows or free);
+  - pulse irrigation every 3 days and weekly, delivering the same water as the daily drip. Pulse irrigation is a lab-only option and is off on every verified run.
+- **Fitness:** 40% sand stabilisation (mean of drift reduction and dune stabilisation), 40% five-year seedling survival and 20% water efficiency (living seedlings per m3). Each criterion is taken as a ratio to the standard layout, capped at 2, so no single unit dominates.
+- **Output:**
+  - the best 2-3 techniques, each with its effectiveness versus the standard layout, the change in each criterion, and whether it beats the verified plan;
+  - the least suitable technique;
+  - one line of live data for the zone.
+
+  Differences under 1% are marked as marginal. Explanations are templates filled from the simulated numbers and the live data; no free text is generated.
+- **Guardrails:**
+  - the lab starts only after the answer is returned and always yields to user jobs between techniques;
+  - at most one lab runs at a time, with a queue limit of 3;
+  - each lab has a 25 s compute budget, after which partial results are marked, and an overall 90 s cap;
+  - the client polls `GET /api/job/<id>/lab`.
+
 ### Guided tour
 
-An `Info` button next to the brand opens a five-step spotlight walkthrough (`public/tour/tour.js`), and first-time visitors get a small Start tour / Skip prompt. The steps cover:
+An `Info` button next to the brand opens a five-step spotlight walkthrough (`public/tour/tour.js`). The tour also opens by itself on every new visit (once per browser tab, so reloading or switching the language does not restart it). Clicking outside the tour card or pressing Esc closes it; the steps have no Skip button. The steps cover:
 1. the Liwa - Mzaira'a digital twin map and its data (Copernicus 30 m DEM, Sentinel-2 vegetation mask, OpenStreetMap roads, 1,825-day simulation);
 2. the chat input and zone drawing tools;
 3. the NEAT generation 8093 + RTX 5060 telemetry bar, with server CPU fallback;
 4. the three-section engineering report;
 5. the verification gate and SHA-256 receipt.
 
-The tour text is written in English and Arabic and follows the language toggle. The last step has no Skip button; its "Run the sample" button (in place of Finish) closes the tour, flies the map to a fixed dune-belt polygon and draws it with the normal dashed zone outline. It then runs the polygon as a free-polygon study in the active UI language. The polygon is the belt between Mahdar Wafd (west) and Merwan (north), southwest of Mzaira'a, bounded by the desert road loop. Its 22 vertices are copied from a successful free-polygon run on 2026-12-13 (receipt 5e770072c80a7772).
+The tour text is written in English and Arabic and follows the language toggle. On the last step, the "Run the sample" button (in place of Finish) closes the tour, flies the map to a fixed dune-belt polygon and draws it with the normal dashed zone outline. It then runs the polygon as a free-polygon study in the active UI language. The polygon is the belt between Mahdar Wafd (west) and Merwan (north), southwest of Mzaira'a, bounded by the desert road loop. Its 22 vertices are copied from a successful free-polygon run on 2026-12-13 (receipt 5e770072c80a7772).
 
 ### Progress card
 
@@ -155,12 +189,12 @@ While a study runs, the chat shows one progress card that is updated in place:
 ### Chat panel
 
 - **Approve in the chat:** the map has no floating summary card; every analysis card in the chat carries the full report, the receipt badge (Champion Gen, checksum, receipt link) and its own "Approve idea" button. Approving turns the button into "Idea approved" and the status pill green ("N trees on the map · approved"), in place, so the chat keeps its scroll position.
-- **Field execution plan (CSV):** approving downloads one CSV file in the UI language, `Rimth_Execution_Plan_EN_<timestamp>.csv` or `Rimth_Execution_Plan_AR_<timestamp>.csv`. Both start with a UTF-8 byte-order mark so Excel shows Arabic and unit symbols correctly. Clicking "Idea approved" downloads it again. Sections:
-  1. **Executive summary** (Key, Value): zone, area, groundwater depth, salinity, suitability, expected 5-year survival, sand drift and road-sand reduction, palm-frond fence length, soil policy (native species in site sand without mixing), ground preparation, seedling totals, planting windows, irrigation peak, weather window alerts, and the SHA-256 receipt checksum.
-  2. **5-year irrigation and maintenance schedule:** per row and year, litres per seedling per day, row m3/day, watering interval and pulse, and the rain-skip rule (pulse skipped after 10 mm of rain, in the every-two-weeks phase).
-  3. **Seedling planting and GPS coordinates manifest:** every seedling position drawn on the map (ID, row, species, role, latitude, longitude, spacing, daily water, notes). On large zones the map draws a display sample per plot, so each row's notes also state the plot's full engine seedling count.
+- **Field execution plan (Excel):** approving downloads one Excel workbook in the UI language, `Rimth_Execution_Plan_EN_<timestamp>.xlsx` or `Rimth_Execution_Plan_AR_<timestamp>.xlsx`. It is written in the browser by a small dependency-free XLSX writer (`public/export/plan-export.js`), deflate-compressed. Clicking "Idea approved" downloads it again. Three styled sheets:
+  1. **Summary:** title band with the receipt ID, approval time (UAE time) and sector, then grouped sections (study, site conditions, expected results, construction and planting, water and schedule, verification). Contents: zone, area, groundwater depth, salinity, suitability, expected 5-year survival, sand drift and road-sand reduction, palm-frond fence length, soil policy (native species in site sand without mixing), ground preparation, seedling totals, planting windows, irrigation peak, weather window alerts, and the SHA-256 receipt checksum.
+  2. **Irrigation 5 years:** per row and year, litres per seedling per day, row m3/day, watering interval and pulse, and the rain-skip rule (pulse skipped after 10 mm of rain, in the every-two-weeks phase).
+  3. **Seedlings GPS:** every seedling position drawn on the map (ID, row, species, role, latitude, longitude, spacing, daily water, notes), with a filter on every column. On large zones the map draws a display sample per plot, so each row's notes also state the plot's full engine seedling count.
 
-  All values come from the verified study response; English files contain no Arabic text.
+  Formatting: header rows are frozen, columns are sized to their content, and numbers and coordinates are stored as real numbers (coordinates to 7 decimal places). Arabic workbooks use right-to-left sheets. All values come from the verified study response; English files contain no Arabic text.
 - **Hide AI:** a compact yellow pill (#FFBD2E with dark text, "− Hide", tooltip "Hide AI panel") in the top-left of the chat header hides the whole panel, leaving the map unobstructed. A matching "+ Show AI" pill takes the panel's corner until clicked. Map fitting ignores the hidden panel.
 - **Scroll to the new result:** when a study finishes, the chat smoothly scrolls so that the top of the new result card (its "Recommendation" header) sits at the top of the chat, instead of jumping to the bottom.
 
@@ -334,12 +368,14 @@ rimth/
     ├── rimth/                       # landing page (static)
     └── testrimth/
         ├── server.js                # HTTP server, router, job queue, gate, display translation
-        ├── evaluator.js             # sandbox worker: zones, configs, stages, receipts, layouts
+        ├── evaluator.js             # sandbox worker: zones, configs, stages, receipts, layouts, lab runs
+        ├── advisor.js               # evolutionary simulation lab: live context, techniques, fitness, explanations
         ├── places.js                # place gazetteer, road networks, locality boundaries
         ├── osm.js                   # roads, buildings, farms, clearance rules
         ├── tools/dem_extract.js     # GLO-30 GeoTIFF -> sector Float32 grid
         ├── data/                    # derived DEM, canopy rasters, localities.json
-        ├── public/                  # map UI (index.html), Leaflet, brand, gpu/worker.py
+        ├── public/                  # map UI (index.html), Leaflet, brand, gpu/worker.py,
+        │                            # i18n/, tour/, export/plan-export.js (Excel writer)
         └── snap/
             ├── liwa/                # Liwa engine, species, strategies, plugins, data, champion
             └── src/                 # NEAT, MLP, shared physics, training environments
@@ -353,6 +389,8 @@ rimth/
 - [x] Map dashboard with drawn zones, named roads, road networks and locality boundaries
 - [x] Verification gate, simulation receipts and exact seedling geometry
 - [x] Python Parts 1 and 2 (physics and phased planning)
+- [x] Evolutionary simulation lab with live weather, climatology and soil context (advisory)
+- [x] Instant receipt-based report and styled Excel execution plan
 - [ ] **Future work: aesthetic point-cloud pipeline.** Generate 3D tree point clouds per species and growth stage. Use them to train an aesthetic layout objective with NEAT, scoring visual rhythm, canopy continuity and roadside composition. Render the planted corridors in 3D. Not implemented yet.
 - [ ] Faster server verification (the two-core server is the bottleneck in multi-corridor mode)
 - [ ] Calibration against field observations from Liwa plantings
@@ -364,6 +402,7 @@ rimth/
 - Species parameters, costs and the sandbox additions are estimates and declared assumptions, not field measurements.
 - Road width is not tagged in the OpenStreetMap extract; it is estimated from lanes or road class.
 - The language model never produces coordinates or numbers; all figures come from the receipt.
+- The simulation lab is advisory: it runs 4 scenarios per technique, fewer than the verified stages, and live data covers only the first 16 days of each five-year run. The engine does not model windbreak angle, so the lab compares windbreak types, not orientations.
 
 ## License
 
