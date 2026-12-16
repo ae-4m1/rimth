@@ -86,7 +86,7 @@ The system then frames the zone, runs the pipeline and returns a verified plan.
     - its baseline Fryberger drift index is at or above the active-sand threshold;
     - at least 50 m of the zone lies in its upwind corridor, within 400 m.
   - Only exposed road can be sheltered by the plan.
-- **No roads in range:** when no road is exposed, no percentage is computed. The tile reads "No roads in range" in a neutral colour, the details and the Excel summary say so, and the plan is judged only on dune stabilisation and seedling survival. No road gap appears in the alert.
+- **No roads in range:** when no road is exposed, no percentage is computed. The tile reads "No roads in range" in a neutral colour, the details and the Excel summary say so, and the plan is judged only on dune stabilisation and seedling survival.
 - **Actionable road corridor:**
   - The headline reduction is measured only on exposed segments within 450 m downwind of a planted plot or fence (from the plot edge), the range at which the engine's shelter kernel still acts. Exposed road farther away does not dilute the figure.
   - It compares the sand reaching that covered road with and without the plan, cumulative over 5 years.
@@ -99,7 +99,7 @@ The system then frames the zone, runs the pipeline and returns a verified plan.
 - **Length-aware target:**
   - The *potential* is the reduction this layout would give on the covered road if every plot were fully stabilised.
   - The target is half of that potential, so it scales with how much road the plan actually reaches. The engine's shelter ceiling (70%) caps both values.
-  - The tile shows "Target met" or "Below target" against that target. The smart alert and the Excel summary sheet (English and Arabic) use the same value and status.
+  - The tile shows "Target met" or "Below target" against that target. The Excel summary sheet (English and Arabic) uses the same value and status.
 - **Windbreak rows:** the windward outer row of every road-protection corridor gets a porous palm-frond or mesh sand fence at planting. The fence is renewed whenever it falls below half strength until day 730, then left to decay. A high-flux windward plot within 600 m of a road in a drawn zone gets the same treatment. The row is planted with the pioneers of the winning mix, Arta first when the mix includes it. The fence cost is charged in the engine. `TR_WINDBREAK=0` turns this off.
 - **Cumulative metric:** road protection is cumulative over 5 years. Plot stability is sampled at the end of each simulated year, so early fences and slow canopy growth both count. The year-5 end state and the engine shelter ceiling (`SHELTER_MAX`, 70%) are reported alongside.
 - **Road weighting:** when a threatened road exists, the ground-preparation choice and the multi-corridor finalist screen weight road protection explicitly:
@@ -201,13 +201,12 @@ The dashboard is a full-screen live satellite map with warm amber glass surfaces
   - live weather: today's maximum temperature, wind speed with a direction arrow, and gusts from the live forecast, plus a small GPU-worker status dot;
   - controls: "How it works?" (tour), the language switch (EN / AR) and the account menu (saved chats and theme).
 - **Chat and result panel:** a floating glass card (24 px corners) with the study title and a `+` button for a new study, then a four-stage progress strip (Check, Simulate, Verify, Result) driven by the backend job stages. A result card shows:
-  - a smart alert framed in gold (or turquoise when every target is met, coral when the plan is not recommended) with the gap to each missed target and an improvement tip;
   - the recommendation title with one summary line (seedlings, spacing, fence length, soil);
   - a 3x2 metric grid: 5-year survival with the worst-10% value, road protection with its target status, crest coverage with stabilising belts, cost in million AED over 5 years, water in m3/day with the peak month, and area in hectares with the zone shape;
   - segmented tabs for the details: Planting (species, counts, spacing and planting windows), Irrigation, Soil, and Receipt (the verified receipt badge and all technical details).
 - **Action row inside the panel:** a large glossy gold **Approve plan** button, an **Excel** button (enabled after approval, for downloading again) and a coral **X**, with the text input ("Ask about the plan or request a change...") and the dictation microphone directly below.
 - **Map overlays:** the drawing toolbar floats at the bottom centre of the map (Free polygon in active gold, Circle, Square, Hexagon); the map key card sits in the opposite bottom corner (species in the plan, existing tree cover, the dashed turquoise study zone, fences on exposed rows, protected roads, rejected points, and an "All species" toggle); zoom, full screen, fit and planted-sites buttons form a vertical capsule in the top corner. On the map the study zone is a dashed turquoise line, seedlings are species-coloured dots with a white rim, and a small glass label above each group shows its name, species, seedling count and spacing.
-- **Mobile:** a compact top bar (menu, "Rimth · Liwa · Mzaira'a · 31°", gold logo), zoom buttons on one side and a round gold drawing button on the other that opens the zone tools. The panel becomes a draggable bottom sheet: collapsed, it shows the recommendation, a one-line alert and the three key metrics (survival, road, cost) with "Swipe up for details"; expanded, it shows everything. A fixed bottom row holds the wide gold Approve button, a round download button and a round chat button.
+- **Mobile:** a compact top bar (menu, "Rimth · Liwa · Mzaira'a · 31°", gold logo), zoom buttons on one side and a round gold drawing button on the other that opens the zone tools. The panel becomes a draggable bottom sheet: collapsed, it shows the recommendation and the three key metrics (survival, road, cost) with "Swipe up for details"; expanded, it shows everything. A fixed bottom row holds the wide gold Approve button, a round download button and a round chat button.
 
 ### Guided tour
 
@@ -216,7 +215,7 @@ A "How it works?" button in the top control capsule (or the gold logo) opens an 
 2. drawing a zone with the floating tools, or asking in the chat;
 3. the live weather capsule and how the 16-day forecast drives the simulation, planting windows and irrigation timing;
 4. the neural network at work: the four-stage strip, the frozen NEAT generation 8093 champion, RTX 5060 screening of species and layout combinations across scenarios, and the server re-run in the exact Liwa physics engine (Fryberger drift index), with server CPU fallback;
-5. the result panel: smart alert, recommendation, six metrics and detail tabs;
+5. the result panel: recommendation, six metrics and detail tabs;
 6. seedlings and layers on the map, with the map key;
 7. the verification gate and SHA-256 receipt (the Receipt tab);
 8. approving the plan and the six-sheet Excel workbook.
@@ -262,7 +261,7 @@ While a study runs, the chat shows one progress card that is updated in place:
   - ready to print: A4, fit to page width, header rows repeated on each page, page numbers in the footer.
 
   Arabic workbooks use right-to-left sheets. All plan values come from the verified study response; English files contain no Arabic text.
-- **Scroll to the new result:** when a study finishes, the chat smoothly scrolls so that the top of the new result card (its smart alert) sits at the top of the chat, instead of jumping to the bottom.
+- **Scroll to the new result:** when a study finishes, the chat smoothly scrolls so that the top of the new result card (its recommendation card) sits at the top of the chat, instead of jumping to the bottom.
 - **Hide AI:** a compact gold pill ("− Hide", tooltip "Hide AI panel") in the chat header hides the whole panel, leaving the map unobstructed. A matching "+ Show AI" pill takes the panel's corner until clicked. Map fitting ignores the hidden panel.
 
 ### Language

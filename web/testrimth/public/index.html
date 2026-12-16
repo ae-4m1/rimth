@@ -504,12 +504,13 @@ body.light .bar{background:transparent}
 #stages b{font-weight:400;color:var(--faint);opacity:.6}
 #stages span.done{color:var(--mute)}#stages span.done i{background:var(--turq);box-shadow:0 0 6px rgba(79,209,197,.7)}
 #stages span.now{color:var(--gold);font-weight:600}#stages span.now i{background:var(--gold);box-shadow:0 0 0 3px rgba(229,193,123,.22);animation:pulse 1.2s infinite}
-#msgs{padding-top:14px}
+#msgs{padding-top:16px}
 .u{background:linear-gradient(180deg,rgba(229,193,123,.22),rgba(201,154,74,.14));border:1px solid var(--rim-hi)}
 .show{background:rgba(79,209,197,.12);border-color:rgba(79,209,197,.45);color:var(--turq)}
 .chips .show.ok{background:rgba(79,209,197,.22);border-color:rgba(79,209,197,.75);color:#C9FFF8}
 .audit{background:rgba(255,236,200,.05);border-color:var(--rim)}.audit b{color:var(--gold)}.audit a{color:var(--turq)}
 .study{background:transparent;border:0;box-shadow:none;padding:0}
+.study.gl{margin-top:0}   /* even rhythm: stages, request, recommendation and metrics sit 16/16/12 px apart */
 .stpill i{background:var(--turq);box-shadow:0 0 8px rgba(79,209,197,.8)}
 .empty .sugg button:hover,.empty .sugg button:focus-visible{border-color:var(--active-edge);box-shadow:0 6px 18px rgba(0,0,0,.28),0 0 0 1px rgba(229,193,123,.3)}
 .prog{background:rgba(255,236,200,.05);border-color:var(--rim)}.bar2 i{background:var(--grad)}
@@ -517,13 +518,8 @@ body.light .bar{background:transparent}
 .steps>li::before{background:var(--grad);color:#2B1E0E}
 .t th{background:rgba(255,236,200,.07)}
 
-/* result: smart alert, recommendation, metric grid, segmented tabs */
-.gl .alert{display:flex;flex-direction:column;gap:3px;padding:10px 14px;border-radius:16px;border:1px solid rgba(229,193,123,.55);background:linear-gradient(180deg,rgba(229,193,123,.14),rgba(229,193,123,.05));margin-bottom:10px}
-.gl .alert b{font-size:13.5px;color:var(--gold)}
-.gl .alert span{font-size:12.5px;color:var(--mute);line-height:1.6}
-.gl .alert.ok{border-color:rgba(79,209,197,.55);background:linear-gradient(180deg,rgba(79,209,197,.14),rgba(79,209,197,.04))}.gl .alert.ok b{color:var(--turq)}
-.gl .alert.no{border-color:rgba(224,122,95,.6);background:linear-gradient(180deg,rgba(224,122,95,.16),rgba(224,122,95,.05))}.gl .alert.no b{color:#F2A58F}
-.gl .recc{padding:12px 14px;border-radius:18px;background:rgba(255,236,200,.06);border:1px solid var(--rim);margin-bottom:10px}
+/* result: recommendation, metric grid, segmented tabs */
+.gl .recc{padding:12px 14px;border-radius:18px;background:rgba(255,236,200,.06);border:1px solid var(--rim);margin-bottom:12px}
 .gl .recc .rt{display:block;font-size:16.5px;font-weight:700;color:var(--ink);line-height:1.45}
 .gl .recc p{margin:4px 0 0;font-size:12.5px;color:var(--mute);line-height:1.7}
 .gl .recc p i{font-style:normal;color:var(--faint);margin:0 5px}
@@ -660,7 +656,6 @@ html[dir=rtl] #drawer.open{transform:none}
 @media (max-width:820px) and (min-height:501px){
 #side[data-s=peek].hasplan #chat>.bar,#side[data-s=peek].hasplan #stages{display:none}
 #side[data-s=peek].hasplan #msgs{padding-top:4px}
-#side[data-s=peek] .gl .alert{padding:7px 12px;margin-bottom:8px}#side[data-s=peek] .gl .alert span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden}
 #side[data-s=peek] .gl .recc{padding:9px 12px;margin-bottom:8px}#side[data-s=peek] .gl .recc .rt{font-size:15px}#side[data-s=peek] .gl .recc p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden}
 #side[data-s=peek] .gl .mx{margin-bottom:0}
   #side[data-s=peek] #msgs>:not(:last-child){display:none}
@@ -1101,21 +1096,6 @@ function studyHTML(p) {
   const infHTML = INF ? `<h6>نطاقات الأمان</h6><ul class="bd"><li>${num(INF.rules.building_buffer_m)} م حول المباني، ${num(INF.rules.road_clear_m)} م من حافة الطريق، ${num(INF.rules.junction_sight_m)} م عند التقاطعات و${num(INF.rules.bend_sight_m)} م عند المنعطفات</li><li>المباني داخل المنطقة ${num(INF.buildings_in_zone)}، والقطع المستبعدة بسببها ${num(INF.plots_excluded)}</li></ul>` : '';
   const windHTML = O ? `<h6>الرياح والميدان</h6><ul class="bd">${O.wind.exposed_rows.length ? `<li>سياج سعف للصفوف ${O.wind.exposed_rows.join(' و')}</li>` : ''}${gust.length ? `<li>هبّات قوية متوقعة: ${gust.map(x => dt(x)).join('، ')}</li>` : ''}<li>أوتاد للشتلات، ورشّ خفيف قبل يوم الهبّة</li>${O.calendar_note ? `<li>${esc(O.calendar_note)}</li>` : ''}</ul>` : '';
   const en = EN(), T2 = (a, e) => en ? e : a, pc = v => `<bdi dir="ltr" class="n">${typeof v === 'number' ? v.toLocaleString('en') : v}%</bdi>`;
-  // smart alert: target status of the chosen ground-preparation option and the verdict
-  const TH = GP && GP.thresholds, miss = [], gap = (k, v, m) => `${k} ${pc(v)} (${T2('الهدف', 'target')} ${pc(m)})`;
-  if (chO && TH) {
-    if (chO.survival_pct < TH.survival_pct) miss.push(gap(T2('البقاء', 'Survival'), chO.survival_pct, TH.survival_pct));
-    if (TH.sand_applies && chO.drift_red_pct < TH.drift_red_pct_min) miss.push(gap(T2('خفض الزحف', 'Drift reduction'), chO.drift_red_pct, TH.drift_red_pct_min));
-    if (TH.sand_applies && chO.dunes_stab_pct < TH.dunes_stab_pct_min) miss.push(gap(T2('تثبيت الكثبان', 'Dune stabilisation'), chO.dunes_stab_pct, TH.dunes_stab_pct_min));
-    if (roadOnP && roadMetP === false) miss.push(gap(T2('حماية الطريق', 'Road protection'), RP.reduction_pct, RP.target_pct)); }
-  const missCore = miss.length > 0 || (chO && TH && chO.survival_pct < TH.survival_pct);   // a road-only shortfall on a road-free or well-protected zone is not a failure
-  const r0 = D.reasons && D.reasons[0] ? esc(D.reasons[0]).replace(/\d{4}-\d{2}-\d{2}/g, x => dt(x)) : '';
-  const al = D.code === 'no' ? { c: 'no', b: esc(verdict), s: r0 }
-    : !anyPass && missCore ? { c: '', b: T2('أفضل خيار متاح — لم يحقق كل الأهداف', 'Best available option: not every target was met'),
-        s: (miss.length ? T2('الفجوة: ', 'Gap: ') + miss.join(T2('، ', ', ')) + '. ' : '') + (roadOnP ? T2('نصيحة: ركّز المنطقة على الطريق المهدد أو الكثبان النشطة، وراجع ورقة «مختبر المحاكاة» في ملف Excel لتقنيات بديلة.', 'Tip: focus the zone on the threatened road or the active dunes, and check the Simulation lab sheet in the Excel file for alternative techniques.') : RP && RP.status === 'out_of_reach' ? T2(`نصيحة: الطريق المعرّض ليس ضمن ${num(RP.plan_reach_m)} م من الشتلات والمصدات بطول كافٍ، فمدّ المنطقة نحو الطريق أعلى الريح منه، وراجع ورقة «مختبر المحاكاة» في ملف Excel لتقنيات بديلة.`, `Tip: too little of the exposed road lies within ${RP.plan_reach_m} m of the seedlings and fences, so extend the zone toward the road on its upwind side, and check the Simulation lab sheet in the Excel file for alternative techniques.'`)
-        : T2('نصيحة: لا طرق في النطاق، فركّز المنطقة على الكثبان النشطة، وراجع ورقة «مختبر المحاكاة» في ملف Excel لتقنيات بديلة.', 'Tip: there are no roads in range, so focus the zone on the active dunes, and check the Simulation lab sheet in the Excel file for alternative techniques.')) }
-    : cond ? { c: '', b: T2('توصية بشروط', 'Recommended with conditions'), s: r0 }
-    : { c: 'ok', b: T2('حققت الخطة كل الأهداف', 'The plan meets every target'), s: r0 };
   // recommendation card: title plus one summary line
   const allSp = spOrder.flatMap(k => by[k].sp), fenceM = GP && GP.windbreak ? GP.windbreak.fence_m + (GP.chosen === 'fence' || GP.chosen === 'hybrid' ? Math.max(0, gq.fence_m - GP.windbreak.fence_m) : 0) : gq ? gq.fence_m : 0;
   const line = [`${num(E.seedlings)} ${T2('شتلة', 'seedlings')}`, allSp.length ? `${T2('تباعد', 'spacing')} ${spc(allSp).replace(' م', T2(' م', ' m'))}` : null,
@@ -1141,7 +1121,6 @@ function studyHTML(p) {
   const SEG = [['pl', T2('الزراعة', 'Planting')], ['ir', T2('الري', 'Irrigation')], ['so', T2('التربة', 'Soil')], ['rc', T2('الإيصال', 'Receipt')]];
   const pane = (k, h, on) => `<div class="tabp" data-tab="${k}" role="tabpanel"${on ? '' : ' hidden'}>${h}</div>`;
   return `<div class="study rep gl">
-    <div class="alert ${al.c}"><b>${al.b}</b>${al.s ? `<span>${al.s}</span>` : ''}</div>
     <div class="recc"><b class="rt">${esc(verdict)}</b><p>${line}</p></div>
     <div class="mx">${tiles.join('')}</div>
     <div class="seg" role="tablist">${SEG.map(([k, l], x) => `<button type="button" role="tab" data-tab="${k}"${x ? '' : ' class="on"'}>${l}</button>`).join('')}</div>
@@ -1380,6 +1359,6 @@ newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000
 addEventListener('resize', () => map.invalidateSize());
 </script>
 <script src="export/plan-export.js?v=13"></script>
-<script src="tour/tour.js?v=10"></script>
+<script src="tour/tour.js?v=11"></script>
 </body>
 </html>
