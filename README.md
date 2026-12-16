@@ -87,12 +87,17 @@ The system then frames the zone, runs the pipeline and returns a verified plan.
     - at least 50 m of the zone lies in its upwind corridor, within 400 m.
   - Only exposed road can be sheltered by the plan.
 - **No roads in range:** when no road is exposed, no percentage is computed. The tile reads "No roads in range" in a neutral colour, the details and the Excel summary say so, and the plan is judged only on dune stabilisation and seedling survival. No road gap appears in the alert.
-- **Road-facing corridor metric:**
-  - The headline reduction compares the sand reaching the exposed road with and without the plan, cumulative over 5 years. Unexposed road length is left out of it.
-  - The all-roads value is kept in the receipt for transparency.
+- **Actionable road corridor:**
+  - The headline reduction is measured only on exposed segments within 200 m downwind of a planted plot or fence (from the plot edge). Exposed road farther away does not dilute the figure.
+  - It compares the sand reaching that covered road with and without the plan, cumulative over 5 years.
+  - The covered and exposed lengths are reported together ("8.7 km protected out of 23.8 km exposed") in the details and in the Excel summary sheet. The all-exposed and all-roads values stay in the receipt for transparency.
+  - When exposed road exists but none lies within the plan's reach, the tile reads "No road within plan reach" in a neutral colour, with the exposed length, and the plan is judged on dunes and survival.
+- **Replicated dune belts shelter roads:**
+  - In dune-belt zones the engine simulates one representative plot per stratum and replicates it to the other belts.
+  - Each replicated belt now shelters the road with its representative's yearly stability. Earlier, only the simulated plots were counted, which understated road protection in large belt zones.
 - **Length-aware target:**
-  - The *potential* is the reduction this layout would give on the exposed road if every plot were fully stabilised.
-  - The target is half of that potential, so it scales with how much exposed road the zone can actually shelter.
+  - The *potential* is the reduction this layout would give on the covered road if every plot were fully stabilised.
+  - The target is half of that potential, so it scales with how much road the plan actually reaches. The engine's shelter ceiling (70%) caps both values.
   - The tile shows "Target met" or "Below target" against that target. The smart alert and the Excel summary sheet (English and Arabic) use the same value and status.
 - **Windbreak rows:** the windward outer row of every road-protection corridor gets a porous palm-frond or mesh sand fence at planting. The fence is renewed whenever it falls below half strength until day 730, then left to decay. A high-flux windward plot within 600 m of a road in a drawn zone gets the same treatment. The row is planted with the pioneers of the winning mix, Arta first when the mix includes it. The fence cost is charged in the engine. `TR_WINDBREAK=0` turns this off.
 - **Cumulative metric:** road protection is cumulative over 5 years. Plot stability is sampled at the end of each simulated year, so early fences and slow canopy growth both count. The year-5 end state and the engine shelter ceiling (`SHELTER_MAX`, 70%) are reported alongside.

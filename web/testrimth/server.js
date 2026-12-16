@@ -110,6 +110,7 @@ const SYS_QA = `أنت «رِمْث»، مساعد تقني في لوحة كثب
 
 const pct = v => v + '٪';
 // a road counts for the plan only when it is exposed to sand in the zone's windward corridor (older receipts: threatened length)
+const km = m => (Math.round(m / 100) / 10).toLocaleString('en');
 const roadOn = R => !!R && (R.applies != null ? R.applies : R.threatened_length_m > 0);
 function facts(rc) {
   const b = rc.baseline, F = [], add = (type, text) => F.push({ type, text });
@@ -384,7 +385,7 @@ async function pump() {
     const T0 = Date.now(), TL = {}; TL.queued_ms = T0 - j.created;   // per-step timing log
     try { j.req.forecast = await forecast(); } catch (e) { console.error('forecast', e.message); j.req.forecast = null; } TL.weather_ms = Date.now() - T0;
     let gpu = null;
-    if (gpuOnline()) { let t = Date.now(); const pr = await nn('prep', { req: j.req }, 120000); TL.gpu_prep_ms = Date.now() - t; t = Date.now(); if (pr && pr.task) { gpu = await gpuDispatch(pr.task, p => { j.progress = p; }); if (gpu && !gpu.fallback) { gpu.calibration = pr.task.calibration || null; j.req.gpu = gpu; } TL.gpu_roundtrip_ms = Date.now() - t; } }
+    if (gpuOnline()) { let t = Date.now(); const pr = await nn('prep', { req: j.req }, 120000); TL.gpu_prep_ms = Date.now() - t; t = Date.now(); if (pr && pr.task) { gpu = await gpuDispatch(Object.assign({ client_ip: j.ip || null }, pr.task), p => { j.progress = p; }); if (gpu && !gpu.fallback) { gpu.calibration = pr.task.calibration || null; j.req.gpu = gpu; } TL.gpu_roundtrip_ms = Date.now() - t; } }
     j.req.device = await device(gpu); j.t = { gpu_done_ms: Date.now() - j.created };
     const title = j.title || 'أفضل تركيبة أنواع';
     // [single-shot] No preliminary preview: the GPU result goes straight to full verification and the final output is shown once
@@ -506,9 +507,10 @@ function prepAnswer(rc) {   // Spray versus direct planting and windbreaks: from
 }
 const ROAD_Q = /(طريق|طرق|شارع|شوارع|الشارع|الطريق|مبنى|مباني|منشآت|بيوت|رؤية|تقاطع)/;
 function roadAnswer(rc) { const R = rc.road_protection, I = rc.infrastructure; if (!R && !I) return null; const L = [];
-  if (R && !roadOn(R)) L.push(`لا يوجد طريق معرّض للرمل في نطاق التأثير: ${R.road_length_m ? `${R.road_length_m} م من الطرق داخل المنطقة أو حتى ${R.buffer_m || 150} م أسفل الريح منها، لكن لا مقطع منها فوق عتبة الرمل النشط ويقع خلف المنطقة في اتجاه الريح` : 'لا طرق داخل المنطقة ولا أسفل الريح منها'}. لذلك يُقيَّم نجاح الخطة بتثبيت الكثبان وبقاء الشتلات فقط.`);
+  if (R && !roadOn(R) && R.status === 'out_of_reach') L.push(`توجد ${km(R.exposed_length_m)} كم من الطرق المعرّضة للرمل حول المنطقة، لكن لا مقطع منها يقع ضمن ${R.plan_reach_m} م باتجاه الريح من أي شتلة أو مصدة في هذه الخطة، فلا تُحسب له نسبة حماية. يُقيَّم نجاح الخطة بتثبيت الكثبان وبقاء الشتلات.`);
+  else if (R && !roadOn(R)) L.push(`لا يوجد طريق معرّض للرمل في نطاق التأثير: ${R.road_length_m ? `${R.road_length_m} م من الطرق داخل المنطقة أو حتى ${R.buffer_m || 150} م أسفل الريح منها، لكن لا مقطع منها فوق عتبة الرمل النشط ويقع خلف المنطقة في اتجاه الريح` : 'لا طرق داخل المنطقة ولا أسفل الريح منها'}. لذلك يُقيَّم نجاح الخطة بتثبيت الكثبان وبقاء الشتلات فقط.`);
   else if (R) { L.push(`حماية الطرق في هذه الخطة (من الإيصال ${rc.checksum.slice(0, 16)}، الجيل ${rc.champion_gen}): خفض الرمل الواصل إلى الطرق ${R.reduction_pct}٪ في المتوسط، وبين ${R.p10_reduction_pct}٪ و${R.p90_reduction_pct}٪ عبر ${R.scenarios} سيناريو طبقي.`);
-    L.push(`طول الطرق المقيسة ${R.road_length_m} م، منها ${R.exposed_length_m != null ? R.exposed_length_m : R.threatened_length_m} م معرّضة للرمل في ممر الريح نحو الطريق (فوق عتبة الرمل النشط ${R.active_sand_threshold})${R.target_pct != null ? `، والهدف ${R.target_pct}٪ (${R.meets_target ? 'محقق' : 'غير محقق'})` : ''}. مؤشر الانجراف على الطريق ${R.baseline_drift_index} بدون الخطة و${R.with_plan_drift_index} معها.`);
+    L.push(`طول الطرق المقيسة ${R.road_length_m} م، منها ${R.exposed_length_m != null ? R.exposed_length_m : R.threatened_length_m} م معرّضة للرمل في ممر الريح نحو الطريق (فوق عتبة الرمل النشط ${R.active_sand_threshold})${R.covered_length_m != null ? `؛ تمت حماية ${km(R.covered_length_m)} كم من أصل ${km(R.exposed_length_m)} كم معرّضة (المقاطع الواقعة ضمن ${R.plan_reach_m} م باتجاه الريح من الشتلات والمصدات)، والنسبة محسوبة عليها` : ''}${R.target_pct != null ? `، والهدف ${R.target_pct}٪ (${R.meets_target ? 'محقق' : 'غير محقق'})` : ''}. مؤشر الانجراف على الطريق ${R.baseline_drift_index} بدون الخطة و${R.with_plan_drift_index} معها.`);
     for (const x of R.roads) if (x.reduction_pct != null) L.push(`- ${x.name_ar} (${x.cls_ar}، عرض تقديري ${x.width_m} م): ${x.length_m} م، خفض ${x.reduction_pct}٪.`);
     L.push('طريقة القياس: ' + R.method + '.'); }
   else L.push('لا يوجد طريق داخل المنطقة أو أسفل الريح منها ضمن نطاق التأثير، فلا يُقاس رمل واصل إلى طريق، ويُقيَّم نجاح الخطة بتثبيت الكثبان وبقاء الشتلات فقط.');
@@ -697,7 +699,7 @@ function planBrief(rc) {
 - Expected 5-year survival ${rc.survival_pct}% (worst 10% of scenarios ${rc.p10_survival_pct}%); sand-drift reduction ${rc.drift_red_pct}%; dune stabilisation ${rc.dunes_stab_pct}%.
 - Water ${T.water_m3_day} m3/day on average over 5 years; estimated cost ${rc.cost_aed} AED over 5 years.
 - Ground preparation: ${G.chosen || '-'}${G.windbreak ? `; porous palm-frond fences on the windward rows, total fence length ${G.windbreak.fence_m} m (a length, not a diameter), renewed for the first two years` : ''}.
-${roadOn(R) ? `- Roads: ${R.exposed_length_m != null ? R.exposed_length_m : R.threatened_length_m} m of road exposed to sand in the zone's windward corridor; the plan reduces sand reaching it by ${R.reduction_pct}% over 5 years.${R.target_pct != null ? ` Road-protection target ${R.target_pct}%: ${R.meets_target ? 'MET' : 'NOT MET (the plan falls short on road protection)'}.` : ''}\n` : '- Roads: no road exposed to sand in range, so road protection does not apply and the plan is judged on dune stabilisation and seedling survival.\n'}${RG ? `- Dune crest coverage ${RG.coverage_pct}% (target ${RG.target_pct}%), ${RG.belts_planted} stabilising belts.\n` : ''}- Site averages: groundwater depth ${avg('gwd_m')} m, groundwater salinity ${avg('gwec_ds_m')} dS/m, drift index ${avg('drift')}.
+${roadOn(R) ? `- Roads: ${R.covered_length_m != null ? `${R.covered_length_m} m of exposed road lies within the plan's reach (${R.plan_reach_m} m downwind of its seedlings and fences), out of ${R.exposed_length_m} m exposed in total` : `${R.exposed_length_m != null ? R.exposed_length_m : R.threatened_length_m} m of road exposed to sand`}; on that covered road the plan reduces sand reaching it by ${R.reduction_pct}% over 5 years.${R.target_pct != null ? ` Road-protection target ${R.target_pct}%: ${R.meets_target ? 'MET' : 'NOT MET (the plan falls short on road protection)'}.` : ''}\n` : R && R.status === 'out_of_reach' ? `- Roads: ${R.exposed_length_m} m of road is exposed to sand around the zone, but none lies within ${R.plan_reach_m} m downwind of the plan's seedlings or fences, so no road-protection percentage applies; the plan is judged on dune stabilisation and seedling survival.\n` : '- Roads: no road exposed to sand in range, so road protection does not apply and the plan is judged on dune stabilisation and seedling survival.\n'}${RG ? `- Dune crest coverage ${RG.coverage_pct}% (target ${RG.target_pct}%), ${RG.belts_planted} stabilising belts.\n` : ''}- Site averages: groundwater depth ${avg('gwd_m')} m, groundwater salinity ${avg('gwec_ds_m')} dS/m, drift index ${avg('drift')}.
 - Main simulated causes of seedling loss: ${dc || 'none'}.`;
 }
 const SYS_CHAT = L => `You are Rimth (رِمث), the friendly assistant of the Rimth platform for greening Liwa and stabilising its dunes.
@@ -865,11 +867,11 @@ http.createServer(async (req, res) => {
       if (p === '/api/zone') {
         const z = validZone(b.zone); if (!z) return J(res, { status: 'bad_zone', error: 'شكل المنطقة غير صالح' }, 400);
         const species = (Array.isArray(b.species) ? b.species : []).filter(k => SP4[k]);
-        const j = newJob({ source: 'zone', zone: z, species }, noEmoji(b.title || '')); j.lang = b.lang === 'en' ? 'en' : 'ar'; return J(res, jobView(j), 202);
+        const j = newJob({ source: 'zone', zone: z, species }, noEmoji(b.title || '')); j.lang = b.lang === 'en' ? 'en' : 'ar'; j.ip = ip; return J(res, jobView(j), 202);
       }
       const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 2000) })).filter(m => m.content);
       if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return J(res, { status: 'bad_request', error: 'رسالة فارغة' }, 400);
-      try { return J(res, await chat(msgs, b.receipt_id, b.lang === 'en' ? 'en' : 'ar')); } catch (e) { return fail(res, e); }
+      try { const o = await chat(msgs, b.receipt_id, b.lang === 'en' ? 'en' : 'ar'); const cj = o && o.job_id && JOBS.get(o.job_id); if (cj) cj.ip = ip; return J(res, o); } catch (e) { return fail(res, e); }
     }
     if (req.method === 'POST' && p === '/api/title') { const b = await readBody(req, 8e3); return J(res, await makeTitle(typeof b.text === 'string' ? b.text.slice(0, 600) : '', b.receipt_id, b.zone && typeof b.zone === 'object' ? b.zone : null, b.avoid)); }
     if (req.method === 'POST' && p === '/api/approve') {
@@ -888,11 +890,11 @@ http.createServer(async (req, res) => {
       if (!tokOk(req.headers['x-tr-token'])) return J(res, { error: 'unauthorized' }, 403);
       if (req.headers['x-worker'] !== GPU_VER) { GPU.outdated = { version: String(req.headers['x-worker'] || '').slice(0, 20), device: String(req.headers['x-device'] || '').slice(0, 60), at: Date.now() }; return J(res, { error: 'outdated_worker', need: GPU_VER }, 426); }
       GPU.seen = Date.now(); GPU.device = String(req.headers['x-device'] || '').slice(0, 60);
-      const give = T => { T.claimed = true; GPU.seen = Date.now(); J(res, T.task); };
+      const wip = { 'X-TR-Client-IP': String(ip).slice(0, 45) }, give = T => { T.claimed = true; GPU.seen = Date.now(); send(res, 200, JSON.stringify(T.task), MIME['.json'], Object.assign({ 'Cache-Control': 'no-store' }, wip)); };
       if (GPU.pending && !GPU.pending.claimed) return give(GPU.pending);
       GPU.polling++; let done = false; const fin = () => { if (done) return; done = true; GPU.polling--; GPU.seen = Date.now(); GPU.waiters = GPU.waiters.filter(f => f !== w); };
       const w = T => { fin(); give(T); };
-      GPU.waiters.push(w); const tm = setTimeout(() => { fin(); res.writeHead(204); res.end(); }, 25000); req.on('close', () => { clearTimeout(tm); fin(); }); return;
+      GPU.waiters.push(w); const tm = setTimeout(() => { fin(); res.writeHead(204, wip); res.end(); }, 25000); req.on('close', () => { clearTimeout(tm); fin(); }); return;
     }
     if (p === '/api/gpu/result' && req.method === 'POST') {
       if (!tokOk(req.headers['x-tr-token'])) return J(res, { error: 'unauthorized' }, 403);

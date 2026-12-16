@@ -852,7 +852,7 @@ function job(req, progress) {
       exclude: `قطع تتقاطع مع الغطاء القائم أو ضمن ${CAN_ROOT_BUFFER_M} م منه تُستبعد قبل المحاكاة`,
       shelter: `حماية الأشجار القائمة أعلى الريح (حتى ${CAN_FETCH_M} م) تدخل حدّ الحماية في المحرك (shelterOf) بحد أقصى ${Math.round(CAN_SHELTER_MAX * 100)}٪، فتخفض زحف الرمل والدفن على القطعة؛ المحرك يستعمل معادلة Fryberger لا Bagnold`,
       water: `توفر الماء الجوفي في القطعة يُخفض بنسبة ${CAN_GW_K} × نسبة الغطاء القائم ضمن ${CAN_GW_R} م لاستهلاك الأشجار القائمة من الخزان` } }) : null,
-    mode_switch: geo.mode || null, ground_prep: GP, infrastructure: geo.infra || null, road_protection: roadDrift(env, geo, win._runs), tree_placements, seedling_layout: seedlingLayout(tree_placements, win.cfg, geo), rejected_points: rejected,
+    mode_switch: geo.mode || null, ground_prep: GP, infrastructure: geo.infra || null, road_protection: roadDrift(env, geo, win._runs, tree_placements.filter(t => t.replica_of && t.idx != null).map(t => [t.lat, t.lon, t.idx]), tree_placements.map(t => [t.lat, t.lon])), tree_placements, seedling_layout: seedlingLayout(tree_placements, win.cfg, geo), rejected_points: rejected,
     survival_pct: F.survival_pct, p10_survival_pct: F.p10_survival_pct, worst_survival_pct: F.worst_survival_pct, water_m3: F.water_m3, cost_aed: F.cost_aed, water_m3_per_site: F.water_m3_per_site, cost_aed_per_site: F.cost_aed_per_site,
     ridge_coverage: RIDGE_OUT, dunes_stab_pct: F.dunes_stab_pct, drift_red_pct: F.drift_red_pct, valid_pct: F.valid_pct, fitness: F.fitness, baseline: base, fitness_delta: r3(F.fitness - base.fitness), death_causes: causes, risk_flags,
     operations: ops, weather: fc ? { source: fc.source, fetched_at: fc.fetched_at, lat: fc.lat, lon: fc.lon, first_date: fc.time[0], last_date: fc.time[fc.time.length - 1], days: fc.time.length, daily: fc.time.map((t, d) => ({ date: t, tmax: fc.temperature_2m_max[d], tmin: fc.temperature_2m_min[d], rh: fc.relative_humidity_2m_mean[d], rain_mm: fc.precipitation_sum[d], wind_kmh: fc.wind_speed_10m_max[d], gust_kmh: fc.wind_gusts_10m_max[d], dir_deg: fc.wind_direction_10m_dominant[d], et0_mm: fc.et0_fao_evapotranspiration[d] })) } : null,
@@ -875,36 +875,46 @@ const PLOT_R = Math.sqrt(2500 / Math.PI);   // A disc with the same area as the 
 // ROAD_CORR_MIN_M of the zone lies in its upwind corridor (within ROAD_BUF_M), so the plan can actually shelter it.
 // The headline reduction is measured on exposed samples only. The target scales with the exposed road: it is
 // ROAD_TARGET_SHARE of the reduction this layout would give if every plot were fully stabilised (its geometric potential).
-const ROAD_BUF_M = 400, ROAD_CORR_MIN_M = 50, ROAD_TARGET_SHARE = 0.5;
-function roadDrift(env, geo, runs) {
+// Actionable corridor: the headline is measured only on exposed segments that lie within ROAD_PLAN_M downwind of a planted
+// plot or fence (plot edge), so distant roads the plan never reaches do not dilute it. Replicated dune belts shelter the road
+// with the stability of the representative plot the engine simulated for their stratum (extra = [[lat, lon, repIdx], ...]).
+const ROAD_BUF_M = 400, ROAD_CORR_MIN_M = 50, ROAD_TARGET_SHARE = 0.5, ROAD_PLAN_M = 200;
+function roadDrift(env, geo, runs, extra, planted) {
   const S = (geo && geo.road_samples) || []; if (!S.length || !runs || !runs.length) return null;
   const T = (grid.wind && grid.wind.T) || { x: 0.41, y: -0.91 }, tn = Math.hypot(T.x, T.y), tx = T.x / tn, ty = T.y / tn, SM = E.SHELTER_M || 2500, SX = E.SHELTER_MAX || 0.7;
-  const PL = env.sites.map((st, i) => { const P0 = geo.plots && geo.plots[i]; return P0 && P0.ll ? P0.ll : llOf(st.cell); }), idx = new Map(env.sites.map((s, i) => [s.cell, i]));
+  const PL0 = env.sites.map((st, i) => { const P0 = geo.plots && geo.plots[i]; return P0 && P0.ll ? P0.ll : llOf(st.cell); }), idx = new Map(env.sites.map((s, i) => [s.cell, i])), nS0 = PL0.length;
+  const XR = (extra || []).filter(x => x[2] != null && x[2] >= 0 && x[2] < nS0), PL = PL0.concat(XR.map(x => [x[0], x[1]]));
+  const grow = a => { if (!XR.length) return a; const b = new Float64Array(PL.length); b.set(a.subarray ? a.subarray(0, nS0) : a.slice(0, nS0)); XR.forEach((x, j) => { b[nS0 + j] = a[x[2]]; }); return b; };   // replicas take their representative's stability
+  const PP = planted && planted.length ? planted : PL;   // planted positions (seedlings and fences) that define the plan's reach
   const base = S.map(p => { const c = cellAt(p.la, p.lo), d0 = c >= 0 ? grid.drift[c] : 0, can = CANOPY ? canUpwind(p.la, p.lo, tx, ty).shelter : 0, bu = OSM.bldUpwind(p.la, p.lo, tx, ty).shelter; return d0 * (1 - can) * (1 - bu); });
   const K = S.map(p => { const kx = M_LAT * Math.cos(p.la * Math.PI / 180), out = []; PL.forEach(([la, lo], i) => { const e = (p.lo - lo) * kx, n = (p.la - la) * M_LAT, d = Math.max(1, Math.hypot(e, n)), al = (e * tx + n * ty) / d; if (d <= SM && al > 0.5) out.push([i, 0.7 * al * Math.exp(-d / 1200)]); }); return out; });
   const EX = S.map((p, k) => base[k] >= E.STAB_T && (p.up_m == null || p.up_m >= ROAD_CORR_MIN_M));   // exposed: active sand and zone upwind
-  const nm = ri => OSM.roads[ri].name_ar || OSM.roads[ri].cls_ar, byR = new Map(); S.forEach((p, k) => { let o = byR.get(nm(p.ri)); if (!o) byR.set(nm(p.ri), o = { ri: p.ri, L: 0, b: 0, inc: 0, thr: 0, ex: 0, eb: 0, einc: 0, in_zone_m: 0 }); o.L += p.len; o.b += base[k] * p.len; if (base[k] >= E.STAB_T) o.thr += p.len; if (EX[k]) { o.ex += p.len; o.eb += base[k] * p.len; } if (p.in_zone) o.in_zone_m += p.len; });
+  const REACH = ROAD_PLAN_M + PLOT_R, CV = S.map((p, k) => EX[k] && PP.some(([la, lo]) => { const kx = M_LAT * Math.cos(p.la * Math.PI / 180), e = (p.lo - lo) * kx, n = (p.la - la) * M_LAT, d = Math.hypot(e, n); return d <= REACH && (d < PLOT_R || (e * tx + n * ty) / d > 0.5); }));   // covered: within the plan's downwind reach
+  const nm = ri => OSM.roads[ri].name_ar || OSM.roads[ri].cls_ar, byR = new Map(); S.forEach((p, k) => { let o = byR.get(nm(p.ri)); if (!o) byR.set(nm(p.ri), o = { ri: p.ri, L: 0, b: 0, inc: 0, thr: 0, ex: 0, cv: 0, eb: 0, einc: 0, in_zone_m: 0 }); o.L += p.len; o.b += base[k] * p.len; if (base[k] >= E.STAB_T) o.thr += p.len; if (EX[k]) o.ex += p.len; if (CV[k]) { o.cv += p.len; o.eb += base[k] * p.len; } if (p.in_zone) o.in_zone_m += p.len; });
   const perRun = [], endRun = [];   // cumulative: plot stability at the end of each simulated year (sand reaching the road over 5 years); end state: year 5 only
-  const pass = (st, acc) => { let B = 0, I = 0, XB = 0, XI = 0; S.forEach((p, k) => { let keep = 1; for (const [i, w] of K[k]) keep *= 1 - w * st[i]; const inc = base[k] * (1 - Math.min(SX, 1 - keep)); B += base[k] * p.len; I += inc * p.len; if (EX[k]) { XB += base[k] * p.len; XI += inc * p.len; } if (acc) acc(p, inc, k); }); return [B, I, XB, XI]; };
+  let EB = 0, EI = 0;   // exposed-road totals (all exposed length, for the explanatory line)
+  const pass = (st0, acc) => { const st = grow(st0); let B = 0, I = 0, XB = 0, XI = 0; S.forEach((p, k) => { let keep = 1; for (const [i, w] of K[k]) keep *= 1 - w * st[i]; const inc = base[k] * (1 - Math.min(SX, 1 - keep)); B += base[k] * p.len; I += inc * p.len; if (CV[k]) { XB += base[k] * p.len; XI += inc * p.len; } if (EX[k]) { EB += base[k] * p.len; EI += inc * p.len; } if (acc) acc(p, inc, k); }); return [B, I, XB, XI]; };
   const perRunX = [], endRunX = []; let XBt = 0, XIt = 0;
   for (const r of runs) { const st = new Float64Array(PL.length); for (const t of r.plotsOut || []) { const i = t.idx != null ? t.idx : idx.get(t.cell); if (i != null && t.n > 0) st[i] = Math.max(st[i], t.stab || 0); }
     const [Be, Ie, XBe, XIe] = pass(st); endRun.push(Be > 0 ? 100 * (1 - Ie / Be) : 0); endRunX.push(XBe > 0 ? 100 * (1 - XIe / XBe) : 0);
     const snaps = r._stY && r._stY.length ? r._stY.map(sn => { const a = new Float64Array(PL.length); for (const [i, s] of sn) a[i] = Math.max(a[i], s); return a; }) : [st];
-    let B = 0, I = 0, XB = 0, XI = 0; for (const a of snaps) { const [b, ii, xb, xi] = pass(a, (p, inc, k) => { const o = byR.get(nm(p.ri)), w = p.len / runs.length / snaps.length; o.inc += inc * w; if (EX[k]) o.einc += inc * w; }); B += b; I += ii; XB += xb; XI += xi; }
+    let B = 0, I = 0, XB = 0, XI = 0; for (const a of snaps) { const [b, ii, xb, xi] = pass(a, (p, inc, k) => { const o = byR.get(nm(p.ri)), w = p.len / runs.length / snaps.length; o.inc += inc * w; if (CV[k]) o.einc += inc * w; }); B += b; I += ii; XB += xb; XI += xi; }
     perRun.push(B > 0 ? 100 * (1 - I / B) : 0); perRunX.push(XB > 0 ? 100 * (1 - XI / XB) : 0); XBt += XB; XIt += XI; }
   const L = [...byR.values()], Bt = L.reduce((a, o) => a + o.b, 0), It = L.reduce((a, o) => a + o.inc, 0), mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
-  const exL = Math.round(L.reduce((a, o) => a + o.ex, 0)), applies = exL > 0, srt = (applies ? perRunX : perRun).slice().sort((a, b) => a - b);
-  const pot = applies ? (() => { const [, , xb, xi] = pass(new Float64Array(PL.length).fill(1)); return xb > 0 ? r1(100 * (1 - xi / xb)) : 0; })() : null;   // geometric potential of this layout on the exposed road
+  const exL = Math.round(L.reduce((a, o) => a + o.ex, 0)), cvL = Math.round(L.reduce((a, o) => a + o.cv, 0)), applies = cvL > 0, srt = (applies ? perRunX : perRun).slice().sort((a, b) => a - b);
+  const exRed = EB > 0 ? r1(100 * (1 - EI / EB)) : null;
+  const pot = applies ? (() => { const [, , xb, xi] = pass(new Float64Array(nS0).fill(1)); return xb > 0 ? r1(100 * (1 - xi / xb)) : 0; })() : null;   // geometric potential of this layout on the exposed road
   const red = applies ? (XBt > 0 ? r1(100 * (1 - XIt / XBt)) : 0) : null, target = applies ? r1(ROAD_TARGET_SHARE * pot) : null;
   return { method: 'عيّنات كل 25 م على الطرق داخل المنطقة وأسفل الريح منها حتى 150 م؛ مؤشر انجراف المحرك (Fryberger، وليس Bagnold) قبل الخطة وبعدها بنواة حماية المحرك؛ الخفض تراكمي على 5 سنوات من ثبات كل قطعة في نهاية كل سنة محاكاة (منها المصدات في أول سنتين)، مع حالة نهاية السنة الخامسة وسقف حماية المحرك',
     scenarios: runs.length, samples: S.length, road_length_m: Math.round(L.reduce((a, o) => a + o.L, 0)), threatened_length_m: Math.round(L.reduce((a, o) => a + o.thr, 0)), active_sand_threshold: E.STAB_T,
-    buffer_m: ROAD_BUF_M, corridor_min_m: ROAD_CORR_MIN_M, exposed_length_m: exL, applies, status: applies ? 'exposed' : 'not_exposed',
-    exposure_rule: `Roads inside the zone or up to ${ROAD_BUF_M} m downwind of it. A road segment is exposed when its baseline drift is at or above the active-sand threshold and at least ${ROAD_CORR_MIN_M} m of the zone lies in its upwind corridor (within ${ROAD_BUF_M} m). The reduction is measured on exposed segments only.`,
-    potential_reduction_pct: pot, target_pct: target, target_rule: `${Math.round(ROAD_TARGET_SHARE * 100)}% of the reduction this layout would give on the exposed road if every plot were fully stabilised`, meets_target: applies ? red >= target : null,
+    buffer_m: ROAD_BUF_M, corridor_min_m: ROAD_CORR_MIN_M, exposed_length_m: exL, plan_reach_m: ROAD_PLAN_M, covered_length_m: cvL, exposed_reduction_pct: exRed, replicated_shelters: XR.length, applies, status: applies ? 'covered' : exL > 0 ? 'out_of_reach' : 'not_exposed',
+    coverage_rule: `The headline reduction is measured on exposed road segments within ${ROAD_PLAN_M} m downwind of a planted plot or fence (plot edge); the rest of the exposed road is reported as length only.`,
+    exposure_rule: `Roads inside the zone or up to ${ROAD_BUF_M} m downwind of it. A road segment is exposed when its baseline drift is at or above the active-sand threshold and at least ${ROAD_CORR_MIN_M} m of the zone lies in its upwind corridor (within ${ROAD_BUF_M} m). The reduction is measured on the exposed segments inside the plan's reach.`,
+    potential_reduction_pct: pot, target_pct: target, target_rule: `${Math.round(ROAD_TARGET_SHARE * 100)}% of the reduction this layout would give on the covered road if every plot were fully stabilised`, meets_target: applies ? red >= target : null,
     all_roads_reduction_pct: Bt > 0 ? r1(100 * (1 - It / Bt)) : 0,
     baseline_drift_index: Bt ? r3(Bt / L.reduce((a, o) => a + o.L, 0)) : 0, with_plan_drift_index: Bt ? r3(It / L.reduce((a, o) => a + o.L, 0)) : 0,
     reduction_pct: red, basis: 'cumulative_5y', year5_reduction_pct: applies ? r1(mean(endRunX)) : null, shelter_cap_pct: Math.round(SX * 100), p10_reduction_pct: r1(srt[Math.floor(srt.length * .1)] || 0), p90_reduction_pct: r1(srt[Math.floor(srt.length * .9)] || 0),
-    roads: L.sort((a, b) => b.ex - a.ex || b.b - a.b).slice(0, 8).map(o => { const R = OSM.roads[o.ri]; return { name_ar: R.name_ar || R.cls_ar, cls_ar: R.cls_ar, width_m: R.width_m, length_m: Math.round(o.L), in_zone_m: Math.round(o.in_zone_m), threatened_m: Math.round(o.thr), exposed_m: Math.round(o.ex),
+    roads: L.sort((a, b) => b.cv - a.cv || b.ex - a.ex || b.b - a.b).slice(0, 8).map(o => { const R = OSM.roads[o.ri]; return { name_ar: R.name_ar || R.cls_ar, cls_ar: R.cls_ar, width_m: R.width_m, length_m: Math.round(o.L), in_zone_m: Math.round(o.in_zone_m), threatened_m: Math.round(o.thr), exposed_m: Math.round(o.ex), covered_m: Math.round(o.cv),
       baseline_drift_index: r3(o.b / o.L), with_plan_drift_index: r3(o.inc / o.L), reduction_pct: o.eb > 0 ? r1(100 * (1 - o.einc / o.eb)) : null }; }) };
 }
 function roadNear(t, maxD = 45) {   // Nearest road to the plot: the centreline, the direction to its nearest point, and whether it is downwind
