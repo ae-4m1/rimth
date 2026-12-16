@@ -22,7 +22,7 @@
   const de = document.documentElement; de.lang = 'en'; de.dir = 'ltr';
   st.textContent += 'html[dir=ltr] #legend,html[dir=ltr] .leaflet-tooltip.gt,html[dir=ltr] .gp .leaflet-popup-content,html[dir=ltr] .rpill{direction:ltr}';
   let D = { exact: {}, patterns: [] };
-  try { const x = new XMLHttpRequest(); x.open('GET', 'i18n/en.json?v=21', false); x.send(); if (x.status === 200) D = JSON.parse(x.responseText); } catch (e) { }
+  try { const x = new XMLHttpRequest(); x.open('GET', 'i18n/en.json?v=22', false); x.send(); if (x.status === 200) D = JSON.parse(x.responseText); } catch (e) { }
   const AR = /[\u0600-\u06FF]/, ARW = '\u0621-\u063A\u0640-\u0652\u066E-\u06D3',   // fragment word boundaries: letters and diacritics only
     norm = s => String(s).replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/\s+/g, ' ').trim();   // diacritics and tatweel are ignored when matching
   const EX = new Map(Object.entries(D.exact).map(([k, v]) => [norm(k), v]));
@@ -100,7 +100,8 @@
   }
 
   // questions typed in English go to the engine in Arabic (its place and intent parser is Arabic); the chat shows what was typed
-  window.toEngine = async text => { if (AR.test(text) || !/[A-Za-z]/.test(text)) return text;
+  const SMALL_EN = /^(hi+|hello|hey+|hiya|yo|greetings|good (morning|afternoon|evening|day)|salam|salaam|how are you( doing)?|how r u|what'?s up|thanks|thank you( so much| very much)?|thx|ty|great|awesome|perfect|nice|bye|goodbye|see you)( (rimth|there|team))?[\s!.,?]*$/i;   // small talk goes to the server as typed
+  window.toEngine = async text => { if (AR.test(text) || !/[A-Za-z]/.test(text) || SMALL_EN.test(text.trim())) return text;
     try { const r = await fetch('api/tr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts: [text], to: 'ar' }) }); const j = r.ok ? await r.json() : null; return j && j.t && j.t[0] || text; } catch (e) { return text; } };
   const SKIP = el => !el || !!el.closest('.u,script,style,textarea,input,[data-noi18n],.leaflet-tile-pane');
   const DONE = new WeakSet();

@@ -59,14 +59,25 @@ function receiptNums(rc, s) { const skip = new Set(['seedling_layout', 'tree_pla
 const unverified = (text, allow) => nums(text).filter(n => !allow.has(n) && !allow.has(Math.round(n * 10) / 10) && !allow.has(Math.round(n * 100) / 100));
 
 // -- Language model (narrator only) --
-async function groq(messages, maxTok = 2400, temp = 0) { try { return await groq1(messages, maxTok, true, temp); } catch (e) { if (!/json|generate/i.test(e.message)) throw e; return groq1(messages, maxTok, false, temp); } }   // temperature 0: reports and answers copy numbers exactly
-async function groq1(messages, maxTok, jsonMode, temp = 0) {
+// Each model has its own daily request quota: when one is rate-limited it rests until the time the API reports, and the next model answers
+const MODELS = [MODEL].concat((process.env.TR_MODEL_FALLBACK || 'openai/gpt-oss-20b').split(',').map(s => s.trim()).filter(m => m && m !== MODEL)), COOL = new Map();
+const waitOf = msg => { const m = /try again in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i.exec(msg || ''); return m ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000 : 60e3; };
+async function groq(messages, maxTok = 2400, temp = 0) {
+  let last = null;
+  for (const model of MODELS) {
+    if ((COOL.get(model) || 0) > Date.now()) continue;
+    try { try { return await groq1(messages, maxTok, true, temp, model); } catch (e) { if (!/json|generate/i.test(e.message)) throw e; return await groq1(messages, maxTok, false, temp, model); } }
+    catch (e) { last = e; if (/rate limit|too large|tokens per|requests per/i.test(e.message)) { COOL.set(model, Date.now() + waitOf(e.message)); continue; } throw e; }
+  }
+  throw last || new Error('Rate limit reached for every model');
+}   // temperature 0: reports and answers copy numbers exactly
+async function groq1(messages, maxTok, jsonMode, temp = 0, model = MODEL) {
   if (!GROQ_KEY) throw new Error('no key');
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 40000);
   try {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', signal: ac.signal, headers: { Authorization: 'Bearer ' + GROQ_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ model: MODEL, temperature: temp, max_completion_tokens: maxTok, reasoning_effort: 'low', messages }, jsonMode ? { response_format: { type: 'json_object' } } : {})) });
-    const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message || 'groq ' + r.status).slice(0, 160));
+      body: JSON.stringify(Object.assign({ model, temperature: temp, max_completion_tokens: maxTok, reasoning_effort: 'low', messages }, jsonMode ? { response_format: { type: 'json_object' } } : {})) });
+    const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message || 'groq ' + r.status).slice(0, 400));
     const txt = j.choices[0].message.content || ''; try { return JSON.parse(txt); } catch { const m = txt.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : {}; }
   } finally { clearTimeout(t); }
 }
@@ -98,6 +109,8 @@ const SYS_QA = `أنت «رِمْث»، مساعد تقني في لوحة كثب
 أعد JSON فقط: {"reply":"","in_model":true}`;
 
 const pct = v => v + '٪';
+// a road counts for the plan only when it is exposed to sand in the zone's windward corridor (older receipts: threatened length)
+const roadOn = R => !!R && (R.applies != null ? R.applies : R.threatened_length_m > 0);
 function facts(rc) {
   const b = rc.baseline, F = [], add = (type, text) => F.push({ type, text });
   const cmp = (name, a, bb, unit, dir) => add((dir > 0 ? a >= bb : a <= bb) ? 'pro' : 'con', `${name}: الخطة ${a}${unit} مقابل ${bb}${unit} في خطة الشبكة المرجعية`);
@@ -105,7 +118,7 @@ function facts(rc) {
   if (rc.verification && rc.verification.large_polygon) add('info', rc.verification.large_polygon.note_ar);
   if (rc.mode_switch) { const M = rc.mode_switch; add('info', M.mode === 'mixed' ? `شبكة طرق بوضع مختلط: ${M.reason_ar} — ${(M.parts || []).map(p => `${p.name_ar} (${p.mode === 'aes' ? 'تزهير' : 'حماية'}، ${p.plots} قطعة)`).join('، ')}` : M.mode === 'aesthetic' ? `المنطقة مستقرة ولا تعاني من زحف رملي نشط — تفعيل وضع التشجير التجميلي: ${M.reason_ar}` : `زحف رملي نشط — وضع تثبيت الكثبان: ${M.reason_ar}`);
     if (M.mode === 'aesthetic') { const by = {}; for (const t of rc.tree_placements) by[t.species_ar] = (by[t.species_ar] || 0) + t.seedlings; add('info', 'التركيبة: ' + Object.entries(by).map(([k, n]) => `${k} ${n} شتلة`).join('، ') + `، والري اليومي الكلي ${rc.totals.water_m3_day} م³`); } }
-  if (rc.road_protection) { const R = rc.road_protection; add('info', `حماية الطرق: خفض الرمل الواصل إلى الطرق ${R.reduction_pct}٪ (بين ${R.p10_reduction_pct}٪ و${R.p90_reduction_pct}٪ عبر ${R.scenarios} سيناريو)، على ${R.road_length_m} م من الطرق منها ${R.threatened_length_m} م مهددة بالرمل النشط`);
+  if (roadOn(rc.road_protection)) { const R = rc.road_protection; add('info', `حماية الطرق: خفض الرمل الواصل إلى الطرق ${R.reduction_pct}٪ (بين ${R.p10_reduction_pct}٪ و${R.p90_reduction_pct}٪ عبر ${R.scenarios} سيناريو)، على ${R.road_length_m} م من الطرق منها ${R.threatened_length_m} م مهددة بالرمل النشط`);
     for (const x of R.roads.slice(0, 3)) add('info', `${x.name_ar}: ${x.length_m} م، خفض الرمل الواصل ${x.reduction_pct}٪`); }
   if (rc.infrastructure) { const I = rc.infrastructure; add('info', `مباني ومنشآت داخل المنطقة ${I.buildings_in_zone}، وقطع استُبعدت لنطاقات المباني والطرق ${I.plots_excluded}، ونطاق أمان المباني ${I.rules.building_buffer_m} م والطرق ${I.rules.road_clear_m} م`); }
   if (rc.ground_prep) { const G = rc.ground_prep, Q = G.quantities; add('info', `تجهيز الأرض المختار: ${G.label_ar ? G.label_ar + ' (' + G.chosen_ar + ')' : G.chosen_ar}. ${G.why.join('؛ ')}`);
@@ -263,7 +276,7 @@ function verifyGate(resp, rc) {
     if (rc.winner.config.prep !== G.chosen) return 'ground prep not the verified config';
     const PP = rc.tree_placements.filter(t => !t.aes), area = PP.reduce((a, t) => a + (t.plot_m2 || 2500), 0), sp = G.chosen === 'spray' || G.chosen === 'hybrid', fe = G.chosen === 'fence' || G.chosen === 'hybrid';
     if (G.quantities.spray_m2 !== (sp ? Math.round(area) : 0) || G.quantities.fence_m !== (fe ? PP.length * 100 : 0)) return 'ground prep quantities mismatch'; }
-  if (rc.road_protection) { const R = rc.road_protection; if (!(R.reduction_pct >= -100 && R.reduction_pct <= 100) || R.roads.some(x => x.length_m > R.road_length_m + 1) || R.scenarios !== rc.winner_scenarios) return 'road protection inconsistent'; }
+  if (rc.road_protection) { const R = rc.road_protection; if ((roadOn(R) ? !(R.reduction_pct >= -100 && R.reduction_pct <= 100) : R.reduction_pct != null && !(R.reduction_pct >= -100 && R.reduction_pct <= 100)) || R.roads.some(x => x.length_m > R.road_length_m + 1) || R.scenarios !== rc.winner_scenarios) return 'road protection inconsistent'; }
   const ZP = rc.request && rc.request.zone && rc.request.zone.shape === 'polygon' ? rc.request.zone.polygon : null;
   if (rc.seedling_layout) { const LY = rc.seedling_layout; if (LY.plots.length !== rc.tree_placements.length) return 'layout plot count mismatch';
     for (const q of LY.plots) { const t = T.get(q.id); if (!t || t.species !== q.species || q.seedlings_engine !== t.seedlings || q.d.length !== 2 * q.seedlings_placed || q.seedlings_placed > t.seedlings) return 'layout ' + q.id + ' not in receipt';
@@ -493,11 +506,12 @@ function prepAnswer(rc) {   // Spray versus direct planting and windbreaks: from
 }
 const ROAD_Q = /(طريق|طرق|شارع|شوارع|الشارع|الطريق|مبنى|مباني|منشآت|بيوت|رؤية|تقاطع)/;
 function roadAnswer(rc) { const R = rc.road_protection, I = rc.infrastructure; if (!R && !I) return null; const L = [];
-  if (R) { L.push(`حماية الطرق في هذه الخطة (من الإيصال ${rc.checksum.slice(0, 16)}، الجيل ${rc.champion_gen}): خفض الرمل الواصل إلى الطرق ${R.reduction_pct}٪ في المتوسط، وبين ${R.p10_reduction_pct}٪ و${R.p90_reduction_pct}٪ عبر ${R.scenarios} سيناريو طبقي.`);
-    L.push(`طول الطرق المقيسة ${R.road_length_m} م، منها ${R.threatened_length_m} م فوق عتبة الرمل النشط ${R.active_sand_threshold}. مؤشر الانجراف على الطريق ${R.baseline_drift_index} بدون الخطة و${R.with_plan_drift_index} معها.`);
-    for (const x of R.roads) L.push(`- ${x.name_ar} (${x.cls_ar}، عرض تقديري ${x.width_m} م): ${x.length_m} م، خفض ${x.reduction_pct}٪.`);
+  if (R && !roadOn(R)) L.push(`لا يوجد طريق معرّض للرمل في نطاق التأثير: ${R.road_length_m ? `${R.road_length_m} م من الطرق داخل المنطقة أو حتى ${R.buffer_m || 150} م أسفل الريح منها، لكن لا مقطع منها فوق عتبة الرمل النشط ويقع خلف المنطقة في اتجاه الريح` : 'لا طرق داخل المنطقة ولا أسفل الريح منها'}. لذلك يُقيَّم نجاح الخطة بتثبيت الكثبان وبقاء الشتلات فقط.`);
+  else if (R) { L.push(`حماية الطرق في هذه الخطة (من الإيصال ${rc.checksum.slice(0, 16)}، الجيل ${rc.champion_gen}): خفض الرمل الواصل إلى الطرق ${R.reduction_pct}٪ في المتوسط، وبين ${R.p10_reduction_pct}٪ و${R.p90_reduction_pct}٪ عبر ${R.scenarios} سيناريو طبقي.`);
+    L.push(`طول الطرق المقيسة ${R.road_length_m} م، منها ${R.exposed_length_m != null ? R.exposed_length_m : R.threatened_length_m} م معرّضة للرمل في ممر الريح نحو الطريق (فوق عتبة الرمل النشط ${R.active_sand_threshold})${R.target_pct != null ? `، والهدف ${R.target_pct}٪ (${R.meets_target ? 'محقق' : 'غير محقق'})` : ''}. مؤشر الانجراف على الطريق ${R.baseline_drift_index} بدون الخطة و${R.with_plan_drift_index} معها.`);
+    for (const x of R.roads) if (x.reduction_pct != null) L.push(`- ${x.name_ar} (${x.cls_ar}، عرض تقديري ${x.width_m} م): ${x.length_m} م، خفض ${x.reduction_pct}٪.`);
     L.push('طريقة القياس: ' + R.method + '.'); }
-  else L.push('لا يوجد طريق داخل المنطقة أو أسفل الريح منها ضمن 150 م، فلم يُقس رمل واصل إلى طريق.');
+  else L.push('لا يوجد طريق داخل المنطقة أو أسفل الريح منها ضمن نطاق التأثير، فلا يُقاس رمل واصل إلى طريق، ويُقيَّم نجاح الخطة بتثبيت الكثبان وبقاء الشتلات فقط.');
   if (I) L.push(`نطاقات الأمان: ${I.rules.building_buffer_m} م حول المباني (جذور وأساسات)، و${I.rules.road_clear_m} م من حافة الطريق، ولا زراعة ضمن ${I.rules.junction_sight_m} م من التقاطعات و${I.rules.bend_sight_m} م من المنعطفات لرؤية السائق. المباني داخل المنطقة ${I.buildings_in_zone}، والقطع المستبعدة بسببها ${I.plots_excluded}. عرض الطريق: ${I.rules.road_width}. المصدر: ${I.source}.`);
   return L.join('\n'); }
 // -- Short chat replies: one direct sentence plus at most 3 points; full detail only when asked how the model works --
@@ -513,14 +527,14 @@ function briefReceipt(rc, q) {
       [FL && SO.pit_mix.plots ? `خلطة حفرة ${FL.ar}: ${SO.pit_mix.sand_pct}٪ رمل الموقع + ${SO.pit_mix.loam_pct}٪ تربة طينية/طميية + ${SO.pit_mix.compost_pct}٪ سماد عضوي متحلل` : null,
        FL && !SO.pit_mix.plots ? `${FL.ar}: التربة متماسكة وتُزرع مباشرة دون خلط` : null, 'الغاف والسمر والرمث والأرطى: في تربة الموقع الأصلية دون خلط', 'نوع التربة مستنتج من بيانات نفاذية التربة في المحرك، وليس من فحص مخبري']); }
   if (FLOWER_Q.test(n) && FL) return brief(`النوع المزهر المختار هنا هو ${FL.ar} (${FL.sci}).`, [FL.why_ar, FL.safety_ar, `عدد الشتلات ${nf((sc.find(x => x[0] === FL.ar) || [0, 0])[1])} على واجهة الطريق`]);
-  if (ROAD_Q.test(n) && !PREP_Q.test(n) && R) return brief(`الخطة تخفض الرمل الواصل إلى الطريق بنسبة ${R.reduction_pct}٪ في المتوسط.`, [`بين ${R.p10_reduction_pct}٪ و${R.p90_reduction_pct}٪ عبر ${R.scenarios} سيناريو`, `${nf(R.threatened_length_m)} م من الطرق كانت مهددة بالرمل من أصل ${nf(R.road_length_m)} م`, R.roads[0] ? `أكثر طريق مستفيد: ${R.roads[0].name_ar} (خفض ${R.roads[0].reduction_pct}٪)` : null]);
+  if (ROAD_Q.test(n) && !PREP_Q.test(n) && roadOn(R)) return brief(`الخطة تخفض الرمل الواصل إلى الطريق بنسبة ${R.reduction_pct}٪ في المتوسط.`, [`بين ${R.p10_reduction_pct}٪ و${R.p90_reduction_pct}٪ عبر ${R.scenarios} سيناريو`, `${nf(R.threatened_length_m)} م من الطرق كانت مهددة بالرمل من أصل ${nf(R.road_length_m)} م`, R.roads[0] ? `أكثر طريق مستفيد: ${R.roads[0].name_ar} (خفض ${R.roads[0].reduction_pct}٪)` : null]);
   if (PREP_Q.test(n) && G) { const alt = G.options.filter(o => o.prep !== G.chosen).sort((a, b) => b.survival_pct - a.survival_pct)[0];
     return brief(`تجهيز الأرض المختار: ${G.chosen_ar}.`, [G.why[G.why.length - 1], alt ? `أقرب بديل: ${alt.ar} ببقاء ${alt.survival_pct}٪ وكلفة ${nf(alt.cost_aed_per_site)} درهم للقطعة` : null, G.quantities.fence_m ? `طول المصدات ${nf(G.quantities.fence_m)} م` : G.quantities.spray_ha ? `مساحة الرش ${G.quantities.spray_ha} هكتار` : null]); }
   if (IRR_Q.test(n) && O) { const ir = O.irrigation.filter(x => x.ranges.length), all = ir.flatMap(x => x.ranges.map(g => g.l_per_seedling_day)), lo = Math.min(...all), hi = Math.max(...all);
     return brief(`تُسقى الشتلات بالتنقيط الموضعي بجرعة من ${nf(lo)} إلى ${nf(hi)} لتر للشتلة يوميًا في فترة التأسيس، بإجمالي ${nf(T.water_m3_day)} م³ يوميًا في المتوسط.`,
       ir.slice(0, 2).map(x => `الصف ${x.row} (${(((rc.rows || []).find(r => r.row === x.row) || {}).species_ar || []).join('، ')}): ذروة ${nf(x.peak ? x.peak.l_per_seedling_day : Math.max(...x.ranges.map(g => g.l_per_seedling_day)))} لتر للشتلة يوميًا${x.peak && x.peak.cadence && x.peak.cadence.interval_days ? ' (' + x.peak.cadence.ar + ')' : ''}${x.annual_avg ? `، ومتوسط 5 سنوات ${nf(x.annual_avg.l_per_seedling_day)}` : ''}`).concat([M.corridor && M.corridor.subline && FL ? `${FL.ar} على خط تنقيط فرعي منخفض الملوحة` : null])); }
   return brief(`${M.mode === 'aesthetic' ? 'خطة تشجير تجميلي' : 'خطة تثبيت كثبان'}: ${sc.slice(0, 3).map(([a, b]) => `${a} ${nf(b)}`).join('، ')}، ببقاء متوقع ${rc.survival_pct}٪.`,
-    [`إجمالي ${nf(T.seedlings)} شتلة وماء ${nf(T.water_m3_day)} م³ يوميًا`, R && R.threatened_length_m > 0 ? `خفض الرمل الواصل إلى الطريق ${R.reduction_pct}٪` : `خفض زحف الرمل ${rc.drift_red_pct}٪ وتثبيت الكثبان ${rc.dunes_stab_pct}٪`, G ? `تجهيز الأرض: ${G.chosen_ar}` : null]);
+    [`إجمالي ${nf(T.seedlings)} شتلة وماء ${nf(T.water_m3_day)} م³ يوميًا`, roadOn(R) ? `خفض الرمل الواصل إلى الطريق ${R.reduction_pct}٪` : `خفض زحف الرمل ${rc.drift_red_pct}٪ وتثبيت الكثبان ${rc.dunes_stab_pct}٪`, G ? `تجهيز الأرض: ${G.chosen_ar}` : null]);
 }
 async function answerFromReceipt(rc, question) {
   if (!HOW_Q.test(OSM.norm(question))) return { reply: noEmoji(briefReceipt(rc, question)), grounded: true, source: 'receipt', topic: 'brief' };
@@ -629,8 +643,87 @@ function placeJob(T, question, msgs, intent, lang) {
   j.place = { key: T.key, kind: T.kind, name_ar: T.name_ar, short_ar: T.short_ar, framing: noEmoji(T.default_ar ? T.default_ar + '. ' + T.framing : T.framing) };
   if (T.network) j.place.network = T.network;
   j.zoneShow = T.zone; return jobView(j); }
+
+// ── Conversational mode: greetings and small talk, questions about Rimth, general greening science and follow-ups on the
+// active plan get a natural reply in the user's language. No simulation runs and no receipt card is attached; only a
+// drawn zone or an explicit planting request for a place runs the engine. Numbers in replies must exist in the facts below.
+const SMALLTALK = [
+  ['greet', /^(hi+|hello|hey+|hiya|yo|greetings|good (morning|afternoon|evening|day)|salam|salaam|assalam(u)? ?alaikum|السلام عليكم( ورحمة الله( وبركاته)?)?|سلام|مرحبا|مرحبًا|مرحباً|اهلا|أهلا|أهلاً|اهلين|هلا|هلا والله|حياك|حياك الله|صباح الخير|مساء الخير|صباح النور|مساء النور)( (rimth|there|team|رمث|رِمث|يا رمث|يا رِمث))?[\s!.,،؟?]*$/i],
+  ['how', /^((hi|hello|hey|مرحبا|اهلا|هلا)[\s,،]+)?(how are you( doing)?|how r u|how('s| is) it going|how are things|what'?s up|كيف حالك|كيفك|كيف الحال|شلونك|شخبارك|علومك|وش اخبارك|شو اخبارك|كيف الأحوال)[\s!.,،؟?]*$/i],
+  ['thanks', /^(thanks|thank you( so much| very much)?|thx|ty|great|awesome|perfect|nice|شكرا|شكرًا|شكراً|مشكور|يعطيك العافية|الله يعطيك العافية|تسلم|ممتاز|رائع|جميل)( (a lot|جزيلا|جزيلًا|لك|يا رمث))?[\s!.,،؟?]*$/i],
+  ['bye', /^(bye|goodbye|see you|see ya|مع السلامة|الى اللقاء|إلى اللقاء|في امان الله|في أمان الله)[\s!.,،؟?]*$/i]];
+const ABOUT_Q = /(who are you|what are you|what is rimth|what can you do|how (does|do) (it|this|rimth|you|the (simulation|platform|model|engine|system|site|website)) work|من انت|من أنت|وش انت|شو انت|ايش تقدر|ماذا تستطيع|وش تسوي|شو تسوي|ما هو رمث|ما هي منصة|عرفني|عرّفني|كيف (تعمل|يعمل|تشتغل|يشتغل) (المحاكاة|المنصة|الموقع|النظام|رمث|المحرك)|طريقة عمل|آلية عمل|الية عمل)/i;
+function chatKind(q) { const s = String(q || '').trim().replace(/\s+/g, ' '); if (s.length > 60) return null; for (const [k, re] of SMALLTALK) if (re.test(s)) return k; return null; }
+const replyLang = (q, lang) => lang === 'en' ? 'en' : /[؀-ۿ]/.test(q) ? 'ar' : 'en';
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function smallTalk(kind, q, rc, L) {
+  const en = L === 'en', salam = /سلام|salam|alaikum/i.test(q);
+  const plan = rc ? (en ? ' Your latest plan is still on the map, so feel free to ask me anything about it.' : ' وخطتك الأخيرة ما زالت على الخريطة، اسألني عن أي تفصيل فيها.') : '';
+  const T = {
+    greet: en ? [`${salam ? 'Wa alaikum assalam! ' : 'Hi! '}I'm Rimth. I can answer any question about greening Liwa and stabilising its dunes, or design a simulated planting plan as soon as you draw a zone on the map or name a street in Mzaira'a.`,
+                 `${salam ? 'Wa alaikum assalam, welcome! ' : 'Hello and welcome! '}I'm Rimth, your Liwa greening assistant. Ask me about native trees, dunes or irrigation, or draw a zone on the map and I'll build a verified plan for it.`]
+              : [`${salam ? 'وعليكم السلام ورحمة الله، ' : 'أهلاً وسهلاً، '}أنا رِمث. أستطيع الإجابة عن أي سؤال حول تشجير ليوا وتثبيت الكثبان، أو تصميم خطة زراعة بالمحاكاة بمجرد أن ترسم منطقة على الخريطة أو تذكر شارعاً في مزيرعة.`,
+                 `${salam ? 'وعليكم السلام، حياك الله. ' : 'مرحباً بك، '}أنا رِمث، مساعدك في تشجير ليوا. اسألني عن الأشجار المحلية أو الكثبان أو الري، أو ارسم منطقة على الخريطة وأصمم لك خطة موثقة بالمحاكاة.`],
+    how: en ? ["I'm doing well, thanks for asking! Ready when you are: ask me about Liwa's trees and dunes, or draw a zone on the map for a plan.", "All good here, thank you! What would you like to explore today: a question about native trees and dunes, or a new zone on the map?"]
+            : ['بخير والحمد لله، شكراً لسؤالك. أنا جاهز: اسألني عن أشجار ليوا وكثبانها، أو ارسم منطقة على الخريطة لأصمم لك خطة.', 'الحمد لله بخير، وأنت؟ بماذا أساعدك اليوم: سؤال عن الأشجار المحلية والكثبان، أم منطقة جديدة على الخريطة؟'],
+    thanks: en ? ["You're welcome! If you like, I can explain any part of the plan or study another zone.", 'Glad it helped. Ask me anything else, or draw a new zone whenever you are ready.']
+               : ['العفو، يسعدني ذلك. إذا أردت أشرح لك أي جزء من الخطة أو ندرس منطقة أخرى.', 'الله يعافيك، بالخدمة دائماً. اسألني عن أي شيء آخر أو ارسم منطقة جديدة متى شئت.'],
+    bye: en ? ['Goodbye, and good luck with the planting! Your chats stay saved in the menu.'] : ['مع السلامة، وبالتوفيق في الزراعة. محادثاتك محفوظة في القائمة.']
+  };
+  return { status: 'ok', kind: 'chat', route: 'chat_smalltalk', intent: kind, in_model: true, grounded: true, reply: pick(T[kind]) + (kind === 'greet' || kind === 'how' ? plan : '') };
+}
+const CHAT_SP = ['ghaf', 'samr', 'arta', 'rimth', 'thumam', 'sidr', 'nakhl'];
+function chatFacts() {
+  const b = (META && META.budget) || {};
+  const sp = SPX.filter(s => CHAT_SP.includes(s.key)).map(s => `- ${s.key} (${s.ar}, ${s.sci}): ${s.form}; height up to ${s.hMax} m; roots to ${s.rootMax} m; soil salinity tolerance ${s.salTol} dS/m; heat tolerance ${s.heatTol} C; drought tolerance ${s.drought} (0-1); sand binding ${s.binder} (0-1); establishment ${s.estDays} days; ${RAINFED_KEYS.has(s.key) ? 'lives without irrigation once established (about two years of establishment watering)' : 'needs permanent drip irrigation'}${s.toxic ? '; toxic if eaten' : ''}.`).join('\n');
+  return `[Rimth platform]
+- A digital twin of the Mzaira'a sector of Liwa (Abu Dhabi, UAE): Copernicus 30 m terrain, a Sentinel-2 mask of existing tree cover, OpenStreetMap roads and buildings.
+- A frozen NEAT neural network (champion of generation ${META ? META.gen : 8093}) decides how each plot and seedling responds to sand, heat, water and salt stress.
+- For a drawn zone or a named place, ${META ? META.combos_open : 396} species combinations with layouts and ground preparations are screened (on the RTX 5060 GPU worker when it is online), then the server re-runs the best ${b.s3Top || 3} in the exact Liwa physics engine across ${b.verify || b.final || 320} stratified scenarios (historical climate windows, soil multipliers and forced crises such as sand storms, heat waves, flash rain and water outages).
+- Each plan is simulated day by day for 5 years (1,825 days): sand drift (Fryberger drift index), soil moisture and root-zone salinity. The live 16-day Open-Meteo forecast drives the first days.
+- Every number is sealed in a SHA-256 receipt and checked by a verification gate before it is shown. Approving a plan downloads a six-sheet Excel field workbook (summary, irrigation and weather schedule, emergency plan, simulation lab, 5-year irrigation, seedling GPS).
+- How to get a plan: draw a zone on the map (free polygon, circle, square or hexagon) or name a street or area in Mzaira'a and ask for a planting plan.
+[Native species in the engine]
+${sp}`;
+}
+function planBrief(rc) {
+  const T = rc.totals || {}, G = rc.ground_prep || {}, R = rc.road_protection, RG = rc.ridge_coverage, M = rc.mode_switch || {}, tp = rc.tree_placements || [];
+  const avg = k => { const v = tp.map(x => x[k]).filter(Number.isFinite); return v.length ? Math.round(v.reduce((a, c) => a + c, 0) / v.length * 10) / 10 : null; };
+  const dc = Object.entries(rc.death_causes || {}).filter(e => e[1]).sort((a, c) => c[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ');
+  return `[Active plan on the map: engine receipt]
+- Purpose: ${M.mode === 'aesthetic' ? 'roadside beautification' : 'dune stabilisation and sand-drift control'}${M.zone_mean_drift != null ? `; zone mean drift index ${M.zone_mean_drift} (active-sand threshold ${M.active_sand_threshold})` : ''}.
+- Species and seedlings: ${spCounts(rc).map(([a, n]) => `${a} ${n}`).join(', ')}; total ${T.seedlings} seedlings in ${T.plots} plots.
+- Winning configuration: ${rc.winner ? rc.winner.name : '-'}. ${rc.species_combinations_evaluated} combinations evaluated, ${rc.scenarios_tested} scenarios tested.
+- Expected 5-year survival ${rc.survival_pct}% (worst 10% of scenarios ${rc.p10_survival_pct}%); sand-drift reduction ${rc.drift_red_pct}%; dune stabilisation ${rc.dunes_stab_pct}%.
+- Water ${T.water_m3_day} m3/day on average over 5 years; estimated cost ${rc.cost_aed} AED over 5 years.
+- Ground preparation: ${G.chosen || '-'}${G.windbreak ? `; porous palm-frond fences on the windward rows, total fence length ${G.windbreak.fence_m} m (a length, not a diameter), renewed for the first two years` : ''}.
+${roadOn(R) ? `- Roads: ${R.exposed_length_m != null ? R.exposed_length_m : R.threatened_length_m} m of road exposed to sand in the zone's windward corridor; the plan reduces sand reaching it by ${R.reduction_pct}% over 5 years.${R.target_pct != null ? ` Road-protection target ${R.target_pct}%: ${R.meets_target ? 'MET' : 'NOT MET (the plan falls short on road protection)'}.` : ''}\n` : '- Roads: no road exposed to sand in range, so road protection does not apply and the plan is judged on dune stabilisation and seedling survival.\n'}${RG ? `- Dune crest coverage ${RG.coverage_pct}% (target ${RG.target_pct}%), ${RG.belts_planted} stabilising belts.\n` : ''}- Site averages: groundwater depth ${avg('gwd_m')} m, groundwater salinity ${avg('gwec_ds_m')} dS/m, drift index ${avg('drift')}.
+- Main simulated causes of seedling loss: ${dc || 'none'}.`;
+}
+const SYS_CHAT = L => `You are Rimth (رِمث), the friendly assistant of the Rimth platform for greening Liwa and stabilising its dunes.
+Write in ${L === 'en' ? 'English only' : 'Arabic only (Modern Standard Arabic, warm and clear)'}, whatever language the messages above use.
+Style: natural, warm and concise, like a knowledgeable colleague: 2 to 5 short sentences, plain text, no lists, no markdown, no emojis.
+Facts: use only the facts below and the active plan (if given). Every number you write must appear in them; if a number is not there, explain without numbers. If something is not represented in the engine, say so plainly instead of guessing.
+You cannot run a simulation from the chat: when the user wants a new plan, invite them to draw a zone on the map or name a street or area in Mzaira'a.
+For follow-up questions about the active plan (why a species was chosen, cost, water, survival, roads), answer from the active plan and the species facts. Never say a target is met unless the plan says MET.
+If the question is unrelated to greening, the environment of Liwa or this platform, answer politely in one sentence and bring the conversation back to what you can help with.
+Return JSON only: {"reply":"..."}`;
+async function chatLLM(msgs, rc, L) {
+  const facts = chatFacts() + (rc ? '\n' + planBrief(rc) : ''), allow = allowedSet([facts].concat(msgs.map(m => m.content)), rc);
+  let conv = [{ role: 'system', content: SYS_CHAT(L) + '\n\n' + facts }].concat(msgs.slice(-8));
+  for (let i = 0; i < 2; i++) {
+    const o = await Promise.race([groq(conv, 700, 0.3), new Promise((_, no) => setTimeout(() => no(new Error('chat timeout')), 15000))]);
+    const reply = noEmoji(String(o.reply || '')).trim().slice(0, 1400), ar = /[؀-ۿ]/.test(reply), bad = unverified(reply, allow);
+    const langOk = L === 'en' ? (reply.match(/[؀-ۿ]/g) || []).length < 12 : ar;
+    if (reply && !bad.length && langOk) return { status: 'ok', kind: 'chat', reply, in_model: true, grounded: true };
+    conv = conv.concat([{ role: 'assistant', content: JSON.stringify(o) }, { role: 'user', content: !langOk ? `Rejected: write the reply in ${L === 'en' ? 'English' : 'Arabic'} only.` : `Rejected: these numbers are not in the facts: ${bad.join(', ')}. Answer again using only numbers from the facts, or without numbers.` }]);
+  }
+  const e = new Error('unverifiable chat reply'); e.code = 'verification_failed'; throw e;
+}
 async function chat(msgs, receiptId, lang) {
-  const q = msgs[msgs.length - 1].content, nq = OSM.norm(q), inDomain = DOMAIN.test(q), rc = loadReceipt(receiptId);
+  const q = msgs[msgs.length - 1].content, nq = OSM.norm(q), inDomain = DOMAIN.test(q), rc = loadReceipt(receiptId), L = replyLang(q, lang);
+  // 0) conversation: greetings and small talk are answered at once; nothing is framed or simulated
+  const sk = chatKind(q); if (sk) return smallTalk(sk, q, rc, L);
   let pl = PLACES.resolve(q); { const LT = localityTarget(q); if (LT && !LT.ok) pl = LT; }
   if (pl && !pl.ok) return { status: 'ok', in_model: false, grounded: true, route: pl.kind === 'outside' ? 'place_outside_sector' : 'place_not_found',
     reply: noEmoji(pl.kind === 'outside' ? `«${pl.name}» خارج القطاع الذي يحاكيه المحرك. محرك الفيزياء وبطل الجيل ${META ? META.gen : 8093} مقيدان بليوا — قطاع مزيرعة فقط، فلا أستطيع إعطاء أرقام لذلك المكان. ${placeList()} يمكنك أيضًا رسم منطقة على الخريطة.`
@@ -652,15 +745,14 @@ async function chat(msgs, receiptId, lang) {
   // 2) Default: text reply only
   const conceptual = PLAN_Q.test(nq) || AES_Q.test(nq) || !!(pl && pl.ok);
   if (rc && !(pl && pl.ok && !(rc.request && rc.request.zone && JSON.stringify(rc.request.zone.polygon) === JSON.stringify(pl.zone.polygon))) && !(AES_Q.test(nq) && !(rc.mode_switch && rc.mode_switch.mode === 'aesthetic'))) {
-    await ready; const a = await answerFromReceipt(rc, q, msgs); return Object.assign({ status: 'ok', in_model: true, route: 'active_plan', simulation_receipt: receiptCard(rc) }, a); }
+    await ready; let a; try { a = Object.assign(await chatLLM(msgs, rc, L), { source: 'receipt' }); } catch (e) { console.error('chat plan fallback', String(e.message).slice(0, 80)); a = await answerFromReceipt(rc, q, msgs); }
+    return Object.assign({ status: 'ok', kind: 'chat', in_model: true, route: 'active_plan', simulation_receipt: receiptCard(rc) }, a); }
   if (AES_Q.test(nq)) return { status: 'ok', in_model: true, grounded: true, route: 'text_plan_aesthetic', reply: noEmoji(aesPlanText() + '\n' + OFFER) };
   if ((ROAD_PQ.test(nq) && PROT_Q.test(nq)) || (pl && pl.ok && pl.kind === 'road')) return { status: 'ok', in_model: true, grounded: true, route: 'text_plan_road', reply: noEmoji((pl && pl.ok ? `المكان: ${pl.name_ar}.\n` : '') + roadPlanText(pl) + '\n' + OFFER) };
   if (DUNE_Q.test(nq) || (pl && pl.ok)) return { status: 'ok', in_model: true, grounded: true, route: 'text_plan_dunes', reply: noEmoji((pl && pl.ok ? `المكان: ${pl.name_ar}.\n` : '') + dunePlanText(pl) + '\n' + OFFER) };
   if (pl && pl.ok) return { status: 'ok', in_model: true, grounded: true, route: 'text_place', reply: noEmoji(`حددتُ المكان: ${pl.name_ar}. ${pl.framing}. لم أشغّل محاكاة بعد، فلا أرقام نتائج لهذا الموقع حتى الآن؛ عند التطبيق يقيّم بطل الجيل ${META ? META.gen : 8093} والمحرك المنطقة ويختار الأنواع وتجهيز الأرض ويقيس الرمل الواصل إلى الطرق.\n${OFFER}`) };
-  let it = {}; try { it = await groq([{ role: 'system', content: SYS_INTENT + '\nأصناف الأرض: ' + ((META && META.meta.classes) || []).map((n, i) => i + '=' + n).join('، ') }, msgs[msgs.length - 1]], 600); } catch (e) { console.error('intent', e.message); }
-  let mode = it.mode; if (mode === 'offtopic' && inDomain) mode = 'question';
-  if (mode === 'offtopic') return { status: 'ok', reply: OOS_REPLY, in_model: false, grounded: true, route: 'out_of_scope' };
-  const a = await answer(msgs, lang); if ((mode === 'plan' || conceptual) && a.reply) a.reply = noEmoji(a.reply + '\n' + OFFER); return Object.assign({ route: mode === 'plan' || conceptual ? 'text_plan' : 'text_answer' }, a);
+  await ready; try { return Object.assign({ route: ABOUT_Q.test(q) ? 'chat_about' : 'chat_answer' }, await chatLLM(msgs, null, L)); } catch (e) { console.error('chat fallback', String(e.message).slice(0, 80)); }
+  const a = await answer(msgs, lang); if (conceptual && a.reply) a.reply = noEmoji(a.reply + '\n' + OFFER); return Object.assign({ kind: 'chat', route: conceptual ? 'text_plan' : 'text_answer' }, a);
 }
 
 // -- Session titles: language model with a 6 s timeout, then a semantic fallback from the simulation result; never copies the user's text --
@@ -678,7 +770,7 @@ function fallbackTitle(text, rc, pl) {
   if (/(اشجر|تشجير|شجر|نشجر)/.test(x0)) return fit5([nn0 ? `تشجير قرب ${nn0}` : '', /ليوا/.test(x0) ? 'تشجير ليوا وسط مزيرعة' : 'تشجير وسط مزيرعة']);
   if (pl && pl.ok) return pl.kind === 'road' ? fit5([`حماية ${pl.short_ar} من الرمال`, `حماية ${pl.short_ar}`, 'حماية طريق من الرمال']) : fit5([`تثبيت ${pl.name_ar}`, `تثبيت كثبان ${pl.name_ar}`, 'تثبيت كثبان مزيرعة']);
   if (rc && rc.mode_switch && rc.mode_switch.mode === 'aesthetic') { const R = rc.road_protection, n = R && R.roads[0] ? PLACES.shortName(R.roads[0].name_ar) : null; return fit5([n ? `تجميل ${n}` : '', n ? `تشجير تجميلي قرب ${n}` : '', 'تشجير تجميلي في مزيرعة']); }
-  if (rc) { const R = rc.road_protection; if (R && R.threatened_length_m > 0 && R.roads[0]) { const n = PLACES.shortName(R.roads[0].name_ar); return fit5([`حماية ${n} من الرمال`, `حماية ${n}`, 'حماية طريق من الرمال']); }
+  if (rc) { const R = rc.road_protection; if (roadOn(R) && R.roads[0]) { const n = PLACES.shortName(R.roads[0].name_ar); return fit5([`حماية ${n} من الرمال`, `حماية ${n}`, 'حماية طريق من الرمال']); }
     const cnt = {}; for (const t of rc.tree_placements || []) cnt[t.species_ar] = (cnt[t.species_ar] || 0) + t.seedlings; const sp = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 2);
     const Z = rc.request && rc.request.zone, c = Z && Z.polygon ? Z.polygon.reduce((a, p) => [a[0] + p[0] / Z.polygon.length, a[1] + p[1] / Z.polygon.length], [0, 0]) : Z && Z.center, nn = c ? PLACES.nearestName(c[0], c[1]) : null;
     if (!sp.length) return fit5([nn ? `دراسة موقع قرب ${nn}` : '', 'موقع غير مناسب للزراعة']);
@@ -691,6 +783,7 @@ async function makeTitle(text, receiptId, zone, avoid) {   // Distinct title: do
   const A = new Set((Array.isArray(avoid) ? avoid : []).filter(x => typeof x === 'string').slice(0, 40)), o = await makeTitle0(text, receiptId, zone, A);
   if (!A.has(o.title)) return o; const w = o.title.split(' '); for (let k = 2; k < 9; k++) { const t = (w.length >= 5 ? [w[0]].concat(w.slice(2)) : w).concat(String(k)).join(' '); if (!A.has(t)) return { title: t, source: o.source }; } return o; }
 async function makeTitle0(text, receiptId, zone, A) {
+  if (text && !receiptId && !zone && chatKind(text)) return { title: 'محادثة مع رمث', source: 'fallback' };   // small talk: no model call
   const rc = loadReceipt(receiptId), pl = text ? PLACES.resolve(text) : null, ctx = [];
   const zc = !rc && zone ? (Array.isArray(zone.polygon) ? zone.polygon.reduce((a, p) => [a[0] + p[0] / zone.polygon.length, a[1] + p[1] / zone.polygon.length], [0, 0]) : zone.center) : null, znn = zc && Number.isFinite(+zc[0]) ? PLACES.nearestName(+zc[0], +zc[1]) : null;
   if (znn) ctx.push('منطقة مرسومة على الخريطة قرب ' + znn + ' لدراسة تثبيت الكثبان وحماية ما حولها');
@@ -700,7 +793,7 @@ async function makeTitle0(text, receiptId, zone, A) {
   if (rc) { const R = rc.road_protection, cnt = {}; for (const t of rc.tree_placements || []) cnt[t.species_ar] = (cnt[t.species_ar] || 0) + t.seedlings;
     ctx.push('نتيجة المحاكاة: الأنواع الغالبة ' + Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]).join('، '));
     if (rc.mode_switch && rc.mode_switch.mode === 'aesthetic') ctx.push(`الهدف: تشجير تجميلي وبيئي (حد زهري وأشجار ظل) في موقع مستقر قرب ${zoneNN(rc) || 'الطريق'}، وليس حماية من الرمال`);
-    else if (R && R.roads[0]) ctx.push(`الهدف: حماية ${PLACES.shortName(R.roads[0].name_ar)} من زحف الرمال (خفض الرمل الواصل ${R.reduction_pct}٪)`); else ctx.push('الهدف: تثبيت الكثبان بالتشجير'); if (rc.ground_prep) ctx.push('تجهيز الأرض: ' + rc.ground_prep.chosen_ar);
+    else if (roadOn(R) && R.roads[0]) ctx.push(`الهدف: حماية ${PLACES.shortName(R.roads[0].name_ar)} من زحف الرمال (خفض الرمل الواصل ${R.reduction_pct}٪)`); else ctx.push('الهدف: تثبيت الكثبان بالتشجير'); if (rc.ground_prep) ctx.push('تجهيز الأرض: ' + rc.ground_prep.chosen_ar);
     const Z = rc.request && rc.request.zone, c = Z && Z.polygon ? Z.polygon.reduce((a, p) => [a[0] + p[0] / Z.polygon.length, a[1] + p[1] / Z.polygon.length], [0, 0]) : Z && Z.center, nn = c ? PLACES.nearestName(c[0], c[1]) : null; if (nn) ctx.push('أقرب طريق مسمى: ' + nn); }
   if (A && A.size) ctx.push('عناوين جلسات أخرى لا تكررها حرفيًا: ' + [...A].slice(0, 15).join('، '));
   try { const o = await Promise.race([groq([{ role: 'system', content: SYS_TITLE }, { role: 'user', content: ctx.join('\n') }], 120, 0.3), new Promise((_, no) => setTimeout(() => no(new Error('title timeout')), 6000))]);

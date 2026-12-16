@@ -57,6 +57,13 @@ The system then frames the zone, runs the pipeline and returns a verified plan.
 
 ### Request routing
 
+- **Conversational mode.** Chat is natural by default; the engine runs only for a drawn zone or a planting request for a named place.
+  - **Small talk** (greetings, "how are you", thanks, goodbye, in English or Arabic) is answered at once from short templates in the user's language. No model call, no simulation, no receipt card, no source note.
+  - **Questions** about the platform, the native species (Ghaf, Samr, Arta, Rimth, Thumam, Sidr, date palm) or greening science get a short, friendly answer in the user's language. The model receives a fact sheet built from the engine's species table and the pipeline description, plus the last 8 messages.
+  - **Follow-ups on the active plan** ("why Arta here?", "how much does the plan cost?") also receive a summary of the plan's receipt: species and seedling counts, survival, water, cost, fences, road exposure and target status, dune crest coverage and the main causes of loss.
+  - **Number check:** every number in a reply must appear in the facts or the receipt, and the reply must be in the user's language; otherwise it is retried once and then replaced by the deterministic engine answer.
+  - **Plain chat replies** show typing dots instead of the simulation progress card, do not light the four pipeline stages, and never carry a receipt card, the approval row or the Excel button. Those belong to spatial plans only.
+  - **Model fallback:** when the primary model hits its daily quota, the call moves to the next model in `TR_MODEL_FALLBACK` (default `openai/gpt-oss-20b`). The limited model rests until the time the API reports.
 - **Spatial execution by default.** Mentioning a road, street or zone frames it and runs the full simulation without asking for confirmation. Purely informational questions (what, why, how, how many) get a text answer instead.
 - **Locality boundaries.** "Roads of Mzaira'a" resolves to a locality polygon, clips the roads to it, then classifies and studies them:
   - **Polygon:** the OpenStreetMap administrative boundary (relation 13251501) intersected with the settlement cluster. The cluster is buildings plus residential land use with a 300 m morphological closing, about 10.7 km2.
@@ -71,6 +78,20 @@ The system then frames the zone, runs the pipeline and returns a verified plan.
 
 ### Road sand-drift protection
 
+- **Road exposure detection:**
+  - Road samples (every 25 m) are taken inside the zone and up to 400 m downwind of it, along the prevailing sand-transport direction.
+  - A sample is *exposed* when both hold:
+    - its baseline Fryberger drift index is at or above the active-sand threshold;
+    - at least 50 m of the zone lies in its upwind corridor, within 400 m.
+  - Only exposed road can be sheltered by the plan.
+- **No roads in range:** when no road is exposed, no percentage is computed. The tile reads "No roads in range" in a neutral colour, the details and the Excel summary say so, and the plan is judged only on dune stabilisation and seedling survival. No road gap appears in the alert.
+- **Road-facing corridor metric:**
+  - The headline reduction compares the sand reaching the exposed road with and without the plan, cumulative over 5 years. Unexposed road length is left out of it.
+  - The all-roads value is kept in the receipt for transparency.
+- **Length-aware target:**
+  - The *potential* is the reduction this layout would give on the exposed road if every plot were fully stabilised.
+  - The target is half of that potential, so it scales with how much exposed road the zone can actually shelter.
+  - The tile shows "Target met" or "Below target" against that target. The smart alert and the Excel summary sheet (English and Arabic) use the same value and status.
 - **Windbreak rows:** the windward outer row of every road-protection corridor gets a porous palm-frond or mesh sand fence at planting. The fence is renewed whenever it falls below half strength until day 730, then left to decay. A high-flux windward plot within 600 m of a road in a drawn zone gets the same treatment. The row is planted with the pioneers of the winning mix, Arta first when the mix includes it. The fence cost is charged in the engine. `TR_WINDBREAK=0` turns this off.
 - **Cumulative metric:** road protection is cumulative over 5 years. Plot stability is sampled at the end of each simulated year, so early fences and slow canopy growth both count. The year-5 end state and the engine shelter ceiling (`SHELTER_MAX`, 70%) are reported alongside.
 - **Road weighting:** when a threatened road exists, the ground-preparation choice and the multi-corridor finalist screen weight road protection explicitly:
@@ -363,6 +384,7 @@ pytest -q
 Copy `.env.example` and set only the values you need:
 
 - `GROQ_API_KEY`: the language-model narrator. Without it, a grounded deterministic reply is used.
+- `TR_MODEL` / `TR_MODEL_FALLBACK`: the primary chat model and a comma-separated fallback list used when a model reaches its daily quota.
 - `PORT`: the dashboard port.
 - `TR_*`: optional scenario budgets.
 
@@ -431,6 +453,7 @@ rimth/
 - [x] Instant receipt-based report and styled Excel execution plan
 - [x] Side approval bar, dated irrigation and weather schedule, and emergency response plan in the Excel export
 - [x] Desert Liquid Glass interface (desktop and mobile bottom sheet) and an eight-step how-it-works tour
+- [x] Conversational chat mode, and road exposure detection with a length-aware road-protection target
 - [ ] **Future work: aesthetic point-cloud pipeline.** Generate 3D tree point clouds per species and growth stage. Use them to train an aesthetic layout objective with NEAT, scoring visual rhythm, canopy continuity and roadside composition. Render the planted corridors in 3D. Not implemented yet.
 - [ ] Faster server verification (the two-core server is the bottleneck in multi-corridor mode)
 - [ ] Calibration against field observations from Liwa plantings
