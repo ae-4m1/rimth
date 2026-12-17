@@ -321,7 +321,7 @@ function gpuDispatch(task, onp) {
     GPU.pending = T; const w = GPU.waiters.shift(); if (w) w(T);
     T.t1 = setTimeout(() => { if (!T.claimed) T.done({ fallback: 'claim_timeout_5s' }); }, 5000);
     T.t2 = setTimeout(() => T.done({ fallback: 'result_timeout' }), 180000);
-    onp && onp({ stage: 1, label: 'المرحلتان 1 و2 على عامل GPU', done: 0, total: 1 });
+    onp && onp({ stage: 1, label: 'المرحلتان 1 و2 على عامل GPU', done: 0, total: 1, gpu: task.stage2 ? { configs: task.C, scenarios: task.stage2.S } : null });
   });
 }
 function gpuValid(r, T) {
@@ -853,7 +853,7 @@ http.createServer(async (req, res) => {
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
   try {
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, fs.readFileSync(path.join(PUB, 'index.html')), MIME['.html'], { 'Cache-Control': 'no-cache' });
-    if (req.method === 'GET' && /^\/(i18n\/(en\.json|i18n\.js)|tour\/tour\.js|export\/plan-export\.js|vendor\/(leaflet\.(js|css)|images\/[\w-]+\.png)|brand\/[\w-]+\.(png|ico)|[\w-]+\.(js|css|svg|png))$/.test(p)) {
+    if (req.method === 'GET' && /^\/(i18n\/(en\.json|i18n\.js)|tour\/tour\.js|neural\/neural-panel\.js|export\/plan-export\.js|vendor\/(leaflet\.(js|css)|images\/[\w-]+\.png)|brand\/[\w-]+\.(png|ico)|[\w-]+\.(js|css|svg|png))$/.test(p)) {
       const f = path.join(PUB, p); if (!f.startsWith(PUB) || !fs.existsSync(f)) return send(res, 404, 'not found', 'text/plain');
       return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream', { 'Cache-Control': 'public, max-age=3600' });
     }

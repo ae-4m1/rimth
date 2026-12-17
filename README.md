@@ -5,7 +5,7 @@
 > **Status: research prototype.** Scope is restricted to the Liwa / Mzaira'a sector (a 16 x 16 km grid at 100 m resolution).
 > All parameter values are model calibrations and literature estimates, not field measurements. Results are exploratory.
 >
-> Last updated: 2026-12-16.
+> Last updated: 2026-12-17.
 
 ---
 
@@ -206,6 +206,10 @@ The dashboard is a full-screen live satellite map with warm amber glass surfaces
   - segmented tabs for the details: Planting (species, counts, spacing and planting windows), Irrigation, Soil, and Receipt (the verified receipt badge and all technical details).
 - **Action row inside the panel:** a large glossy gold **Approve plan** button, an **Excel** button (enabled after approval, for downloading again) and a coral **X**, with the text input ("Ask about the plan or request a change...") and the dictation microphone directly below.
 - **Map overlays:** the drawing toolbar floats at the bottom centre of the map (Free polygon in active gold, Circle, Square, Hexagon); the map key card sits in the opposite bottom corner (species in the plan, existing tree cover, the dashed turquoise study zone, fences on exposed rows, protected roads, rejected points, and an "All species" toggle); zoom, full screen, fit and planted-sites buttons form a vertical capsule in the top corner. On the map the study zone is a dashed turquoise line, seedlings are species-coloured dots with a white rim, and a small glass label above each group shows its name, species, seedling count and spacing.
+- **"How did the network decide?" panel:** the Gen 8093 badge (a small icon on mobile) opens a glass panel with a three-layer diagram filled with the current plan's own numbers (`public/neural/neural-panel.js`).
+  - Inputs shown: wind speed, groundwater salinity, sand drift and maximum temperature. Decision side: species, seedlings, fence length and water use. Selecting an item lights its connections and explains its role.
+  - Dashed items are design rules (for example the windbreak species and fence length) that are tested in runs the network drives, not direct network outputs. Road coverage is listed as a calculated result, not as a network input.
+- **GPU stage text:** while the worker runs, the progress card states the real number of combinations screened (with the physics model calibrated by Gen 8093) and then the number of scenarios used to pick the best candidates.
 - **Mobile:** a compact top bar (menu, "Rimth · Liwa · Mzaira'a · 31°", gold logo), zoom buttons on one side and a round gold drawing button on the other that opens the zone tools. The panel becomes a draggable bottom sheet: collapsed, it shows the recommendation and the three key metrics (survival, road, cost) with "Swipe up for details"; expanded, it shows everything. A fixed bottom row holds the wide gold Approve button, a round download button and a round chat button.
 
 ### Guided tour
@@ -442,7 +446,7 @@ rimth/
         ├── tools/dem_extract.js     # GLO-30 GeoTIFF -> sector Float32 grid
         ├── data/                    # derived DEM, canopy rasters, localities.json
         ├── public/                  # map UI (index.html), Leaflet, brand, gpu/worker.py,
-        │                            # i18n/, tour/, export/plan-export.js (Excel writer)
+        │                            # i18n/, tour/, neural/, export/plan-export.js (Excel writer)
         └── snap/
             ├── liwa/                # Liwa engine, species, strategies, plugins, data, champion
             └── src/                 # NEAT, MLP, shared physics, training environments
