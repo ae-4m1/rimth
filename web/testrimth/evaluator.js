@@ -98,7 +98,11 @@ function applyConfig(env, cfg) {
   }
 }
 let r_plots = null;
+// Cooperative cancel: the server writes the id of the operation to stop. It is checked only between runs, so no run is ever cut in half and results are unaffected
+const CANCEL = (d => d && d.cancel ? new Int32Array(d.cancel) : null)(require('worker_threads').workerData);   // [0] id to cancel, [1] id now running
+const stopIfCancelled = () => { if (CANCEL && Atomics.load(CANCEL, 1) && Atomics.load(CANCEL, 0) === Atomics.load(CANCEL, 1)) throw new Error('cancelled'); };
 function run(env, sc, days) {
+  stopIfCancelled();
   for (const st of env.sites) { const s = st._soil; if ('gwec' in s) st.site.gwec = s.gwec * sc.gwecMul; if ('gwec0' in s) st.site.gwec0 = s.gwec0 * sc.gwecMul; if ('gwd' in s) st.site.gwd = s.gwd * sc.gwdMul; if ('gwd0' in s) st.site.gwd0 = s.gwd0 * sc.gwdMul; if ('ec0' in s) st.site.ec0 = s.ec0 * sc.ecMul; }
   const g = Genome.fromJSON(B.hof); g._net = null; const go = {};
   const pol = (x, ctx) => { const o = g.activate(x); if (ctx && ctx.mode === 1 && ctx.st) { const k = ctx.st.idx; if (!(k in go) || o[0] > go[k]) go[k] = o[0]; } return o; };
@@ -465,7 +469,7 @@ function forecastStage(env, cfg, fc, nScen, tick, CAL, ks) {
   const L = Array.from({ length: nS }, () => ({ l: new Float64Array(days), c: new Uint32Array(days) })), plantDays = {}, fence = new Uint32Array(nS); let n = 0;
   const surv = [], spSurv = {};
   for (const k of (ks || Array.from({ length: nScen }, (_, q) => q))) {
-    const y = HIST_YEARS[k % HIST_YEARS.length], seed = 500000 + k, Wf = forecastWeather(fc, y, days);
+    stopIfCancelled(); const y = HIST_YEARS[k % HIST_YEARS.length], seed = 500000 + k, Wf = forecastWeather(fc, y, days);
     const g = Genome.fromJSON(B.hof); g._net = null;
     const R = env.start(x => g.activate(x), { days, window: y, seed, W: Wf, strategy: strat(), cal: CAL ? CAL.cal : null, calStarts: CAL ? CAL.starts : null, siteSp: CAL ? CAL.siteSp : null });
     while (R.d < R.days) { const d = R.d; env.day(R); for (const t of R.plots) if (t.n > 0 && t.plantedDay <= d) { const z = L[t.st.idx]; z.l[d] += (t.irr || 0) + (t.deep || 0); z.c[d]++; } }
@@ -549,15 +553,15 @@ function helper() {
   if (HELP !== null) return HELP;
   if (IS_HELPER || WT.isMainThread || process.env.TR_NO_HELPER) return HELP = false;
   try { const { port1, port2 } = new WT.MessageChannel(), flag = new Int32Array(new SharedArrayBuffer(4));
-    const w = new WT.Worker(__filename, { workerData: { helper: true, port: port2, flag: flag.buffer }, transferList: [port2] });
+    const w = new WT.Worker(__filename, { workerData: { helper: true, port: port2, flag: flag.buffer, cancel: CANCEL && CANCEL.buffer }, transferList: [port2] });
     w.on('error', e => { console.error('helper', e.message); HELP = false; }); w.on('exit', () => { HELP = false; });
     return HELP = { w, port: port1, flag }; } catch (e) { return HELP = false; }
 }
 function callHelper(task, local) {   // Sends half the work to the helper, runs the local half, then waits (synchronously) for the helper's reply
   const H = helper(); if (!H) return [local(), null];
-  Atomics.store(H.flag, 0, 0); H.port.postMessage(task); const mine = local();
+  Atomics.store(H.flag, 0, 0); H.port.postMessage(task); let mine, fail = null; try { mine = local(); } catch (e) { fail = e; }   // always collect the helper's reply, even after an error, so it cannot be mistaken for the next one
   const t0 = Date.now(); while (Atomics.load(H.flag, 0) === 0 && Date.now() - t0 < 15 * 60e3) Atomics.wait(H.flag, 0, 0, 500);
-  const m = WT.receiveMessageOnPort(H.port); if (!m || !m.message || m.message.err) { console.error('helper failed', m && m.message && m.message.err); return [mine, null]; }
+  const m = WT.receiveMessageOnPort(H.port); if (fail) throw fail; if (m && m.message && m.message.err === 'cancelled') throw new Error('cancelled'); if (!m || !m.message || m.message.err) { console.error('helper failed', m && m.message && m.message.err); return [mine, null]; }
   return [mine, m.message.ok];
 }
 // ── Advisory R&D lab: one technique x scenarios, five years, weather conditioned on the zone's live forecast ──
@@ -1008,11 +1012,12 @@ if (require('worker_threads').isMainThread) {
       else if (m.op === 'lab') out = { ok: m.ks.map(k => labRun(env, m.cfg, m.fc, k, m.pulse)) };
       else if (m.op === 'probe') { const o = {}; for (const c of m.keys) { applyConfig(env, { mix: c.mix, layout: c.layout, spacing: 1, amend: 'none' }); const r = run(env, scenario(60000), 730); let n0 = 0, n = 0; for (const t of r.plotsOut || []) { n0 += t.n0; n += t.n; } o[mixKey(c) + '|' + c.layout] = n0 ? Math.round(1000 * n / n0) / 1000 : 0; } out = { ok: o }; }
       else out = { err: 'bad op' };
-    } catch (e) { out = { err: String(e && e.message || e).slice(0, 300) }; }
+    } catch (e) { ENVC.clear(); out = { err: String(e && e.message || e).slice(0, 300) }; }
     port.postMessage(out); Atomics.store(flag, 0, 1); Atomics.notify(flag, 0); });
 } else {
   const { parentPort } = require('worker_threads'); let SHEET = null; helper();
   parentPort.on('message', m => {
+    if (CANCEL) Atomics.store(CANCEL, 1, m.id);
     try {
       let ok;
       if (m.op === 'meta') ok = { meta: { rows: grid.rows, cols: grid.cols, lat1: grid.lat1, lon0: grid.lon0, dlat: grid.dlat, dlon: grid.dlon, region: 'ليوا — قطاع مزيرعة', classes: grid.classes }, gen: B.hofGen, snapshot_sha256: SNAP_HASH, sheet: SHEET || (SHEET = physicsSheet()), budget: BUDGET, combos_open: configs(null).length, species: SP_AR };
@@ -1022,6 +1027,8 @@ if (require('worker_threads').isMainThread) {
       else if (m.op === 'lab') ok = labVariant(m);
       else if (m.op === 'job') ok = job(m.req, p => parentPort.postMessage({ id: m.id, progress: p }));
       parentPort.postMessage({ id: m.id, ok });
-    } catch (e) { console.error('job error', e && e.stack ? String(e.stack).split('\n').slice(0, 4).join(' | ') : e); parentPort.postMessage({ id: m.id, err: String(e && e.message || e).slice(0, 300) }); }
+    } catch (e) { ENVC.clear();   // a stopped operation leaves no half-used environment behind
+      if (!e || e.message !== 'cancelled') console.error('job error', e && e.stack ? String(e.stack).split('\n').slice(0, 4).join(' | ') : e); parentPort.postMessage({ id: m.id, err: String(e && e.message || e).slice(0, 300) }); }
+    if (CANCEL) Atomics.store(CANCEL, 1, 0);
   });
 }

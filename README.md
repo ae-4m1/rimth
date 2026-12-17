@@ -210,6 +210,11 @@ The dashboard is a full-screen live satellite map with warm amber glass surfaces
   - Inputs shown: wind speed, groundwater salinity, sand drift and maximum temperature. Decision side: species, seedlings, fence length and water use. Selecting an item lights its connections and explains its role.
   - Dashed items are design rules (for example the windbreak species and fence length) that are tested in runs the network drives, not direct network outputs. Road coverage is listed as a calculated result, not as a network input.
 - **GPU stage text:** while the worker runs, the progress card states the real number of combinations screened (with the physics model calibrated by Gen 8093) and then the number of scenarios used to pick the best candidates.
+- **Cancelling a study:** a Cancel button sits beside the running counter on desktop and mobile. It frees the interface at once and sends `POST /api/zone/cancel` with the study's `job_id`.
+  - Queued studies are removed. A running study stops between two simulation runs, so no run is cut in half and later results are unaffected.
+  - Reloading or leaving the page also stops its study. Nothing about a running study is kept as a lock in browser storage.
+  - Every request has a deadline. Short network drops during a study are retried; after 25 seconds without contact the interface is freed. Failed and cancelled studies offer "Try again".
+- **Lost GPU worker:** a worker that has taken a task must return it within 45 seconds (normal runs take about 8 seconds). Otherwise, or if the same worker asks for new work while still holding a task, the study ends with the status `gpu_expired` and the queue moves on. If the worker is already offline when a study starts, the server CPU does the screening instead. The worker protocol (`tr-gpu-3`) is unchanged.
 - **Mobile:** a compact top bar (menu, "Rimth · Liwa · Mzaira'a · 31°", gold logo), zoom buttons on one side and a round gold drawing button on the other that opens the zone tools. The panel becomes a draggable bottom sheet: collapsed, it shows the recommendation and the three key metrics (survival, road, cost) with "Swipe up for details"; expanded, it shows everything. A fixed bottom row holds the wide gold Approve button, a round download button and a round chat button.
 
 ### Guided tour

@@ -513,6 +513,13 @@ body.light .bar{background:transparent}
 .study.gl{margin-top:0}   /* even rhythm: stages, request, recommendation and metrics sit 16/16/12 px apart */
 .stpill i{background:var(--turq);box-shadow:0 0 8px rgba(79,209,197,.8)}
 .empty .sugg button:hover,.empty .sugg button:focus-visible{border-color:var(--active-edge);box-shadow:0 6px 18px rgba(0,0,0,.28),0 0 0 1px rgba(229,193,123,.3)}
+.pgF{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+.pgX,.again{flex:none;height:36px;padding:0 16px;border-radius:999px;border:1px solid rgba(224,122,95,.55);background:rgba(224,122,95,.12);color:#F2A58F;font:600 13px "IBM Plex Sans Arabic",Inter,sans-serif;cursor:pointer}
+.pgX:hover{background:rgba(224,122,95,.24)}
+body.light .pgX{color:#A8452C}
+.again{align-self:flex-start;margin-top:8px;border-color:var(--rim-hi);background:rgba(229,193,123,.14);color:var(--gold)}.again:hover{background:rgba(229,193,123,.26)}
+.typing+.pgX{margin-inline-start:12px;vertical-align:middle}
+.errc.off{background:rgba(255,236,200,.05);border-color:var(--rim);color:var(--mute)}
 .prog{background:rgba(255,236,200,.05);border-color:var(--rim)}.bar2 i{background:var(--grad)}
 .rep h5{color:var(--gold)}.rep h5 i{background:var(--grad);color:#2B1E0E}
 .steps>li::before{background:var(--grad);color:#2B1E0E}
@@ -667,7 +674,7 @@ html[dir=rtl] #drawer.open{transform:none}
 @media (prefers-reduced-motion:reduce){#actbar .ab-ok::after{animation:none}}
 #side .m.nr .v .nr{font-size:14px;font-weight:600;color:rgba(240,228,205,.78);line-height:1.25}#side .m.nr{border-color:rgba(235,200,130,.14)}
 </style>
-<script src="i18n/i18n.js?v=24"></script>
+<script src="i18n/i18n.js?v=25"></script>
 </head>
 <body>
 <div id="map" role="application" aria-label="خريطة ليوا"></div>
@@ -990,7 +997,7 @@ $('#abX').onclick = cancelPlan;
 
 /* -- Conversations -- */
 let chats = []; try { chats = JSON.parse(localStorage.getItem('rimth.liwa.chats') || '[]'); } catch { }
-let cur = null;
+let cur = null, RUN = null;   // RUN: the study in progress; kept in memory only, so a page can never load in a locked state
 function save() { try { localStorage.setItem('rimth.liwa.chats', JSON.stringify(chats.slice(0, 30))); } catch { } }
 function newChat() { cur = { id: Date.now().toString(36), name: 'محادثة جديدة', msgs: [] }; renderChat(); showPlan(null); }
 function openChat(id) { cur = chats.find(c => c.id === id); if (!cur) return newChat(); renderChat(); const lp = [...cur.msgs].reverse().find(m => m.plan); showPlan(lp ? lp.plan : null); }
@@ -1003,8 +1010,9 @@ function renderChat(scroll) {   // scroll: default = bottom of the chat, 'keep' 
     box.innerHTML = `<div class="empty"><div class="orbwrap"><canvas id="emptyOrb" width="240" height="240"></canvas></div><h3>أهلاً، أنا رِمث</h3><p class="sub">ارسم منطقة داخل قطاع ليوا أو اذكر اسم شارع، وسأصمم لك خطة تشجير وتثبيت رمال مبنية على محاكاة فيزيائية دقيقة.</p><div class="stpill${G ? '' : ' wait'}"><i></i>${G ? 'قطاع ليوا (مزيرعة) • جاهز للمحاكاة' : 'قطاع ليوا (مزيرعة) • جارٍ التحضير'}</div><div class="sugg">${SUG.map(s => `<button>${s}</button>`).join('')}</div></div>`;
     Orb($('#emptyOrb'), { fixed: true, r: .3 });
     box.querySelector('.sugg').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.dataset.ar || b.textContent); };
-  } else box.innerHTML = cur.msgs.map((m, i) => m.role === 'user' ? `<div class="u">${esc(m.content)}</div>` : m.err ? `<div class="a"><div class="errc"><b>لا توجد نتيجة</b>${esc(m.content)}<small>${esc(m.status || '')}</small></div></div>` :
+  } else box.innerHTML = cur.msgs.map((m, i) => m.role === 'user' ? `<div class="u">${esc(m.content)}</div>` : m.err ? `<div class="a"><div class="errc${m.status === 'cancelled' ? ' off' : ''}">${m.status === 'cancelled' ? '' : '<b>لا توجد نتيجة</b>'}${esc(m.content)}${m.status === 'cancelled' ? '' : `<small>${esc(m.status || '')}</small>`}${m.again && i === cur.msgs.length - 1 && !RUN ? `<button type="button" class="again" data-i="${i}">${EN() ? 'Try again' : 'إعادة المحاولة'}</button>` : ''}</div></div>` :
     `<div class="a">${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show${m.plan.approved ? ' ok' : ''}" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg><span>${m.plan.markers.length} شجرة على الخريطة</span>${m.plan.approved ? '<span class="okt">معتمدة</span>' : ''}</button>${m.plan.approved ? `<button type="button" class="redl" data-i="${i}" title="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}" aria-label="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Excel</span></button>` : ''}</div>` : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}</div>`).join('');   // chat replies carry no receipt card: receipts belong to spatial plans only
+  if (RUN && RUN.el) box.append(RUN.el);   // the running study stays visible, with its cancel button, in whichever chat is open
   box.scrollTop = scroll === 'keep' ? keep : box.scrollHeight; peekTop(); renderRecent();
 }
 function opsHTML(p) {
@@ -1161,15 +1169,18 @@ const PG_EXP = { zone: { 0: 3, 1: 7.5, 2: 2, 3: 2, 4: 1.5, 5: 1, 6: 1 }, chat: {
 function progressCard(kind) {
   const en = window.RLANG === 'en', exp = PG_EXP[kind] || PG_EXP.zone, t0 = performance.now(), el = $('#typing'); let st = 'q', stT = t0, lastT = t0, disp = 0, fl = 0, raf = 0, lastCap = '', job = null, finished = false;
   let sim = kind !== 'chat';   // plain chat replies show typing dots; the progress card appears only when a simulation job starts
-  const progHTML = () => `<div class="prog"><b class="pgT">يرسل الطلب إلى الـ Sandbox الخلفي…</b><span class="pgS"></span><div class="bar2 live"><i style="width:4%"></i></div><span class="mono pgR"></span><span class="eta" dir="${en ? 'ltr' : 'rtl'}"></span></div>`;
-  if (el) el.innerHTML = sim ? progHTML() : '<span class="typing"><i></i><i></i><i></i></span>';
+  const xBtn = `<button type="button" class="pgX">${en ? 'Cancel' : 'إلغاء'}</button>`;
+  const progHTML = () => `<div class="prog"><b class="pgT">يرسل الطلب إلى الـ Sandbox الخلفي…</b><span class="pgS"></span><div class="bar2 live"><i style="width:4%"></i></div><span class="mono pgR"></span><div class="pgF"><span class="eta" dir="${en ? 'ltr' : 'rtl'}"></span>${xBtn}</div></div>`;
+  if (el) el.innerHTML = sim ? progHTML() : '<span class="typing"><i></i><i></i><i></i></span>' + xBtn;
   const q = s => el && el.querySelector(s), setTxt = (s, v) => { const n = q(s); if (n && n.dataset.src !== v) { n.dataset.src = v; n.textContent = v; } };
   // GPU stage: the worker screens with a physics model calibrated by engine runs of the network, then ranks the best on the larger scenario set
   const netLine = () => { const p = job && job.progress; if (!p || !p.gpu || finished) return ''; const N = v => Number(v).toLocaleString('en');
     return performance.now() - stT < 2500 ? (en ? `Evaluating ${N(p.gpu.configs)} combinations, calibrated by neural network Gen 8093…` : `تقييم ${N(p.gpu.configs)} تركيبة بمعايرة الشبكة العصبية Gen 8093…`)
       : (en ? `Selecting the best candidates across ${N(p.gpu.scenarios)} scenarios…` : `اختيار أفضل المرشحين بناءً على ${N(p.gpu.scenarios)} سيناريو…`); };
+  let elH = 0;
   const tick = () => {
     const nl = netLine(); if (nl) setTxt('.pgS', nl);
+    if (el && el.isConnected && el.offsetHeight !== elH) { elH = el.offsetHeight; el.scrollIntoView({ block: 'nearest' }); }   // when the text wraps, keep the whole card and its cancel button in view
     const now = performance.now(), el_s = (now - t0) / 1000, inSt = (now - stT) / 1000, band = PG_BAND[st] || PG_BAND.q, e = st === 'q' ? 3 : exp[st] || 2;
     let f = 1 - Math.exp(-inSt / e); if (job && job.progress && job.progress.total > 1 && job.progress.stage == st) f = Math.max(f, job.progress.done / job.progress.total);
     const target = finished ? 100 : band[0] + (band[1] - band[0]) * Math.min(.97, f); fl = Math.max(fl, target);   // the floor never goes back
@@ -1243,30 +1254,54 @@ async function upgradeNarration(id, m, sess) {
     if (cur === sess && !busy) renderChat('keep'); return;
   }
 }
+const JOB_KEY = 'rimth.job', NO_RETRY = new Set(['no_valid_points', 'bad_zone', 'bad_request']);
+const jobMark = v => { try { v ? sessionStorage.setItem(JOB_KEY, JSON.stringify(v)) : sessionStorage.removeItem(JOB_KEY); } catch { } };
+const cancelOnServer = id => fetch('api/zone/cancel', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: id }) }).catch(() => { });
+async function getJSON(url, opt, ms) {   // every request has a deadline: a dead connection must not hold the interface
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(url, Object.assign({ cache: 'no-store', signal: c.signal }, opt)); return [r, await r.json()]; } finally { clearTimeout(t); } }
+const netError = () => Object.assign(new Error('تعذر الاتصال بالخادم — يمكنك إعادة المحاولة أو بدء دراسة جديدة'), { status: 'network_error' });
+function newRun(sess) { const run = { id: null, sess, el: null, off: false }; run.stopP = new Promise((_, no) => { run.cancel = () => { if (run.off) return; run.off = true; if (run.id) cancelOnServer(run.id); no(Object.assign(new Error('أُلغيت الدراسة — يمكنك بدء دراسة جديدة'), { status: 'cancelled' })); }; }); run.stopP.catch(() => { }); return run; }
+$('#msgs').addEventListener('click', e => {
+  if (e.target.closest('.pgX')) { if (RUN) RUN.cancel(); return; }
+  const b = e.target.closest('.again'), m = b && cur.msgs[+b.dataset.i]; if (!m || !m.again) return;
+  if (m.again.url === 'api/zone') submit(m.again.text, 'api/zone', Object.assign({}, m.again.body, { lang: window.RLANG || 'ar' })); else ask(m.again.text); });
+// Leaving or reloading the page stops its study on the server too; after a reload the interrupted chat says so and offers a retry
+addEventListener('pagehide', () => { if (RUN && RUN.id && navigator.sendBeacon) navigator.sendBeacon('api/zone/cancel', new Blob([JSON.stringify({ job_id: RUN.id })], { type: 'application/json' })); });
+function clearInterrupted() {
+  let v = null; try { v = JSON.parse(sessionStorage.getItem(JOB_KEY) || 'null'); } catch { } jobMark(null);
+  const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0]; if (!v || !v.id || (nav && nav.type === 'navigate')) return;   // a duplicated tab copies this mark but does not own the study
+  cancelOnServer(v.id); const c = chats.find(x => x.id === v.chat); if (!c) return;
+  c.msgs.push({ role: 'assistant', err: 1, status: 'cancelled', content: 'توقفت الدراسة لأن الصفحة أُعيد تحميلها', again: v.again }); save(); openChat(c.id);
+}
 async function submit(text, url, body) {
   if (busy) { toast('انتظر انتهاء الدراسة الحالية'); return null; } busy = true;
   const first = !cur.msgs.length, sess = cur;
   if (first) { cur.name = 'جلسة جديدة'; cur.titled = 0; chats.unshift(cur); autoTitle(cur, url === 'api/chat' ? text : '', null, url === 'api/zone' ? body.zone : null); } else chats = [cur, ...chats.filter(c => c !== cur)];
   cur.msgs.push({ role: 'user', content: text }); renderChat(); save();
   const box = $('#msgs'); box.insertAdjacentHTML('beforeend', `<div class="a" id="typing"></div>`); const PC = progressCard(url === 'api/zone' ? 'zone' : 'chat'); box.scrollTop = box.scrollHeight;
-  let out = null;
+  let out = null; const run = RUN = newRun(sess), again = { text, url, body: url === 'api/zone' ? body : null }; run.el = $('#typing');
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let j = await r.json();
+    const first = getJSON(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, url === 'api/zone' ? 20000 : 90000).catch(() => { throw netError(); });
+    first.then(([, x]) => { if (x && x.job_id) { run.id = x.job_id; if (run.off) cancelOnServer(run.id); else jobMark({ id: run.id, chat: sess.id, again }); } }).catch(() => { });   // cancelled before the id arrived: stop it as soon as it does
+    let [r, j] = await Promise.race([first, run.stopP]), lastOk = Date.now();
     let framed = false; const t0 = performance.now(), jid = j.job_id;
     const asPlan = j => ({ zone: j.zone || null, place: j.place || null, infra: j.infra || null, title: j.title, receipt_id: j.receipt_id, existing: j.existing, decision: j.decision, operations: j.operations, weather: j.weather, device: j.device, markers: j.markers, rows: j.rows, layout: j.layout, totals: j.totals, wind_dir_deg: j.wind_dir_deg, model_limits: j.model_limits, rejected: j.rejected, study: j.study, preliminary: !!j.preliminary, timing: j.timing || null });
     while (j.status === 'queued' || j.status === 'running') {
       if (j.place && j.zone && !framed) { framed = true; frameZone(j.zone, j.place); }
       PC.update(j);
-      await new Promise(ok => setTimeout(ok, 500));
-      const q = await fetch('api/job/' + j.job_id, { cache: 'no-store' }); j = await q.json(); if (!q.ok && j.status === 'not_found') throw Object.assign(new Error('ضاعت الوظيفة — أعد المحاولة'), { status: 'job_lost' });
+      await Promise.race([new Promise(ok => setTimeout(ok, 500)), run.stopP]);
+      let q, x; try { [q, x] = await Promise.race([getJSON('api/job/' + jid, {}, 8000), run.stopP]); lastOk = Date.now(); }
+      catch (e) { if (run.off) throw e; if (Date.now() - lastOk > 25000) { cancelOnServer(jid); throw netError(); } continue; }   // short network drops are ridden out; a long one frees the interface
+      j = x; if (!q.ok && j.status === 'not_found') throw Object.assign(new Error('ضاعت الوظيفة — أعد المحاولة'), { status: 'job_lost' });
     }
     if (j.status !== 'ok') { const e = new Error(j.error || 'فشل التشغيل'); e.status = j.status || ('http ' + r.status); throw e; }
     const m = j.markers ? { role: 'assistant', content: (j.study.narration && j.study.narration.summary) || '', plan: Object.assign(asPlan(j), { shown_ms: Math.round(performance.now() - t0) }) } : { role: 'assistant', content: j.reply, grounded: j.route !== 'chat_smalltalk', in_model: j.in_model, route: j.route };   // small talk carries no source note
     if (j.markers && j.qa) { m.plan.qa_note = j.qa.reply || ''; m.route = j.qa.route; }
     else if (j.simulation_receipt) { m.receipt = j.simulation_receipt; m.route = j.route; }
-    await PC.finish(true); cur.msgs.push(m); out = m; if (m.plan && jid) { upgradeNarration(jid, m, sess); LAB_PROM.set(m.plan.receipt_id, pollLab(jid, m, sess)); }
-  } catch (e) { PC.finish(false); cur.msgs.push({ role: 'assistant', content: e.message || 'فشل التشغيل', err: 1, status: e.status || 'network_error' }); }
-  busy = false; save(); renderChat(out && out.plan ? 'keep' : undefined); if (out && out.plan) showPlan(out.plan);
+    await PC.finish(true); sess.msgs.push(m); out = m; if (m.plan && jid) { upgradeNarration(jid, m, sess); LAB_PROM.set(m.plan.receipt_id, pollLab(jid, m, sess)); }
+  } catch (e) { PC.finish(false); const status = e.status || 'network_error'; sess.msgs.push(Object.assign({ role: 'assistant', content: e.message || 'فشل التشغيل', err: 1, status }, NO_RETRY.has(status) ? {} : { again })); }
+  busy = false; RUN = null; jobMark(null); save();
+  if (cur !== sess) { renderChat('keep'); toast(out ? 'اكتملت الدراسة، وتجدها في محادثتها' : 'توقفت الدراسة في محادثتها'); return out; } renderChat(out && out.plan ? 'keep' : undefined); if (out && out.plan) showPlan(out.plan);
   if (out && out.plan && sess === cur) { const box = $('#msgs'), last = [...box.querySelectorAll('.a')].pop();   // align the new result's header with the top of the chat
     if (last) box.scrollTo({ top: box.scrollTop + last.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: 'smooth' }); }
   if (out && out.plan && sess.titled < 2 && (url === 'api/zone' || sess.titleSrc !== 'llm')) autoTitle(sess, url === 'api/chat' ? text : '', out.plan.receipt_id, null);
@@ -1359,7 +1394,7 @@ $('#bLogo').onclick = () => { if (window.rimthTour) window.rimthTour(); };
   document.querySelectorAll('#zones [data-t]').forEach(b => { const z = ZL[b.dataset.t]; if (!z) return; b.querySelector('span').textContent = z[en ? 1 : 0]; lab(b, z[en ? 1 : 0]); }); }
 document.addEventListener('DOMContentLoaded', () => { const lb = document.querySelector('#chat .bar .langb'), c = $('#ctl'); if (lb && c) c.insertBefore(lb, $('#acct')); });
 stages(-1); renderLegend(); sheet('peek');
-newChat(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
+newChat(); clearInterrupted(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
 <script src="export/plan-export.js?v=13"></script>

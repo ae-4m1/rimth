@@ -28,15 +28,16 @@ function getLiwa(p, timeout = 15000) {
 }
 
 // -- Neural network and engine worker (sandbox) --
-let W = null, seq = 0; const pend = new Map();
+let W = null, seq = 0; const pend = new Map(), CANCEL = new Int32Array(new SharedArrayBuffer(8));   // CANCEL: shared with the engine thread, see evaluator.js
 function worker() {
-  W = new Worker(path.join(__dirname, 'evaluator.js'));
+  W = new Worker(path.join(__dirname, 'evaluator.js'), { workerData: { cancel: CANCEL.buffer } });
   W.on('message', m => { const p = pend.get(m.id); if (!p) return; if (m.progress) { p.onp && p.onp(m.progress); return; } pend.delete(m.id); clearTimeout(p.t); m.err ? p.no(new Error(m.err)) : p.ok(m.ok); });
   W.on('error', e => console.error('worker', e.message));
   W.on('exit', () => { for (const p of pend.values()) p.no(new Error('worker exit')); pend.clear(); setTimeout(worker, 2000); });
 }
 function nn(op, extra = {}, ms = 60000, onp = null) {
-  return new Promise((ok, no) => { const id = ++seq; pend.set(id, { ok, no, onp, t: setTimeout(() => { pend.delete(id); const e = new Error('simulation_timeout'); e.code = 'simulation_timeout'; no(e); try { W.terminate(); } catch { } }, ms) }); W.postMessage(Object.assign({ op, id }, extra)); });
+  const id = ++seq; nn.last = id;
+  return new Promise((ok, no) => { pend.set(id, { ok, no, onp, t: setTimeout(() => { pend.delete(id); const e = new Error('simulation_timeout'); e.code = 'simulation_timeout'; no(e); try { W.terminate(); } catch { } }, ms) }); W.postMessage(Object.assign({ op, id }, extra)); });
 }
 worker();
 let META = null;
@@ -313,17 +314,24 @@ const GPU_TOKEN = (() => { const f = path.join(DATA, 'gpu_token'); try { return 
 const GPU_VER = 'tr-gpu-3';
 const GPU = { seen: 0, device: null, polling: 0, pending: null, waiters: [] };
 const tokOk = h => typeof h === 'string' && h.length === GPU_TOKEN.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(GPU_TOKEN));
-const gpuOnline = () => GPU.polling > 0 || Date.now() - GPU.seen < 8000;
+// A claimed task must come back within LOST_MS (slowest genuine run on record: 24 s); after that the worker is treated as disconnected
+const LOST_MS = 45000, STALE_MS = 20000;
+// GPU.stale: a task the user cancelled while the worker was still computing it; the worker is alive but busy for a few more seconds
+const staleLeft = () => GPU.stale ? Math.max(0, GPU.stale.at + STALE_MS - Date.now()) : 0;
+const gpuOnline = () => GPU.polling > 0 || Date.now() - GPU.seen < 8000 || staleLeft() > 0;
 function gpuDispatch(task, onp) {
   return new Promise(resolve => {
     if (!gpuOnline()) return resolve({ fallback: 'offline' });
-    const id = crypto.randomBytes(6).toString('hex'), T = { id, task: Object.assign({ task: id }, task), claimed: false, done: r => { clearTimeout(T.t1); clearTimeout(T.t2); GPU.pending = null; resolve(r); } };
+    const id = crypto.randomBytes(6).toString('hex'), T = { id, task: Object.assign({ task: id }, task), claimed: false, closed: false, done: r => { if (T.closed) return; T.closed = true; clearTimeout(T.t1); clearTimeout(T.t2); if (GPU.pending === T) GPU.pending = null; resolve(r); } };
     GPU.pending = T; const w = GPU.waiters.shift(); if (w) w(T);
-    T.t1 = setTimeout(() => { if (!T.claimed) T.done({ fallback: 'claim_timeout_5s' }); }, 5000);
-    T.t2 = setTimeout(() => T.done({ fallback: 'result_timeout' }), 180000);
+    T.t1 = setTimeout(() => { if (!T.claimed) T.done({ fallback: 'claim_timeout_5s' }); }, 5000 + staleLeft());
     onp && onp({ stage: 1, label: 'المرحلتان 1 و2 على عامل GPU', done: 0, total: 1, gpu: task.stage2 ? { configs: task.C, scenarios: task.stage2.S } : null });
   });
 }
+function gpuLost(T, why) {   // the worker took the task and went silent: free the queue now instead of waiting on it
+  if (T.closed) return; console.error('gpu lost', JSON.stringify({ task: T.id, why, after_ms: Date.now() - T.at })); if (why === 'no_result') GPU.seen = 0; T.done({ lost: why });
+}
+function gpuCancel() { const T = GPU.pending; if (!T) return; if (T.claimed) GPU.stale = { id: T.id, at: T.at }; T.done({ fallback: 'cancelled' }); }
 function gpuValid(r, T) {
   const C = T.task.C, okA = a => Array.isArray(a) && a.length === C && a.every(v => typeof v === 'number' && Number.isFinite(v));
   const ok = r && r.task === T.id && okA(r.scores) && typeof r.ms === 'number' && r.ms > 0 && r.ms < 600000 && r.lanes === T.task.S * T.task.C * T.task.I;
@@ -353,10 +361,25 @@ async function device(gpu) {
 // -- Background jobs: one job at a time (the server has two cores shared with live services) --
 const JOBS = new Map(), QUEUE = []; let RUNNING = null;
 function newJob(req, title) {
-  const id = crypto.randomBytes(8).toString('hex'), j = { id, status: 'queued', created: Date.now(), req, title, progress: null };
+  const id = crypto.randomBytes(8).toString('hex'), j = { id, status: 'queued', created: Date.now(), req, title, progress: null, op: 0 }; j.stopP = new Promise(ok => { j.stop = ok; });
   JOBS.set(id, j); QUEUE.push(j); pump(); return j;
 }
+const stopped = () => Object.assign(new Error('cancelled'), { code: 'cancelled' });
+function cancelJob(j) {
+  if (j.status !== 'queued' && j.status !== 'running') return false;
+  const was = j.status; j.status = 'cancelled'; const k = QUEUE.indexOf(j); if (k >= 0) QUEUE.splice(k, 1);
+  if (was === 'running') { if (j.op) Atomics.store(CANCEL, 0, j.op); gpuCancel(); } else j.req = null;   // the running slot is released by pump() as soon as the current run ends (well under a second)
+  j.stop(); console.log('job cancelled', j.id, was); return true;
+}
+// Runs one engine operation for a job; a job cancelled before or during it ends with 'cancelled'
+async function jobOp(j, op, extra, ms, onp) {
+  if (j.status === 'cancelled') throw stopped();
+  const P = nn(op, extra, ms, onp); j.op = nn.last;
+  try { return await P; } catch (e) { if (j.status === 'cancelled') throw stopped(); throw e; } finally { j.op = 0; }
+}
+const orStop = (j, P) => Promise.race([P, j.stopP.then(() => { throw stopped(); })]);   // for network waits (weather, language model), which can simply be left behind
 function jobView(j) {
+  if (j.status === 'cancelled') return { status: 'cancelled', error: ERR_AR.cancelled, job_id: j.id };
   if (j.status === 'done') return j.result;
   if (j.status === 'failed') return { status: j.code, error: ERR_AR[j.code] || 'فشل تشغيل الشبكة العصبية أو المحرك — لا توجد نتيجة', job_id: j.id };
   return { status: j.status, job_id: j.id, position: j.status === 'queued' ? QUEUE.indexOf(j) + 1 : 0, progress: j.progress, preview_ready: !!j.preview, preview_receipt: j.preview ? j.preview.receipt_id : null, place: j.place || null, zone: j.place ? j.zoneShow : null };
@@ -383,13 +406,13 @@ async function pump() {
     await ready; if (!META) { const e = new Error('sandbox_not_ready'); e.code = 'sandbox_not_ready'; throw e; }
     j.progress = { stage: 0, label: 'جلب الطقس الحي لليوا', done: 0, total: 1 };
     const T0 = Date.now(), TL = {}; TL.queued_ms = T0 - j.created;   // per-step timing log
-    try { j.req.forecast = await forecast(); } catch (e) { console.error('forecast', e.message); j.req.forecast = null; } TL.weather_ms = Date.now() - T0;
+    try { j.req.forecast = await orStop(j, forecast()); } catch (e) { if (e.code === 'cancelled') throw e; console.error('forecast', e.message); j.req.forecast = null; } TL.weather_ms = Date.now() - T0;
     let gpu = null;
-    if (gpuOnline()) { let t = Date.now(); const pr = await nn('prep', { req: j.req }, 120000); TL.gpu_prep_ms = Date.now() - t; t = Date.now(); if (pr && pr.task) { gpu = await gpuDispatch(Object.assign({ client_ip: j.ip || null }, pr.task), p => { j.progress = p; }); if (gpu && !gpu.fallback) { gpu.calibration = pr.task.calibration || null; j.req.gpu = gpu; } TL.gpu_roundtrip_ms = Date.now() - t; } }
+    if (gpuOnline()) { let t = Date.now(); const pr = await jobOp(j, 'prep', { req: j.req }, 120000); TL.gpu_prep_ms = Date.now() - t; t = Date.now(); if (pr && pr.task) { gpu = await gpuDispatch(Object.assign({ client_ip: j.ip || null }, pr.task), p => { j.progress = p; }); if (j.status === 'cancelled') throw stopped(); if (gpu && gpu.lost) throw Object.assign(new Error('gpu lost: ' + gpu.lost), { code: 'gpu_expired' }); if (gpu && !gpu.fallback) { gpu.calibration = pr.task.calibration || null; j.req.gpu = gpu; } TL.gpu_roundtrip_ms = Date.now() - t; } }
     j.req.device = await device(gpu); j.t = { gpu_done_ms: Date.now() - j.created };
     const title = j.title || 'أفضل تركيبة أنواع';
     // [single-shot] No preliminary preview: the GPU result goes straight to full verification and the final output is shown once
-    let t1 = Date.now(); const out = await nn('job', { req: Object.assign({}, j.req, { mode: 'full' }) }, 30 * 60000, p => { j.progress = p; }); TL.server_job_ms = Date.now() - t1;
+    let t1 = Date.now(); const out = await jobOp(j, 'job', { req: Object.assign({}, j.req, { mode: 'full' }) }, 30 * 60000, p => { j.progress = p; }); TL.server_job_ms = Date.now() - t1;
     if (out.error) { const e = new Error(out.error); e.code = out.error; throw e; }
     const rc = out.receipt;
     if (!receiptOk(rc)) { const e = new Error('receipt checksum failed'); e.code = 'receipt_invalid'; throw e; }
@@ -407,7 +430,8 @@ async function pump() {
     if (why) { console.error('gate rejected', JSON.stringify({ job: j.id, receipt: String(rc.checksum || '').slice(0, 16), checksum: rc.checksum, mismatch: why })); const e = new Error(why); e.code = 'verification_failed'; throw e; }
     if (j.place) { resp.place = j.place; resp.zone = rc.request.zone; }
     if (j.req.qa) { j.progress = { stage: 6, label: 'الإجابة عن السؤال من إيصال المقطع التمثيلي', done: rc.scenarios_tested, total: rc.scenarios_tested };
-      resp.qa = Object.assign({ question: j.req.qa.question, route: j.place ? 'named_place' : 'general_transect', simulation_receipt: receiptCard(rc) }, await answerFromReceipt(rc, j.req.qa.question, j.req.qa.msgs)); }
+      resp.qa = Object.assign({ question: j.req.qa.question, route: j.place ? 'named_place' : 'general_transect', simulation_receipt: receiptCard(rc) }, await orStop(j, answerFromReceipt(rc, j.req.qa.question, j.req.qa.msgs))); }
+    if (j.status === 'cancelled') throw stopped();
     j.result = resp; j.status = 'done';
     if (!j.req.qa) scheduleLab(j, rc);
     if (!j.req.qa) { j.narr = { status: 'pending' }; const lang = j.lang, title = resp.title, jid = j.id;
@@ -415,7 +439,7 @@ async function pump() {
         const R = buildResponse(rc, N, title), bad = verifyGate(R, rc);
         if (bad) { console.error('gate rejected background narration', JSON.stringify({ job: jid, receipt: String(rc.checksum || '').slice(0, 16), mismatch: bad })); j.narr = { status: 'none' }; return; }
         j.narr = { status: 'ready', narration: R.study.narration }; }).catch(e => { console.error('background narration', e.message); j.narr = { status: 'none' }; }); }
-  } catch (e) { j.status = 'failed'; j.code = e.code || 'simulation_failed'; console.error('job', j.id, j.code, e.message); }
+  } catch (e) { if (j.status !== 'cancelled') { j.status = 'failed'; j.code = e.code || 'simulation_failed'; console.error('job', j.id, j.code, e.message); } }
   RUNNING = null; j.req = null; setImmediate(pump);
 }
 setInterval(() => { const now = Date.now(); for (const [k, j] of JOBS) if (now - j.created > 6 * 3600e3) JOBS.delete(k); }, 600e3).unref();
@@ -837,7 +861,7 @@ setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.so
 function send(res, code, body, type = MIME['.json'], extra = {}) { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', ...extra }); res.end(body); }
 const J = (res, o, code = 200) => send(res, code, JSON.stringify(o), MIME['.json'], { 'Cache-Control': 'no-store' });
 function readBody(req, max = 64e3) { return new Promise((ok, no) => { let n = 0; const b = []; req.on('data', c => { n += c.length; if (n > max) { no(new Error('big')); req.destroy(); } else b.push(c); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(b) || '{}')); } catch (e) { no(e); } }); }); }
-const ERR_AR = { simulation_timeout: 'انتهت مهلة تشغيل الشبكة العصبية والمحرك — لا توجد نتيجة', sandbox_not_ready: 'الـ Sandbox لم يجهز بعد — حاول بعد دقيقة', no_valid_points: 'لا توجد نقاط صالحة للزراعة داخل حدود ليوا في هذه المنطقة', verification_failed: 'رفضت بوابة التحقق الرد لأنه لا يطابق إيصال المحاكاة — لا توجد نتيجة', receipt_invalid: 'فشل التحقق من إيصال المحاكاة' };
+const ERR_AR = { gpu_expired: 'انقطع اتصال الـ GPU — يمكنك إعادة المحاولة أو بدء دراسة جديدة', cancelled: 'أُلغيت الدراسة — يمكنك بدء دراسة جديدة', simulation_timeout: 'انتهت مهلة تشغيل الشبكة العصبية والمحرك — لا توجد نتيجة', sandbox_not_ready: 'الـ Sandbox لم يجهز بعد — حاول بعد دقيقة', no_valid_points: 'لا توجد نقاط صالحة للزراعة داخل حدود ليوا في هذه المنطقة', verification_failed: 'رفضت بوابة التحقق الرد لأنه لا يطابق إيصال المحاكاة — لا توجد نتيجة', receipt_invalid: 'فشل التحقق من إيصال المحاكاة' };
 function fail(res, e) { const code = e.code || 'simulation_failed'; console.error('fail', code, e.message); J(res, { status: code, error: ERR_AR[code] || 'فشل تشغيل الشبكة العصبية أو المحرك — لا توجد نتيجة' }, code === 'no_valid_points' ? 422 : code === 'simulation_timeout' ? 504 : 502); }
 
 function validZone(z) {
@@ -873,6 +897,10 @@ http.createServer(async (req, res) => {
       if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return J(res, { status: 'bad_request', error: 'رسالة فارغة' }, 400);
       try { const o = await chat(msgs, b.receipt_id, b.lang === 'en' ? 'en' : 'ar'); const cj = o && o.job_id && JOBS.get(o.job_id); if (cj) cj.ip = ip; return J(res, o); } catch (e) { return fail(res, e); }
     }
+    if (req.method === 'POST' && p === '/api/zone/cancel') {   // the job id is a random 64-bit value known only to the browser that started the study
+      const b = await readBody(req, 2e3), j = /^[0-9a-f]{16}$/.test(String(b.job_id || '')) && JOBS.get(b.job_id); if (!j) return J(res, { status: 'not_found' }, 404);
+      const done = cancelJob(j); return J(res, { status: done ? 'cancelled' : j.status, job_id: j.id });
+    }
     if (req.method === 'POST' && p === '/api/title') { const b = await readBody(req, 8e3); return J(res, await makeTitle(typeof b.text === 'string' ? b.text.slice(0, 600) : '', b.receipt_id, b.zone && typeof b.zone === 'object' ? b.zone : null, b.avoid)); }
     if (req.method === 'POST' && p === '/api/approve') {
       const b = await readBody(req); const id = String(b.receipt_id || ''); if (!/^[0-9a-f]{16}$/.test(id)) return J(res, { status: 'bad_request' }, 400);
@@ -890,7 +918,9 @@ http.createServer(async (req, res) => {
       if (!tokOk(req.headers['x-tr-token'])) return J(res, { error: 'unauthorized' }, 403);
       if (req.headers['x-worker'] !== GPU_VER) { GPU.outdated = { version: String(req.headers['x-worker'] || '').slice(0, 20), device: String(req.headers['x-device'] || '').slice(0, 60), at: Date.now() }; return J(res, { error: 'outdated_worker', need: GPU_VER }, 426); }
       GPU.seen = Date.now(); GPU.device = String(req.headers['x-device'] || '').slice(0, 60);
-      const wip = { 'X-TR-Client-IP': String(ip).slice(0, 45) }, give = T => { T.claimed = true; GPU.seen = Date.now(); send(res, 200, JSON.stringify(T.task), MIME['.json'], Object.assign({ 'Cache-Control': 'no-store' }, wip)); };
+      const who = ip + '|' + GPU.device; GPU.stale = null;
+      { const T = GPU.pending; if (T && T.claimed && T.by === who && Date.now() - T.at > 2000) gpuLost(T, 'worker_restarted'); }   // asking for new work while holding a task means that task was dropped
+      const wip = { 'X-TR-Client-IP': String(ip).slice(0, 45) }, give = T => { T.claimed = true; T.at = Date.now(); T.by = who; GPU.seen = T.at; T.t2 = setTimeout(() => gpuLost(T, 'no_result'), LOST_MS); send(res, 200, JSON.stringify(T.task), MIME['.json'], Object.assign({ 'Cache-Control': 'no-store' }, wip)); };
       if (GPU.pending && !GPU.pending.claimed) return give(GPU.pending);
       GPU.polling++; let done = false; const fin = () => { if (done) return; done = true; GPU.polling--; GPU.seen = Date.now(); GPU.waiters = GPU.waiters.filter(f => f !== w); };
       const w = T => { fin(); give(T); };
@@ -898,8 +928,10 @@ http.createServer(async (req, res) => {
     }
     if (p === '/api/gpu/result' && req.method === 'POST') {
       if (!tokOk(req.headers['x-tr-token'])) return J(res, { error: 'unauthorized' }, 403);
-      GPU.seen = Date.now(); const T = GPU.pending;
-      return readBody(req, 60000).then(r => { if (!T || !T.claimed) return J(res, { status: 'no_task' }, 409);
+      GPU.seen = Date.now();
+      return readBody(req, 60000).then(r => { const T = GPU.pending;
+        if (GPU.stale && r.task === GPU.stale.id) { GPU.stale = null; return J(res, { status: 'discarded' }); }   // result of a cancelled study: the worker goes straight back to polling
+        if (!T || !T.claimed || r.task !== T.id) return J(res, { status: 'no_task' }, 409);
         if (!gpuValid(r, T)) { T.done({ fallback: 'invalid' }); return J(res, { status: 'rejected' }, 422); }
         T.done({ scores: r.scores, ms: r.ms, lanes: r.lanes, scenarios: r.scenarios, configs: r.configs, days: r.days, device: String(r.device).slice(0, 60), dtype: String(r.dtype).slice(0, 12), cuda: r.cuda === true, task: T.id, s2: r.s2 ? { idx: r.s2.idx, scores: r.s2.scores, surv: r.s2.surv, p10: r.s2.p10, ms: r.s2.ms, lanes: r.s2.lanes, scenarios: r.s2.scenarios, days: r.s2.days } : undefined });
         return J(res, { status: 'accepted' }); }).catch(() => J(res, { status: 'bad_body' }, 400));
