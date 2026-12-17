@@ -27,3 +27,5 @@ web/testrimth/snap/archive/
 
 # Placeholder configuration template (no real values)
 !.env.example
+web/testrimth/data/cache/
+*.bak-*

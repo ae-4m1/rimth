@@ -34,12 +34,26 @@ async function analyse(blocks) {
 }
 if (!WT.isMainThread && WT.workerData && WT.workerData.treeBlocks) analyse(WT.workerData.treeBlocks).then(s => WT.parentPort.postMessage(s));
 // ── server side ──
+let PRE = null;   // the advance analysis now running (one at a time)
+// Advance analysis while the user is still drawing: the blocks nearest the given area first, at most `limit` of them; a study never waits on it for long
+async function prewarm(z, limit = 160) {
+  if (PRE) return { busy: true }; const ws = [], c = ringOf(z).reduce((a, p, i, A) => [a[0] + p[0] / A.length, a[1] + p[1] / A.length], [0, 0]), cx = lonX(c[1]) / B, cy = latY(c[0]) / B;
+  const near = blocksOf(z).filter(b => !readBlock(...b)).sort((a, b) => (a[0] - cx) ** 2 + (a[1] - cy) ** 2 - (b[0] - cx) ** 2 - (b[1] - cy) ** 2).slice(0, limit);
+  if (!near.length) return { blocks: 0 };
+  const run = PRE = { ws, keys: new Set(near.map(b => b.join('_'))), p: analyseBlocks(near, { onWorker: w => ws.push(w), timeout: 60000 }) };
+  try { return Object.assign({ blocks: near.length }, await run.p); } finally { if (PRE === run) PRE = null; }
+}
+function stopPrewarm() { const r = PRE; if (!r) return; PRE = null; for (const w of r.ws) w.terminate(); }   // finished blocks are already on disk
+async function analyseBlocks(todo, opt) {
+  const S = { tiles: 0, failed: 0 }; fs.mkdirSync(DIR, { recursive: true }); const h = Math.ceil(todo.length / 2), parts = [todo.slice(0, h), todo.slice(h)].filter(p => p.length);
+    const R = await Promise.all(parts.map(p => new Promise(res => { const w = new WT.Worker(__filename, { workerData: { treeBlocks: p }, resourceLimits: { maxOldGenerationSizeMb: 160 } }), kill = setTimeout(() => { w.terminate(); res({ timeout: true }); }, opt.timeout || 60000), end = v => { clearTimeout(kill); w.terminate(); res(v); }; if (opt.onWorker) opt.onWorker(w); w.on('message', end); w.on('error', e => end({ error: e.message })); w.on('exit', () => end({ error: 'stopped' })); })));
+    for (const r of R) { S.tiles += r.tiles || 0; S.failed += r.failed || 0; if (r.error || r.timeout) S.error = r.error || 'timeout'; }
+  return S; }
 async function ensure(z, opt = {}) {
+  if (PRE) { const miss = blocksOf(z).filter(b => !readBlock(...b)); if (miss.some(b => PRE.keys.has(b.join('_')))) await Promise.race([PRE.p.catch(() => { }), new Promise(r => setTimeout(r, 20000))]); else stopPrewarm(); }   // blocks the advance analysis is working on are not started twice; work elsewhere gives way
   const t0 = Date.now(), all = blocksOf(z), todo = all.filter(b => !readBlock(...b)), S = { blocks: all.length, cached: all.length - todo.length, tiles: 0, failed: 0 };
   if (todo.length > MAX_BLOCKS) return Object.assign(S, { ok: false, reason: 'zone_too_large', ms: Date.now() - t0 });
-  if (todo.length) { fs.mkdirSync(DIR, { recursive: true }); todo.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const h = Math.ceil(todo.length / 2), parts = [todo.slice(0, h), todo.slice(h)].filter(p => p.length);
-    const R = await Promise.all(parts.map(p => new Promise(res => { const w = new WT.Worker(__filename, { workerData: { treeBlocks: p }, resourceLimits: { maxOldGenerationSizeMb: 160 } }), kill = setTimeout(() => { w.terminate(); res({ timeout: true }); }, opt.timeout || 60000), end = v => { clearTimeout(kill); w.terminate(); res(v); }; if (opt.onWorker) opt.onWorker(w); w.on('message', end); w.on('error', e => end({ error: e.message })); w.on('exit', () => end({ error: 'stopped' })); })));
-    for (const r of R) { S.tiles += r.tiles || 0; S.failed += r.failed || 0; if (r.error || r.timeout) S.error = r.error || 'timeout'; } }
+  if (todo.length) { todo.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const r = await analyseBlocks(todo, opt); S.tiles = r.tiles; S.failed = r.failed; if (r.error) S.error = r.error; }
   S.ok = all.every(b => readBlock(...b)); S.ms = Date.now() - t0; return S;
 }
 // ── engine side ──
@@ -57,4 +71,4 @@ function index(z, tx, ty) {
     occupied(la, lo, half = 25) { const X = lo * k0, Y = la * M; let a = 0, n = 0; for (const t of near(X, Y, half + 10)) if (Math.abs(t[0] - X) <= half && Math.abs(t[1] - Y) <= half) { a += Math.PI * (t[2] + 1.5) ** 2; n++; } return { share: Math.min(1, a / (4 * half * half)), n }; },
     hit(la, lo) { const X = lo * k0, Y = la * M; for (const t of near(X, Y, 10)) if ((t[0] - X) ** 2 + (t[1] - Y) ** 2 < (t[2] + 1.5) ** 2) return true; return false; } };
 }
-module.exports = { ensure, index, blocksOf, VERSION, RULES: { wake_heights: WAKE_H, wake_max: WAKE_P, cap: CAP, height_rule: 'crown height = 1.8 x crown radius, 2 to 9 m', min_crown_radius_m: 1.1 } };
+module.exports = { ensure, prewarm, stopPrewarm, index, blocksOf, VERSION, RULES: { wake_heights: WAKE_H, wake_max: WAKE_P, cap: CAP, height_rule: 'crown height = 1.8 x crown radius, 2 to 9 m', min_crown_radius_m: 1.1 } };

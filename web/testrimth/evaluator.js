@@ -27,7 +27,22 @@ const ALL_SP = ['ghaf', 'samr', 'rimth', 'thumam', 'arta', 'nakhl'], AES_SHADE =
 const PIONEER = new Set(['rimth', 'thumam', 'arta']), TREE = new Set(['ghaf', 'samr', 'nakhl', 'sidr']);
 const plugins = (B.plugins || []).filter(p => p.status === 'trial' || p.status === 'adopted').map(p => { try { return PG.compileSpec(p); } catch { return PG.NOOP(p.id); } });
 const plantsW = B.plants && B.plants.by ? Object.fromEntries(Object.entries(B.plants.by).map(([k, z]) => [k, z.w])) : {};
-function strat() { const set = {}; try { for (const k of ['irr', 'plant']) if (B.strat && B.strat.champ && B.strat.champ[k]) set[k] = X.compile(B.strat.champ[k]); } catch { } return set; }
+const SH = Object.freeze({ div: (a, b) => Math.abs(b) < 1e-6 ? a : a / b, min: Math.min, max: Math.max, abs: Math.abs, sqrt: a => Math.sqrt(Math.abs(a)), tanh: Math.tanh, clamp01: a => a < 0 ? 0 : a > 1 ? 1 : a, neg: a => -a });   // same helper functions as strategies.js
+let STC = null;   // formulas are parsed once; each run gets its own error counters
+function strat() {
+  if (!STC) { STC = {}; try { for (const k of ['irr', 'plant']) if (B.strat && B.strat.champ && B.strat.champ[k]) STC[k] = fastStrat(X.compile(B.strat.champ[k]), B.strat.champ[k]); } catch { } }
+  return Object.fromEntries(Object.entries(STC).map(([k, f]) => [k, f()]));
+}
+// Same formulas and limits as strategies.js, without copying and freezing the state on every call
+function fastStrat(ref, spec) {
+  const kind = spec.kind, F = X.FIELDS && X.FIELDS[kind], V = X.VARS && X.VARS[kind]; if (!F || !V || !X.compileField) return () => X.compile(spec);
+  const names = Object.keys(V), parts = Object.entries(F).map(([k, [def, lo, hi]]) => [k, X.compileField((spec.f && spec.f[k]) || def, kind).fn, lo, hi]), s = {};
+  return () => ({ kind, f: ref.f, errors: 0, calls: 0, lastError: null, eval(state) {
+    for (let i = 0; i < names.length; i++) { const v = +state[names[i]]; s[names[i]] = Number.isFinite(v) ? v : 0; }
+    const out = {}; for (const [k, fn, lo, hi] of parts) { this.calls++; let v; try { v = fn(s, SH); } catch (e) { v = NaN; this.lastError = String(e && e.message || e).slice(0, 80); }
+      if (typeof v !== 'number' || !Number.isFinite(v)) { this.errors++; if (!this.lastError) this.lastError = 'non-finite result in ' + k; v = 0; } out[k] = v < lo ? lo : v > hi ? hi : v; }
+    return out; } });
+}
 const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000;
 // Litres per seedling keep enough digits for their size; m3/day is always computed from the unrounded litres, so
 // large rows (100,000+ seedlings) stay consistent with the row's daily water (rounding 0.164 to 0.2 inflated it 22%)
@@ -46,19 +61,22 @@ function scenario(i) {
 
 // -- Plan environment: sites come from the zone; species, density and amendments per site come from the configuration --
 let PLAN = null;
+let YEARS = null;   // day indices of each weather year, built once
+const WXC = new Map();   // historical weather paths, shared by every environment of this thread
 class PlanEnv extends E.LiwaEnv {
   sampleSites() {
     if (!PLAN) return super.sampleSites();
     return PLAN.map((p, idx) => { const site = siteOf(this.g, p.cell), acc = accessOf(site), treated = site.sabkha ? 1 : 0;
       return { idx, cell: p.cell, k: site.k, site, acc, treated, siteCost: acc.pipe + acc.tanker + (treated ? 3000 : 0) + (site.k === CLS.crest ? 600 : 0) }; });
   }
+  weather(y, days) { const k = y + '|' + days; let w = WXC.get(k); if (!w) { if (WXC.size > 60) WXC.clear(); w = super.weather(y, days); w.forEach(Object.freeze); WXC.set(k, w); } return w; }
   // Advisory lab only: pulse irrigation delivers the same water as the daily drip, in one pulse every N days (N = this._pulse).
   // Unset (0) on every verified run, so the default path is unchanged.
   day(R) { this._d = R.d; return super.day(R); }
   stepTree(t, w, dry, rng, ex, res, ev) { if (this._pulse > 1) { const k = this._d % this._pulse === 0 ? this._pulse : 0; ex = Object.assign({}, ex, { sL: ex.sL * k, dL: ex.dL * k }); } return super.stepTree(t, w, dry, rng, ex, res, ev); }
   allowed(st) { const a = super.allowed(st); return st.allow ? a.filter(i => st.allow.includes(i)) : a.filter(i => !SPECIES[i].sandbox_addition); }   // No plan: the six Liwa species only (the original reference)
 }
-function mkEnv(cells, plots) { PLAN = cells ? cells.map(c => ({ cell: c })) : null; const env = new PlanEnv(grid, W); PLAN = null; if (plots) env.sites.forEach((st, i) => { st.role = plots[i].role; st.lean = plots[i].lean || null; st.tier = plots[i].tier || null; st.aes = !!plots[i].aes; st.subline = !!plots[i].subline; st.pit = !!plots[i].pit; st.row = plots[i].row; st.pos = plots[i].pos; st.extShelter = plots[i].ext_shelter || 0; st.areaFrac = plots[i].area_frac || 1; st.crestFence = !!plots[i].crest_fence; st.seg = plots[i].seg_mode || (plots[i].protect ? 'protect' : null); if (plots[i].gw_factor != null && typeof st.site.gwAvail === 'number') { st.site = Object.assign({}, st.site); st.site.gwAvail *= plots[i].gw_factor; } }); env.plugins = plugins; env.plants = plantsW; env.methods = B.methods || []; return env; }
+function mkEnv(cells, plots) { PLAN = cells ? cells.map(c => ({ cell: c })) : null; const env = YEARS ? Object.assign(new PlanEnv(grid, { time: [] }), { W, years: YEARS }) : new PlanEnv(grid, W); YEARS = env.years; PLAN = null; if (plots) env.sites.forEach((st, i) => { st.role = plots[i].role; st.lean = plots[i].lean || null; st.tier = plots[i].tier || null; st.aes = !!plots[i].aes; st.subline = !!plots[i].subline; st.pit = !!plots[i].pit; st.row = plots[i].row; st.pos = plots[i].pos; st.extShelter = plots[i].ext_shelter || 0; st.areaFrac = plots[i].area_frac || 1; st.crestFence = !!plots[i].crest_fence; st.seg = plots[i].seg_mode || (plots[i].protect ? 'protect' : null); if (plots[i].gw_factor != null && typeof st.site.gwAvail === 'number') { st.site = Object.assign({}, st.site); st.site.gwAvail *= plots[i].gw_factor; } }); env.plugins = plugins; env.plants = plantsW; env.methods = B.methods || []; return env; }
 const baseEnv = mkEnv(null);
 const SOIL_KEYS = ['gwec', 'gwec0', 'gwd', 'gwd0', 'ec0'];
 for (const st of baseEnv.sites) st._soil = Object.fromEntries(SOIL_KEYS.filter(k => typeof st.site[k] === 'number').map(k => [k, st.site[k]]));
@@ -101,6 +119,18 @@ function applyConfig(env, cfg) {
   if (env.solo) env.solo.forEach(e => applyConfig(e, cfg));
 }
 let r_plots = null;
+// Finished runs are kept per thread. A run depends only on its plots, the plan applied to them, the scenario and the number of days,
+// so the same question is never simulated twice (screening, verification and repeat studies share them). The key holds all of those inputs.
+const RUNS = new Map(); let RUNS_W = 0; const RUNS_MAX = 12000, MEMO = { hit: 0, miss: 0 };   // limit counted in plots
+const memoOn = process.env.TR_RUN_MEMO !== '0';
+const siteKey = env => env._ck || (env._ck = JSON.stringify(env.sites.map(st => [st.cell, st.aes, st.subline, st.pit, st.extShelter, st.areaFrac, st.site.gwAvail, st._soil])));
+function runM(env, sc, days) {
+  if (env.solo) return soloRun(env, sc, days); if (!memoOn || env._pulse) return pack(run(env, sc, days));
+  const k = siteKey(env) + '|' + JSON.stringify(env.sites.map(st => [st.allow, st.spMul, st.wbk, st.forceFence, st.noFence, st.spray, st.treated, st.siteCost])) + '|' + JSON.stringify([sc.window, sc.seed, sc.gwecMul, sc.gwdMul, sc.ecMul, sc.stress, !!sc.trackWater, days]);
+  let r = RUNS.get(k); if (r) { MEMO.hit++; RUNS.delete(k); RUNS.set(k, r); } else { MEMO.miss++; r = pack(run(env, sc, days)); RUNS.set(k, r); RUNS_W += env.sites.length; r._w = env.sites.length;
+    for (const [q, v] of RUNS) { if (RUNS_W <= RUNS_MAX) break; RUNS.delete(q); RUNS_W -= v._w; } }
+  return Object.assign({}, r, { _days: days });
+}
 // Cooperative cancel: the server writes the id of the operation to stop. It is checked only between runs, so no run is ever cut in half and results are unaffected
 const CANCEL = (d => d && d.cancel ? new Int32Array(d.cancel) : null)(require('worker_threads').workerData);   // [0] id to cancel, [1] id now running
 const stopIfCancelled = () => { if (CANCEL && Atomics.load(CANCEL, 1) && Atomics.load(CANCEL, 0) === Atomics.load(CANCEL, 1)) throw new Error('cancelled'); };
@@ -214,12 +244,15 @@ function ridgeBelts(inside, toXY, bb, tx, ty) {
   return { belts, reps, treed, F: F.map(f => [f.X, f.Y, f.kind === 'crest' ? 1 : 0]), stats: { dem_cells_inside: inCells, active_feature_cells: F.length, crest_cells: F.filter(f => f.kind === 'crest').length, windward_cells: F.filter(f => f.kind === 'windward').length,
     feature_area_ha: r1(F.length * dx * dy / 1e4), belts: belts.length, steep_crest_belts: belts.filter(b => b.steep).length, strata: groups.length, representatives: reps.length, potential_coverage_pct: r1(100 * cov / F.length), cover_radius_m: RC } };
 }
+const ZBC = new Map();   // per zone: row spacing, ridge belts and existing-cover counts (none of them depends on the spacing or fences chosen later)
+function zoneBase(z0) { const k = JSON.stringify(Object.assign({}, z0, { lean: undefined })); let b = ZBC.get(k); if (!b) { if (ZBC.size >= 5) ZBC.delete(ZBC.keys().next().value); ZBC.set(k, b = {}); } return b; }
 function zonePoints(z0) {
   useTrees(z0); if (Array.isArray(z0.parts) && z0.parts.length) return zonePointsMulti(z0);
   const z = Object.assign({}, z0); if (z.center) z.center = clampLL(z.center); if (z.polygon) z.polygon = z.polygon.map(clampLL);
   const lat0 = z.shape === 'polygon' ? z.polygon.reduce((a, p) => a + p[0], 0) / z.polygon.length : z.center[0];
   const lon0 = z.shape === 'polygon' ? z.polygon.reduce((a, p) => a + p[1], 0) / z.polygon.length : z.center[1];
   const kx = M_LAT * Math.cos(lat0 * Math.PI / 180), toXY = (la, lo) => [(lo - lon0) * kx, (la - lat0) * M_LAT], toLL = (x, y) => [lat0 + y / M_LAT, lon0 + x / kx];
+  const ZB = zoneBase(z0);
   let inside, ext, area;
   if (z.shape === 'circle' || z.shape === 'hex') {
     const R = Math.max(150, Math.min(9000, +z.radius_m || 0)); ext = R;
@@ -236,7 +269,7 @@ function zonePoints(z0) {
   const stagger = z.shape !== 'square';
   const MAXP = area > LARGE_M2 && !z0.corridor ? LARGE_PTS : MAX_PTS;
   let sp = Math.max(+z.spacing_m || 0, CANOPY ? Math.sqrt(area / MAXP) * 0.5 : Math.sqrt(area / MAXP), 100), pts = [];
-  for (let t = 0; t < 60; t++) { pts = [];
+  if (z0.lean && ZB.sp) sp = ZB.sp; else for (let t = 0; t < 60; t++) { pts = [];
     for (let j = -Math.ceil(ext / sp) - 1; j <= Math.ceil(ext / sp) + 1; j++) for (let i = -Math.ceil(ext / sp) - 1; i <= Math.ceil(ext / sp) + 1; i++) {
       const u = j * sp, v = i * sp + (stagger && j % 2 ? sp / 2 : 0), [x, y] = fromUV(u, v); if (inside(x, y)) pts.push({ j, u, v, ll: toLL(x, y) }); }
     // Count only open-sand points (not farm/settlement in the grid and not existing canopy) so rows concentrate in open corridors
@@ -254,7 +287,7 @@ function zonePoints(z0) {
   let BELTS = null;
   if (!fine && area > LARGE_M2 && DEM30) { const PL = z.shape === 'polygon' ? z.polygon : (() => { const q = []; for (let a = 0; a < 64; a++) { const [x, y] = [ext * Math.cos(a * Math.PI / 32), ext * Math.sin(a * Math.PI / 32)]; q.push(toLL(x, y)); } return q; })();
     const bb = [Math.min(...PL.map(p => p[0])), Math.max(...PL.map(p => p[0])), Math.min(...PL.map(p => p[1])), Math.max(...PL.map(p => p[1]))];
-    BELTS = ridgeBelts(inside, toXY, bb, tx, ty);
+    if (ZB.belts === undefined) { ZB.sp = sp; ZB.belts = ridgeBelts(inside, toXY, bb, tx, ty); } BELTS = ZB.belts && structuredClone(ZB.belts);
     if (BELTS && z0.lean) { const by = new Map(BELTS.belts.map(b => [b.id, b])); BELTS.reps = z0.lean.map(l => by.get(l.id)); for (const l of z0.lean) for (const id of l.m) by.get(id).rep = l.id; }
     if (BELTS) pts = BELTS.reps.map(b => { const [u, v] = toUV(b.X, b.Y); return { j: Math.round(u / sp), u, v, ll: [b.lat, b.lon], beltId: b.id, crestFence: b.steep }; }); }
   const seen = new Set(), sites = [], rejected = [], rowsJ = [...new Set(pts.map(p => p.j))].sort((a, b) => a - b);
@@ -314,9 +347,9 @@ function zonePoints(z0) {
   if (BELTS && BELTS.treed) for (const b of BELTS.treed) rejected.push({ cell: b.cell, lat: b.lat, lon: b.lon, reason: treeReason(b), tree: b.why });
   const ordered = sites.filter(x => x.row).sort((a, b) => a.row - b.row || a.pos - b.pos);
   let existing = null;
-  if (CANOPY) { let px = 0, cnt = 0; const cells = new Map(), step = 10, E2 = Math.ceil(ext / step) * step;
-    for (let y = -E2; y <= E2; y += step) for (let x = -E2; x <= E2; x += step) { if (!inside(x, y)) continue; cnt++; const [la, lo] = toLL(x, y); if (canAt(la, lo)) { px++; const k = Math.round(la / 0.0009) + ':' + Math.round(lo / 0.00098); cells.set(k, (cells.get(k) || 0) + 1); } }
-    const m2 = px * step * step;
+  if (CANOPY) { let { px, cnt, cells } = ZB.can || { px: 0, cnt: 0, cells: new Map() }; const step = 10, E2 = Math.ceil(ext / step) * step;
+    if (!ZB.can) for (let y = -E2; y <= E2; y += step) for (let x = -E2; x <= E2; x += step) { if (!inside(x, y)) continue; cnt++; const [la, lo] = toLL(x, y); if (canAt(la, lo)) { px++; const k = Math.round(la / 0.0009) + ':' + Math.round(lo / 0.00098); cells.set(k, (cells.get(k) || 0) + 1); } }
+    ZB.can = { px, cnt, cells }; const m2 = px * step * step;
     existing = { source: 'Sentinel-2 L2A NDVI (median of 3 scenes) + ESA WorldCover 2021, 10 m', scenes: CANOPY.scenes.map(x => ({ id: x.id, date: x.datetime.slice(0, 10) })), rule: CANOPY.rule,
       canopy_m2: m2, canopy_ha: r1(m2 / 10000), zone_share_pct: cnt ? r1(100 * px / cnt) : 0, est_trees: Math.round(m2 / CAN_TREE_M2), est_trees_basis: `مساحة الغطاء ÷ ${CAN_TREE_M2} م² للشجرة (تباعد 8×8 م شائع في مزارع النخيل) — تقدير لا عدّ`,
       plots_excluded: rejected.filter(r => r.canopy).length, root_buffer_m: CAN_ROOT_BUFFER_M, sheltered_plots: ordered.filter(x => x.ext_shelter >= 0.05).length,
@@ -330,7 +363,7 @@ function zonePoints(z0) {
   { const M = ROAD_BUF_M + 50, bb = [[-ext - M, -ext - M], [ext + M, ext + M]].map(([x, y]) => toLL(x, y)), bbox = [bb[0][0], bb[0][1], bb[1][0], bb[1][1]];
     const inZ = (la, lo) => inside(...toXY(la, lo)), downZ = (la, lo) => { const [x, y] = toXY(la, lo); for (let d = 50; d <= ROAD_BUF_M; d += 50) if (inside(x - tx * d, y - ty * d)) return true; return false; };
     const upM = (la, lo) => { const [x, y] = toXY(la, lo); let m = 0; for (let d = 25; d <= ROAD_BUF_M; d += 25) if (inside(x - tx * d, y - ty * d)) m += 25; return m; };   // zone length in the road's upwind corridor
-    OUT.road_samples = OSM.roadSamples((la, lo) => inZ(la, lo) || downZ(la, lo), bbox).map(p => ({ la: p.la, lo: p.lo, ri: p.ri, len: p.len, in_zone: inZ(p.la, p.lo), up_m: upM(p.la, p.lo) }));
+    OUT.road_samples = (ZB.rs = ZB.rs || OSM.roadSamples((la, lo) => inZ(la, lo) || downZ(la, lo), bbox).map(p => ({ la: p.la, lo: p.lo, ri: p.ri, len: p.len, in_zone: inZ(p.la, p.lo), up_m: upM(p.la, p.lo) }))).map(p => Object.assign({}, p));
     const box = OSM.inBox(bbox), rset = new Set(OUT.road_samples.map(p => p.ri)), inB = box.B.filter(bi => { const R = OSM.buildings[bi].ring, c = R.reduce((a, p) => [a[0] + p[0] / R.length, a[1] + p[1] / R.length], [0, 0]); return inZ(c[0], c[1]); });
     OUT.infra = { source: `OpenStreetMap (ODbL)، مستخرج محفوظ في لقطة ليوا بتاريخ ${OSM.TIMESTAMP.slice(0, 10)}؛ بلا اتصال بالشبكة`,
       rules: { building_buffer_m: OSM.BLD_BUFFER_M, road_clear_m: OSM.ROAD_CLEAR_M, junction_sight_m: OSM.JUNC_SIGHT_M, bend_sight_m: OSM.BEND_SIGHT_M, building_height_assumed_m: OSM.BLD_H_M, building_shadow_h: OSM.BLD_SHADOW_H,
@@ -439,8 +472,12 @@ const FINAL_BASE = 100000;
 let BASE = null;
 function baseline(n = 200) {
   if (BASE) return BASE;
+  const key = sha([SNAP_HASH, n, FINAL_BASE, ...['liwa/strategies.js', 'liwa/plugins.js', 'src/neat.js'].map(f => sha(fs.readFileSync(path.join(SNAP, f)))), ...[run, scenario, mkEnv, summarize, perfRun, PlanEnv, strat, fastStrat].map(String)].join('|')).slice(0, 24), file = path.join(__dirname, 'data', 'cache', `baseline-${key}.json`);
+  try { return BASE = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { }
   const rs = []; for (let k = 0; k < n; k++) { const sc = scenario(FINAL_BASE + k); const r = run(baseEnv, sc, 1825); r._stress = !!sc.stress; rs.push(r); }
-  return BASE = Object.assign({ sites: baseEnv.sites.length, scenarios: n }, summarize(rs, baseEnv.sites.length));
+  BASE = Object.assign({ sites: baseEnv.sites.length, scenarios: n }, summarize(rs, baseEnv.sites.length));
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.tmp', JSON.stringify(BASE)); fs.renameSync(file + '.tmp', file); } catch (e) { console.error('baseline cache', e.message); }
+  return BASE;
 }
 
 // -- Weather: historical record (1980-) plus a live 16-day forecast, merged into one weather track starting from today's real date --
@@ -563,7 +600,7 @@ function prepGPU(req) {
     s2.stress_type.push(sc.stress ? STRESS_CODE[sc.stress.type] : 0); s2.stress_day.push(sc.stress ? Math.min(sc.stress.day, GPU_S2_DAYS - 6) : -99); s2.stress_mag.push(sc.stress ? sc.stress.mag : 0); s2.forecast.push(false); }
   return { task: { C: cfgs.length, I: env.sites.length, S: scen.j0.length, days: GPU_DAYS, site, species, scen, weather: weatherBase(), forecast,
     stage2: { top: Math.min(GPU_S2_TOP, cfgs.length), S: S2N, days: GPU_S2_DAYS, scen: s2 }, calibration: { engine_survival_2y_by_mix_layout: probe, per_mix_only: MCZ, runs_each: 1, days: 730, weight: '(survival/0.9)^2, capped at 1' },
-    configs: { cal: cfgCal, mix: (() => { const m = new Map(); return cfgs.map(c => { const k = mixKey(c); if (!m.has(k)) m.set(k, m.size); return m.get(k); }); })(), sp: A.map(a => a.sp), n: A.map(a => a.n), cost: A.map(a => a.cost), fence: cfgs.map(c => c.amend === 'fence' ? 1 : 0), treated: cfgs.map(c => c.amend === 'soil' ? 1 : 0) } }, combos: cfgs.length };
+    configs: { cal: cfgCal, mix: (() => { const m = new Map(); return cfgs.map(c => { const k = mixKey(c); if (!m.has(k)) m.set(k, m.size); return m.get(k); }); })(), sp: A.map(a => a.sp), n: A.map(a => a.n), cost: A.map(a => a.cost), fence: cfgs.map(c => c.amend === 'fence' ? 1 : 0), treated: cfgs.map(c => c.amend === 'soil' ? 1 : 0) } }, combos: cfgs.length, keys: cfgs.map(c => ({ mix: c.mix, layout: c.layout, spacing: c.spacing, amend: c.amend })) };
 }
 
 // ── Lean belts: the fewest seedlings (then water and cost) that keep the dense plan's road protection and dune stability ──
@@ -571,7 +608,7 @@ function prepGPU(req) {
 const LEAN = { ON: process.env.TR_LEAN !== '0', MULS: [1, 1.4, 1.5, 1.6, 1.7, 2, 2.5], SMALL_MULS: [1.4, 1.7, 2], ROAD_KEEP: 0.95, DUNE_KEEP: 0.9, Y5_KEEP: 0.9, SURV_DROP: 3, SCREEN: 3 };
 function leanSite(env, cfg, mul, fence) { applyConfig(env, Object.assign({}, cfg, { spacing: mul })); const st = env.sites[0]; st.wbk = !!fence; if (fence) { const pw = cfg.mix.filter(k => PIONEER.has(k)); st.allow = (pw.includes('arta') ? ['arta'] : pw.length ? pw : cfg.mix).map(k => SPI[k]); } else if (!st.crestFence) { st.noFence = true; st.forceFence = false; } }
 function leanRun(env, cfg, mul, fence, scs) {   // mean outcome of one belt option
-  const R = scs.map(sc => { leanSite(env, cfg, mul, fence); return run(env, Object.assign({}, sc, { trackWater: true }), 1825); }), P = r => (r.plotsOut || [])[0], ok = R.filter(r => P(r)); if (ok.length * 2 < R.length) return null;
+  const R = scs.map(sc => { leanSite(env, cfg, mul, fence); return runM(env, Object.assign({}, sc, { trackWater: true }), 1825); }), P = r => (r.plotsOut || [])[0], ok = R.filter(r => P(r)); if (ok.length * 2 < R.length) return null;
   const av = f => ok.reduce((a, r) => a + f(r), 0) / ok.length, ys = [1, 2, 3, 4, 5].map((_, y) => av(r => (((r._stY || [])[y] || [])[0] || [0, 0])[1]));
   return { mul, fence, sp: P(ok[0]).key, n0: Math.round(av(r => P(r).n0)), surv: av(r => P(r).n / P(r).n0), survs: ok.map(r => P(r).n / P(r).n0), st: ys, water: av(r => (r._plots[0] || {}).w || 0), cost: av(r => r.costs) };
 }
@@ -582,7 +619,7 @@ function leanOptimise(geo, OPT, keep) {   // OPT: representative belt id -> opti
   S.forEach((p, k) => { if (base[k] < E.STAB_T || (p.up_m != null && p.up_m < ROAD_CORR_MIN_M)) return; const kx = M_LAT * Math.cos(p.la * Math.PI / 180); let cv = false; const L = [];
     B.forEach((b, i) => { const e = (p.lo - b.lon) * kx, n = (p.la - b.lat) * M_LAT, d = Math.max(1, Math.hypot(e, n)), al = (e * tx + n * ty) / d; if (d <= REACH && (d < PLOT_R || al > 0.5)) cv = true; if (d <= SM && al > 0.5) L.push([i, 0.7 * al * Math.exp(-d / 1200)]); });
     if (!cv) return; const q = K.length; K.push(base[k] * p.len); BT += base[k] * p.len; for (const [i, w] of L) W[i].push([q, w]); });
-  const ref = B.map(b => OPT[b.rep].find(o => o.mul === 1 && o.fence) || OPT[b.rep][0]), Dsum = B.reduce((a, b) => a + dw(b), 0), LN = new Float64Array(K.length * 5), FX = B.map((b, i) => new Map(OPT[b.rep].map(o => { const a = new Float64Array(W[i].length * 5); W[i].forEach(([, w], x) => { for (let y = 0; y < 5; y++) a[x * 5 + y] = 1 - w * o.st[y]; }); return [o, a]; })));   // sand share each belt lets through, per road sample and year
+  const ref = B.map(b => OPT[b.rep].find(o => o.mul === 1 && o.fence) || OPT[b.rep][0]), Dsum = B.reduce((a, b) => a + dw(b), 0), LN = new Float64Array(K.length * 5), WI = W.map(a => Int32Array.from(a, x => x[0])), FX = B.map((b, i) => new Map(OPT[b.rep].map(o => { const a = new Float64Array(W[i].length * 5); W[i].forEach(([, w], x) => { for (let y = 0; y < 5; y++) a[x * 5 + y] = 1 - w * o.st[y]; }); return [o, a]; })));   // sand share each belt lets through, per road sample and year
   const fill = C => { LN.fill(1); C.forEach((o, i) => { const a = FX[i].get(o); W[i].forEach(([q], x) => { for (let y = 0; y < 5; y++) LN[q * 5 + y] *= a[x * 5 + y]; }); }); };
   const road = () => { if (!BT) return 1; let s = 0; for (let q = 0; q < K.length; q++) for (let y = 0; y < 5; y++) s += K[q] * Math.min(SX, 1 - LN[q * 5 + y]); return s / (5 * BT); };
   const avg = o => o.st.reduce((a, v) => a + v, 0) / 5, tot = C => ({ seedlings: C.reduce((a, o) => a + o.n0, 0), water: C.reduce((a, o) => a + o.water, 0), cost: C.reduce((a, o) => a + o.cost, 0), dune: C.reduce((a, o, i) => a + avg(o) * dw(B[i]), 0) / Dsum, dune5: C.reduce((a, o, i) => a + o.st[4] * dw(B[i]), 0) / Dsum, fences: C.filter((o, i) => o.fence || B[i].steep).length });
@@ -590,10 +627,10 @@ function leanOptimise(geo, OPT, keep) {   // OPT: representative belt id -> opti
   const J = o => (o.n0 / R0.seedlings + o.water / R0.water + o.cost / R0.cost) / 3;   // equal weight: seedlings, water, cost
   let C = ref.slice(), best = { C: ref, T: R0, j: 1 }, lr = 1, ld = 1, l5 = 1;
   for (let it = 0; it < 60; it++) {   // Lagrangian: choose the best option belt by belt, then raise the price of whichever limit is broken
-    fill(C); for (let pass = 0; pass < 2; pass++) B.forEach((b, i) => { let bo = C[i], bj = Infinity; const old = C[i], fo = FX[i].get(old), w0 = W[i], m = w0.length;
-      for (const o of OPT[b.rep]) { let s = 0; const fn = FX[i].get(o); for (let x = 0; x < m; x++) { const q = w0[x][0]; for (let y = 0; y < 5; y++) s += K[q] * Math.min(SX, 1 - LN[q * 5 + y] * fn[x * 5 + y] / fo[x * 5 + y]); }
+    fill(C); for (let pass = 0; pass < 2; pass++) B.forEach((b, i) => { let bo = C[i], bj = Infinity; const old = C[i], fo = FX[i].get(old), w0 = WI[i], m = w0.length;
+      for (const o of OPT[b.rep]) { let s = 0; const fn = FX[i].get(o); for (let x = 0, z = 0; x < m; x++) { const q5 = w0[x] * 5, kq = K[w0[x]]; for (let y = 0; y < 5; y++, z++) { const v = 1 - LN[q5 + y] * fn[z] / fo[z]; s += kq * (v < SX ? v : SX); } }
         const v = J(o) - ld * avg(o) * dw(b) / Dsum - l5 * o.st[4] * dw(b) / Dsum - (BT ? lr * s / (5 * BT) : 0); if (v < bj - 1e-12) { bj = v; bo = o; } }
-      if (bo !== old) { const fn = FX[i].get(bo); for (let x = 0; x < m; x++) { const q = w0[x][0]; for (let y = 0; y < 5; y++) LN[q * 5 + y] *= fn[x * 5 + y] / fo[x * 5 + y]; } C[i] = bo; } });
+      if (bo !== old) { const fn = FX[i].get(bo); for (let x = 0; x < m; x++) { const q = w0[x]; for (let y = 0; y < 5; y++) LN[q * 5 + y] *= fn[x * 5 + y] / fo[x * 5 + y]; } C[i] = bo; } });
     const t = tot(C); t.road = road(); const bad = [t.road < lim.road - 1e-9, t.dune < lim.dune - 1e-9, t.dune5 < lim.dune5 - 1e-9], j = C.reduce((a, o) => a + J(o), 0);
     if (!bad.some(Boolean) && j < best.j) best = { C: C.slice(), T: t, j };
     lr *= bad[0] ? 1.3 : 0.93; ld *= bad[1] ? 1.3 : 0.93; l5 *= bad[2] ? 1.3 : 0.93; }
@@ -602,22 +639,28 @@ function leanOptimise(geo, OPT, keep) {   // OPT: representative belt id -> opti
 function leanScreen(geo, cfg, ks) { const scs = stratified(24).filter((_, i) => i % Math.round(24 / LEAN.SCREEN) === 0), O = {};
   for (const i of ks) { const e = mkEnv([geo.sites[i]], [geo.plots[i]]); O[geo.plots[i].belt_id] = LEAN.MULS.flatMap(m => (geo.plots[i].crest_fence ? [1] : [0, 1]).map(f => leanRun(e, cfg, m, f, scs))).filter(Boolean); }
   return O; }
-function leanZone(req, geo, cfg) {   // screens the options on both threads, optimises, and rebuilds the zone with one simulated representative per (stratum, option)
+const leanCfg = c => Object.assign({}, c, { spacing: 1, amend: 'none', lean: true }), LZC = new Map();   // LZC: chosen belts per zone and winner
+function leanZone(req, geo, cfg) { const k = JSON.stringify([zreqOf(req), cfg]); if (!LZC.has(k)) { if (LZC.size >= 6) LZC.delete(LZC.keys().next().value); LZC.set(k, leanZone1(req, geo, cfg)); } const L = LZC.get(k); return L && Object.assign({}, L, { req: Object.assign({}, req, { zone: L.req.zone }) }); }
+function leanZone1(req, geo, cfg) {   // screens the options on both threads, optimises, and rebuilds the zone with one simulated representative per (stratum, option)
   const all = geo.sites.map((s, i) => i), [a, b] = callHelper({ op: 'lean', zreq: zreqOf(req), cfg, ks: all.filter(i => i % 2) }, () => leanScreen(geo, cfg, all.filter(i => i % 2 === 0))), OPT = Object.assign({}, a, b || leanScreen(geo, cfg, all.filter(i => i % 2)));
   if (!Object.values(OPT).some(o => o.length)) return null; const z = leanOptimise(geo, OPT, LEAN), G = new Map();
   z.belts.forEach((x, i) => { const o = z.chosen[i], k = x.rep + '|' + o.mul + '|' + o.fence; (G.get(k) || G.set(k, { o, rep: x.rep, m: [] }).get(k)).m.push(x); });
   const groups = [...G.values()].map(g => { const md = g.m.map(x => x.drift).sort((p, q) => p - q)[g.m.length >> 1]; g.c = g.m.slice().sort((p, q) => (q.id === g.rep) - (p.id === g.rep) || Math.abs(p.drift - md) - Math.abs(q.drift - md)); g.k = 0; return g; });
   // a stand-in belt must itself be plantable and planted by the network in most verification scenarios; a group with none left is not planted
-  let live = groups; const scs = stratified(24), tested = new Map();
+  let live = groups; const scs = stratified(24), tested = new Map(), k0 = l => l.o.mul + '|' + l.o.fence;
   for (let t = 0; t < 8 && live.length; t++) {
     const zone = Object.assign({}, req.zone, { lean: live.map(g => ({ id: g.c[g.k].id, mul: g.o.mul, fence: g.o.fence, m: g.m.map(x => x.id) })) }), r2 = Object.assign({}, req, { zone }), g2 = geoFor(r2), at = new Map(g2.plots.map((p, i) => [p.belt_id, i]));
-    const bad = live.filter(g => { const id = g.c[g.k].id, i = at.get(id); if (i == null) return true; const k = id + '|' + g.o.mul + '|' + g.o.fence; if (!tested.has(k)) { const e = mkEnv([g2.sites[i]], [g2.plots[i]]); tested.set(k, scs.filter(sc => { leanSite(e, cfg, g.o.mul, g.o.fence); return run(e, sc, 400).plantedSites; }).length * 2 > scs.length); } return !tested.get(k); });
+    // first round: the runs that answer this question are the same five-year runs the final verification needs, so they are made once (on both threads) and reused there;
+    // a belt's first planting does not depend on what happens after day 400
+    if (t === 0 && memoOn && cfg.amend !== 'soil' && g2.sites.length) { const V = verifyPar(envFor(zreqOf(r2)), r2, [leanCfg(cfg)], scs, 1825, null).runs[0];
+      for (const g of live) { const i = at.get(g.c[g.k].id); if (i != null) tested.set(g.c[g.k].id + '|' + k0(g), V.filter(r => r._plots.some(p => p.idx === i && p.day < 400)).length * 2 > scs.length); } }
+    const bad = live.filter(g => { const id = g.c[g.k].id, i = at.get(id); if (i == null) return true; const k = id + '|' + k0(g); if (!tested.has(k)) { const e = mkEnv([g2.sites[i]], [g2.plots[i]]); tested.set(k, scs.filter(sc => { leanSite(e, cfg, g.o.mul, g.o.fence); return run(e, sc, 400).plantedSites; }).length * 2 > scs.length); } return !tested.get(k); });
     if (!bad.length) { const on = new Set(live.flatMap(g => g.m)), off = z.belts.filter(x => !on.has(x)).length; return { req: r2, geo: g2, z, dropped: off }; }
     bad.forEach(g => g.k++); live = live.filter(g => g.k < g.c.length); }
   return null;
 }
 function soloRun(env, sc, days) {   // belts are far apart, so each representative runs alone; totals are weighted by the number of belts it stands for
-  const R = env.solo.map(e => run(e, sc, days)), w = env.sites.map(st => st.lean.count), sum = f => R.reduce((a, r, i) => a + w[i] * f(r, i), 0), P = r => (r.plotsOut || [])[0], n0 = sum(r => P(r) ? P(r).n0 : 0), W = sum((r, i) => env.sites[i].site.drift), at = (a, i) => (a || []).map(x => Object.assign({}, x, { idx: i })), causes = {};
+  const R = env.solo.map(e => runM(e, sc, days)), w = env.sites.map(st => st.lean.count), sum = f => R.reduce((a, r, i) => a + w[i] * f(r, i), 0), P = r => (r.plotsOut || [])[0], n0 = sum(r => P(r) ? P(r).n0 : 0), W = sum((r, i) => env.sites[i].site.drift), at = (a, i) => (a || []).map(x => Object.assign({}, x, { idx: i })), causes = {};
   R.forEach((r, i) => { for (const [c, v] of Object.entries(r.causes || {})) causes[c] = (causes[c] || 0) + w[i] * v; }); const m = f => R.reduce((a, r) => a + f(r), 0) / R.length;
   return { fitness: m(r => r.fitness), wue: m(r => r.wue), plantedSites: R.filter(r => r.plantedSites).length, surv: n0 ? sum(r => P(r) ? P(r).n : 0) / n0 : 0, water: sum(r => r.water), costs: sum(r => r.costs), dunesStab: sum((r, i) => env.sites[i].site.drift * (r.dunesStab || 0)) / W, driftRed: sum((r, i) => env.sites[i].site.drift * (r.driftRed || 0)) / W,
     valid: R.every(r => r.valid), plotsOut: R.flatMap((r, i) => at(r.plotsOut, i)), _plots: R.flatMap((r, i) => at(r._plots, i)), _go: Object.fromEntries(R.flatMap((r, i) => 0 in r._go ? [[i, r._go[0]]] : [])), _stY: [0, 1, 2, 3, 4].map(y => R.flatMap((r, i) => ((r._stY || [])[y] || []).map(([, s]) => [i, s]))), _days: days, causes,
@@ -676,16 +719,24 @@ function stratified(n) {
       stress: stressed ? { type: CR_K[cr++ % CR_K.length], day: 60 + Math.floor(r() * 1400), mag: 1 + r() } : null }; });
 }
 const ENVC = new Map(), zoneEnv = geo => { const e = mkEnv(geo.sites, geo.plots); if (geo.plots && geo.plots.length && geo.plots[0].lean) e.solo = geo.sites.map((s, i) => mkEnv([s], [geo.plots[i]])); return e; };
-function envFor(zreq) { const k = JSON.stringify(zreq); if (!ENVC.has(k)) { if (ENVC.size > 4) ENVC.clear(); const geo = zonePoints(zreq.zone || autoZone(zreq.terrain, zreq.n)); ENVC.set(k, zoneEnv(geo)); } return ENVC.get(k); }
+function envFor(zreq) { const k = JSON.stringify(zreq); if (!ENVC.has(k)) { if (ENVC.size > 4) ENVC.clear(); ENVC.set(k, zoneEnv(geoFor(zreq))); } return ENVC.get(k); }
 const zreqOf = req => ({ zone: req.zone || null, terrain: req.terrain || null, n: req.n || null });
-function vruns(env, cfgs, scs, days, tick) { return cfgs.map(cfg => { applyConfig(env, cfg); return scs.map(sc => { const r = run(env, Object.assign({}, sc, { trackWater: true }), days); r._stress = !!sc.stress; tick && tick(); return pack(r); }); }); }
+function vruns(env, cfgs, scs, days, tick) { return cfgs.map(cfg => { applyConfig(env, cfg); return scs.map(sc => { const r = runM(env, Object.assign({}, sc, { trackWater: true }), days); r._stress = !!sc.stress; tick && tick(); return pack(r); }); }); }
 function verifyPar(env, req, cfgs, scs, days, tick) {   // Returns each configuration's runs in scenario order
-  const h = Math.ceil(scs.length / 2), A = scs.slice(0, h), Bh = scs.slice(h);
+  // a stratified scenario always goes to the same thread, so each thread finds its own finished runs again
+  const num = scs.map((s, i) => /^S\d+$/.test(String(s.i)) ? (+String(s.i).slice(1) >> 2) & 1 : i >= Math.ceil(scs.length / 2) ? 1 : 0), A = scs.filter((_, i) => !num[i]), Bh = scs.filter((_, i) => num[i]);
   const [mine, theirs] = callHelper({ op: 'vruns', zreq: zreqOf(req), cfgs, scs: Bh, days }, () => vruns(env, cfgs, A, days, tick));
-  const rest = theirs || vruns(env, cfgs, Bh, days, tick); return { runs: cfgs.map((_, q) => mine[q].concat(rest[q])), remote: theirs ? Bh.length * cfgs.length : 0 };
+  const rest = theirs || vruns(env, cfgs, Bh, days, tick), join = (a, b) => { let x = 0, y = 0; return num.map(v => v ? b[y++] : a[x++]); }; return { runs: cfgs.map((_, q) => join(mine[q], rest[q])), remote: theirs ? Bh.length * cfgs.length : 0 };
 }
 function fpart(env, cfg, fc, ks, CAL) { const F = forecastStage(env, cfg, fc, 0, () => { }, CAL, ks); return { L: F.L.map(z => ({ l: Array.from(z.l), c: Array.from(z.c) })), plantDays: F.plantDays, fence: Array.from(F.fence), n: F.n, days: F.days, surv: F.surv, spSurv: F.spSurv }; }
+const FCC = new Map();
 function forecastPar(env, req, cfg, fc, nScen, CAL, tick) {
+  const key = sha(JSON.stringify([zreqOf(req), cfg, Object.entries(fc).filter(([k]) => k !== '_t' && k !== 'fetched_at'), nScen, CAL && Object.assign({}, CAL, { starts: [...CAL.starts] })]));
+  if (!FCC.has(key)) { if (FCC.size >= 6) FCC.delete(FCC.keys().next().value); FCC.set(key, forecastPar1(env, req, cfg, fc, nScen, CAL, tick)); }
+  else for (let k = 0; k < nScen - FCC.get(key).remote; k++) tick();   // the same tracks are counted as run on this thread
+  return structuredClone(FCC.get(key));
+}
+function forecastPar1(env, req, cfg, fc, nScen, CAL, tick) {
   const ks = Array.from({ length: nScen }, (_, q) => q), A = ks.filter(k => k % 2 === 0), Bk = ks.filter(k => k % 2 === 1);
   const [F, R0] = callHelper({ op: 'fruns', zreq: zreqOf(req), cfg, fc, ks: Bk, CAL }, () => forecastStage(env, cfg, fc, 0, tick, CAL, A));
   const R = R0 || fpart(env, cfg, fc, Bk, CAL);
@@ -706,6 +757,17 @@ function devLabel(d, pv, ms) {   // Stamp with actual timings: GPU time (stages 
   if (d.kind !== 'pc_gpu' && d.kind !== 'cpu_test_worker') return Object.assign({}, d, { server_ms: ms });
   const name = d.kind === 'pc_gpu' ? String(d.gpu_device || 'GPU').replace(/^NVIDIA GeForce /, '') : 'CPU test worker';
   return Object.assign({}, d, { server_ms: ms, label: `${name} (${Math.round(d.total_ms)} ms) + ${pv ? 'preliminary' : 'parallel'} server verification (${ms} ms)` });
+}
+// While the GPU ranks the plans the processor would sit idle. warm() runs the exact verification for the plan most likely to win;
+// the finished runs stay in the caches above. The GPU still decides: for another winner these runs are simply not used.
+const planOf = c => [c.mix.slice().sort().join('+'), c.layout, c.spacing, c.amend].join('|');
+function warm(req, guess, progress) {
+  const locked = Array.isArray(req.species) && req.species.length ? req.species.filter(k => SPI[k] != null) : null, geo = geoFor(req); if (!geo.sites.length || (geo.corridor && geo.corridor.multi)) return null;
+  const AES = !!(geo.mode && geo.mode.mode === 'aesthetic'), cfgs = configs(locked, AES, geo.corridor ? COR_SHADE : AES_SHADE, (geo.mode && geo.mode.flower && geo.mode.flower.key) || 'ward', !!(geo.mode && geo.mode.mode === 'mixed'));
+  for (const g of guess || []) { const k = cfgs.findIndex(c => mixKey(c) === mixKey(g) && c.layout === g.layout && c.spacing === g.spacing && c.amend === g.amend); if (k < 0) continue;
+    const n = Math.min(GPU_S2_TOP, cfgs.length), idx = [k, ...cfgs.map((_, i) => i).filter(i => i !== k)].slice(0, n), one = idx.map((_, i) => i ? 0 : 1), scores = cfgs.map((_, i) => i === k ? 1 : 0);
+    job(Object.assign({}, req, { mode: 'full', warm: true, device: null, gpu: { scores, s2: { idx, scores: one, surv: one, p10: one, scenarios: 0, days: 0 } } }), () => { }); progress({ warmed: planOf(cfgs[k]) }); }
+  return { done: true };
 }
 function job(req, progress) {
   const t0 = Date.now();
@@ -755,10 +817,10 @@ function job(req, progress) {
   const topP = FS ? S3[0] : S3.reduce((a, x) => x.s3.perf > a.s3.perf ? x : a, S3[0]), EFF = { tolerance_pct: EFF_TOL * 100, hard_caps: false,
     rule_ar: 'ترشيد معتدل للمياه والكلفة: تُختار التركيبة الأعلى أداءً (البقاء والتغطية والتثبيت)، وإذا تقاربت تركيبات ضمن 3٪ من أفضل أداء تُفضَّل الأقل ماءً وكلفة. لا سقف للماء أو الميزانية يحجب قطعة أو يؤجل زراعتها.',
     efficient_pick: topP !== S3[0], vs_top: topP !== S3[0] ? { name: cfgName(topP.cfg), perf: topP.s3.perf, water_m3: topP.s3.water_m3, cost_aed: topP.s3.cost_aed } : null };
-  const win = S3[0]; let LEANR = null;
+  const win = S3[0]; let LEANR = null; const pick = { mix: win.cfg.mix, layout: win.cfg.layout, spacing: win.cfg.spacing, amend: win.cfg.amend };   // the GPU's choice, before belt or spacing changes
   // Lean belts (large zones): spacing and fences chosen belt by belt; every later step, including verification, runs on that plan
   if (LEAN.ON && req.lean !== false && geo.belts && !AES && !PV) { const L = leanZone(req, geo, win.cfg); ph('lean');
-    if (L) { req = L.req; geo = L.geo; env = zoneEnv(geo); nS = env.sites.length; win.cfg = Object.assign({}, win.cfg, { spacing: 1, amend: 'none', lean: true });
+    if (L) { req = L.req; geo = L.geo; env = envFor(zreqOf(req)); nS = env.sites.length; win.cfg = leanCfg(win.cfg);
       const c = x => ({ seedlings: x.seedlings, water_m3: Math.round(x.water), cost_aed: Math.round(x.cost), road_pct: r1(100 * x.road), dune_stability_pct: r1(100 * x.dune), dune_stability_y5_pct: r1(100 * x.dune5), fenced_belts: x.fences }), H = {}; L.z.chosen.forEach(o => { const k = o.n0 + (o.fence ? '+fence' : ''); H[k] = (H[k] || 0) + 1; });
       LEANR = { scope: 'belts', rule: 'fewest seedlings, then water and cost, with at least ' + 100 * LEAN.ROAD_KEEP + '% of the dense plan road protection and ' + 100 * LEAN.DUNE_KEEP + '% of its dune stability', dense_reference: c(L.z.ref), optimised: c(L.z.lean), belts_by_seedlings: H, simulated_representatives: nS, belts_dropped: L.dropped }; } }
   // Ground preparation: the winner x 4 options (direct planting, bio-binder spray, frond/mesh windbreaks, combined) on the same stratified scenarios, then the least intervention that passes all three thresholds is chosen
@@ -866,7 +928,7 @@ function job(req, progress) {
     const p90 = gustP90(+fc.time[0].slice(5, 7) - 1), events = fc.time.map((t, d) => ({ date: t, gust_kmh: fc.wind_gusts_10m_max[d], wind_kmh: fc.wind_speed_10m_max[d], dir_deg: fc.wind_direction_10m_dominant[d], tmax: fc.temperature_2m_max[d] })).filter(e => e.gust_kmh != null && e.gust_kmh >= p90);
     const planSp = env.sites.map((st, i) => (tree_placements.find(t => t.idx === i) || {}).species || null), inPlan = new Set(planSp.filter(Boolean));
     const CAL = seasonCal(fc, events, 730); for (const k of Object.keys(CAL.cal)) if (!inPlan.has(k)) { delete CAL.cal[k]; delete CAL.info[k]; } CAL.siteSp = planSp;
-    const FS = forecastPar(env, req, win.cfg, fc, FCN, CAL, () => tick(5, `التوقعات الحية × ${FCN} مسارًا على سنوات تاريخية`)); done += FS.remote; ph('forecast');
+    const FS = forecastPar(env, req, win.cfg, fc, FCN, CAL, () => tick(5, `التوقعات الحية × ${FCN} مسارًا على سنوات تاريخية`)); done += FS.remote; ph('forecast'); if (req.warm) return { warm: true };
     const rowOf = i => env.sites[i].row, rowIds = (geo.rows || []).map(r => r.row);
     const rowForm = row => { const sp = tree_placements.filter(t => t.row === row).map(t => SPECIES[SPI[t.species]]); return sp.some(S => S && S.form === 'tree') ? 'tree' : 'shrub'; };
     const irrigation = rowIds.map(row => { const idx = env.sites.map((st, i) => i).filter(i => rowOf(i) === row), seedl = tree_placements.filter(t => t.row === row).reduce((a, t) => a + t.seedlings, 0);
@@ -963,7 +1025,7 @@ function job(req, progress) {
     runtime_s: Math.round((Date.now() - t0) / 1000),
   };
   receipt.checksum = sha(JSON.stringify(receipt));
-  return { receipt };
+  return { receipt, pick };
 }
 
 // -- Placement of individual seedlings inside each 50 x 50 m plot --
@@ -983,6 +1045,7 @@ const PLOT_R = Math.sqrt(2500 / Math.PI);   // A disc with the same area as the 
 // with the stability of the representative plot the engine simulated for their stratum (extra = [[lat, lon, repIdx], ...]).
 const ROAD_BUF_M = 400, ROAD_CORR_MIN_M = 50, ROAD_TARGET_SHARE = 0.5, ROAD_PLAN_M = 450, ROAD_MIN_COVER_M = 250;   // below 250 m of covered road no percentage is shown (a sliver is not a corridor);
 // the 450 m reach is the range at which the engine's shelter kernel still acts
+const RDB = new WeakMap();
 function roadDrift(env, geo, runs, extra, planted) {
   const S = (geo && geo.road_samples) || []; if (!S.length || !runs || !runs.length) return null;
   const T = (grid.wind && grid.wind.T) || { x: 0.41, y: -0.91 }, tn = Math.hypot(T.x, T.y), tx = T.x / tn, ty = T.y / tn, SM = E.SHELTER_M || 2500, SX = E.SHELTER_MAX || 0.7;
@@ -990,7 +1053,7 @@ function roadDrift(env, geo, runs, extra, planted) {
   const XR = (extra || []).filter(x => x[2] != null && x[2] >= 0 && x[2] < nS0), PL = PL0.concat(XR.map(x => [x[0], x[1]]));
   const grow = a => { if (!XR.length) return a; const b = new Float64Array(PL.length); b.set(a.subarray ? a.subarray(0, nS0) : a.slice(0, nS0)); XR.forEach((x, j) => { b[nS0 + j] = a[x[2]]; }); return b; };   // replicas take their representative's stability
   const PP = planted && planted.length ? planted : PL;   // planted positions (seedlings and fences) that define the plan's reach
-  const base = S.map(p => { const c = cellAt(p.la, p.lo), d0 = c >= 0 ? grid.drift[c] : 0, can = CANOPY ? canUpwind(p.la, p.lo, tx, ty).shelter : 0, bu = OSM.bldUpwind(p.la, p.lo, tx, ty).shelter; return d0 * (1 - can) * (1 - bu); });
+  const base = RDB.get(geo) || S.map(p => { const c = cellAt(p.la, p.lo), d0 = c >= 0 ? grid.drift[c] : 0, can = CANOPY ? canUpwind(p.la, p.lo, tx, ty).shelter : 0, bu = OSM.bldUpwind(p.la, p.lo, tx, ty).shelter; return d0 * (1 - can) * (1 - bu); }); RDB.set(geo, base);
   const K = S.map(p => { const kx = M_LAT * Math.cos(p.la * Math.PI / 180), out = []; PL.forEach(([la, lo], i) => { const e = (p.lo - lo) * kx, n = (p.la - la) * M_LAT, d = Math.max(1, Math.hypot(e, n)), al = (e * tx + n * ty) / d; if (d <= SM && al > 0.5) out.push([i, 0.7 * al * Math.exp(-d / 1200)]); }); return out; });
   const EX = S.map((p, k) => base[k] >= E.STAB_T && (p.up_m == null || p.up_m >= ROAD_CORR_MIN_M));   // exposed: active sand and zone upwind
   const REACH = ROAD_PLAN_M + PLOT_R, CV = S.map((p, k) => EX[k] && PP.some(([la, lo]) => { const kx = M_LAT * Math.cos(p.la * Math.PI / 180), e = (p.lo - lo) * kx, n = (p.la - la) * M_LAT, d = Math.hypot(e, n); return d <= REACH && (d < PLOT_R || (e * tx + n * ty) / d > 0.5); }));   // covered: within the plan's downwind reach
@@ -1112,7 +1175,7 @@ if (require('worker_threads').isMainThread) {
       else if (m.op === 'lab') out = { ok: m.ks.map(k => labRun(env, m.cfg, m.fc, k, m.pulse)) };
       else if (m.op === 'probe') { const o = {}; for (const c of m.keys) { applyConfig(env, { mix: c.mix, layout: c.layout, spacing: 1, amend: 'none' }); const r = run(env, scenario(60000), 730); let n0 = 0, n = 0; for (const t of r.plotsOut || []) { n0 += t.n0; n += t.n; } o[mixKey(c) + '|' + c.layout] = n0 ? Math.round(1000 * n / n0) / 1000 : 0; } out = { ok: o }; }
       else out = { err: 'bad op' };
-    } catch (e) { ENVC.clear(); out = { err: String(e && e.message || e).slice(0, 300) }; }
+    } catch (e) { if (!e || e.message !== 'cancelled') ENVC.clear(); out = { err: String(e && e.message || e).slice(0, 300) }; }
     port.postMessage(out); Atomics.store(flag, 0, 1); Atomics.notify(flag, 0); });
 } else {
   const { parentPort } = require('worker_threads'); let SHEET = null; helper();
@@ -1125,9 +1188,10 @@ if (require('worker_threads').isMainThread) {
       else if (m.op === 'layout') ok = seedlingLayout(m.tp, m.cfg || { layout: 'free' });
       else if (m.op === 'prep') ok = prepGPU(m.req);
       else if (m.op === 'lab') ok = labVariant(m);
+      else if (m.op === 'warm') ok = warm(m.req, m.guess, p => parentPort.postMessage({ id: m.id, progress: p }));
       else if (m.op === 'job') ok = job(m.req, p => parentPort.postMessage({ id: m.id, progress: p }));
       parentPort.postMessage({ id: m.id, ok });
-    } catch (e) { ENVC.clear();   // a stopped operation leaves no half-used environment behind
+    } catch (e) { if (!e || e.message !== 'cancelled') ENVC.clear();   // a stop is only honoured between runs, so environments stay clean
       if (!e || e.message !== 'cancelled') console.error('job error', e && e.stack ? String(e.stack).split('\n').slice(0, 4).join(' | ') : e); parentPort.postMessage({ id: m.id, err: String(e && e.message || e).slice(0, 300) }); }
     if (CANCEL) Atomics.store(CANCEL, 1, 0);
   });

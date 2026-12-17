@@ -3,7 +3,7 @@
 // a species-configuration sweep (when no species is specified) then a stress test over thousands of scenarios, producing a simulation_receipt. The language model is a narrator only: it never generates coordinates or numbers, and every number it states is checked.
 // Never writes to the production twin or to /liwa (the live service is frozen and read with GET only). Receipts and approvals are stored only in data/ here.
 'use strict';
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const { Worker } = require('worker_threads');
 const TREES = require('./trees'), OSM = require('./osm.js'), PLACES = require('./places.js');   // The same road and building layer the engine uses, for independent point verification
 const inRingLL = (la, lo, R) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [yi, xi] = R[i], [yj, xj] = R[j]; if ((yi > la) !== (yj > la) && lo < (xj - xi) * (la - yi) / (yj - yi) + xi) c = !c; } return c; };
@@ -43,8 +43,18 @@ worker();
 let META = null;
 const ready = (async () => { for (let k = 0; k < 5; k++) { try { META = await nn('meta'); await nn('base', {}, 600000); console.log('sandbox ready gen', META.gen);
       setTimeout(() => { try { const N = PLACES.localityNetwork('mzairaa'); if (N.ok) { const t = Date.now(); nn('prep', { req: { zone: N.zone, species: [] } }, 120000).then(() => console.log('prewarm locality mzairaa', Date.now() - t, 'ms')).catch(e => console.error('prewarm', e.message)); } } catch (e) { console.error('prewarm', e.message); } }, 1000);   // warm deterministic caches for the most common regional query
+      setTimeout(warmTour, 20000);
       return; } catch (e) { console.error('init', e.message); await new Promise(r => setTimeout(r, 3000)); } } })();
 
+// The guided tour's sample zone is studied by most first-time visitors: its trees, plan list and the likely winner's verification are prepared once after start-up
+async function warmTour() {
+  try { const m = /const SAMPLE = (\[\[[\d.,\[\]\s-]+\]\]);/.exec(fs.readFileSync(path.join(PUB, 'tour', 'tour.js'), 'utf8')); if (!m || RUNNING || QUEUE.length) return; const t = Date.now();
+    let zone = { shape: 'polygon', polygon: JSON.parse(m[1]) }; const s = await TREES.ensure(zone); if (s.ok) zone = Object.assign({}, zone, { trees: TREES.VERSION }); if (RUNNING || QUEUE.length) return;
+    const req = { source: 'zone', zone, species: [] }; try { req.forecast = await forecast(); } catch { req.forecast = null; }
+    const pr = await nn('prep', { req }, 120000), guess = pr && pr.task ? guessPlans(zone, pr.keys) : []; if (!guess.length || RUNNING || QUEUE.length) return;
+    const P = nn('warm', { req, guess: guess.slice(0, 1) }, 600000), id = nn.last, stop = setInterval(() => { if (RUNNING || QUEUE.length) Atomics.store(CANCEL, 0, id); }, 200);   // a real study takes over at once
+    await P.catch(() => { }); clearInterval(stop); console.log('prewarm tour sample', Date.now() - t, 'ms');
+  } catch (e) { console.error('prewarm tour', e.message); } }
 // -- Numbers: normalisation and matching --
 function nums(text) {
   const t = String(text).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/(\d)[,٬](?=\d{3}\b)/g, '$1');
@@ -310,6 +320,8 @@ async function forecast() {
   if (!r.ok) throw new Error('forecast http ' + r.status); const d = (await r.json()).daily; if (!d || !d.time || d.time.length < 7) throw new Error('forecast empty');
   return FC = Object.assign({}, d, { source: 'Open-Meteo forecast API (ECMWF/GFS blend)', fetched_at: new Date().toISOString(), lat, lon, _t: Date.now() });
 }
+// Weather is refreshed in the background, so a study never waits on the forecast request
+setInterval(() => { if (!FC || Date.now() - FC._t > 25 * 60e3) forecast().catch(e => console.error('forecast refresh', e.message)); }, 60e3).unref(); setTimeout(() => forecast().catch(() => { }), 3000);
 // -- Execution device: the PC GPU worker via the central-route bridge (public status read only) --
 // -- Standalone testrimth GPU worker (RTX 5060, in RAM): long polling plus ranking only; verification runs with the full engine on the server --
 const GPU_TOKEN = (() => { const f = path.join(DATA, 'gpu_token'); try { return fs.readFileSync(f, 'utf8').trim(); } catch { const t = crypto.randomBytes(16).toString('hex'); fs.writeFileSync(f, t, { mode: 0o600 }); return t; } })();
@@ -360,6 +372,18 @@ async function device(gpu) {
   return { kind: 'server_cpu', label: 'Server CPU Fallback', gpu_worker: gpuOnline() ? 'online' : 'offline', gpu_last_seen_s: GPU.seen ? Math.round((Date.now() - GPU.seen) / 1000) : null,
     reason: !gpuOnline() && GPU.outdated && Date.now() - GPU.outdated.at < 60000 ? `عامل GPU على ${GPU.outdated.device} بنسخة قديمة (${GPU.outdated.version})؛ أعد تشغيل الأمر لسحب ${GPU_VER}` : gpu && gpu.fallback === 'claim_timeout_5s' ? 'عامل GPU لم يستلم المهمة خلال 5 ثوانٍ؛ نُفّذت الغربلة على معالج الخادم' : gpu && gpu.fallback === 'result_timeout' ? 'عامل GPU لم يُعد النتيجة في الوقت؛ نُفّذت الغربلة على معالج الخادم' : gpu && gpu.fallback === 'invalid' ? 'نتيجة عامل GPU لم تجتز الفحص؛ نُفّذت الغربلة على معالج الخادم' : 'عامل GPU لـ testrimth غير متصل؛ نُفّذت الغربلة على معالج الخادم' };
 }
+// ── Plans chosen in earlier studies, by zone centre: the guess for the verification that runs during the GPU wait ──
+const PLANS_F = path.join(DATA, 'cache', 'gpu_picks.json'); let PLANS = []; try { PLANS = JSON.parse(fs.readFileSync(PLANS_F, 'utf8')); } catch { }
+const planKey = c => c ? [c.mix.slice().sort().join('+'), c.layout, c.spacing, c.amend].join('|') : '';
+const zoneCentre = z => z && (Array.isArray(z.polygon) ? z.polygon.reduce((a, p) => [a[0] + p[0] / z.polygon.length, a[1] + p[1] / z.polygon.length], [0, 0]) : z.center) || null;
+function rememberPlan(z, pick) { const c = zoneCentre(z); if (!c) return; PLANS.push({ c: c.map(v => +(+v).toFixed(5)), p: pick, at: Date.now() }); PLANS = PLANS.slice(-400);
+  try { fs.mkdirSync(path.dirname(PLANS_F), { recursive: true }); fs.writeFileSync(PLANS_F + '.tmp', JSON.stringify(PLANS)); fs.renameSync(PLANS_F + '.tmp', PLANS_F); } catch (e) { console.error('plans', e.message); } }
+function guessPlans(z, keys) {   // nearest earlier study first, then the plans that win most often; only plans this zone can run
+  if (!Array.isArray(keys) || !keys.length) return []; const c = zoneCentre(z), have = new Map(keys.map(k => [planKey(k), k])), out = [], add = p => { const k = have.get(planKey(p)); if (k && !out.includes(k)) out.push(k); };
+  if (c) PLANS.map(x => [Math.hypot(x.c[0] - c[0], (x.c[1] - c[1]) * 0.92), x.p]).sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(x => add(x[1]));
+  const n = new Map(); for (const x of PLANS) n.set(planKey(x.p), (n.get(planKey(x.p)) || 0) + 1); [...n.entries()].sort((a, b) => b[1] - a[1]).forEach(([k]) => { const q = have.get(k); if (q) add(q); });
+  [{ mix: ['rimth', 'thumam', 'arta', 'nakhl'], layout: 'rows', spacing: 1, amend: 'none' }, { mix: ['ghaf', 'samr', 'arta', 'nakhl'], layout: 'free', spacing: 0.8, amend: 'none' }].forEach(add);
+  return out.slice(0, 2); }
 // -- Background jobs: one job at a time (the server has two cores shared with live services) --
 const JOBS = new Map(), QUEUE = []; let RUNNING = null;
 function newJob(req, title) {
@@ -370,7 +394,7 @@ const stopped = () => Object.assign(new Error('cancelled'), { code: 'cancelled' 
 function cancelJob(j) {
   if (j.status !== 'queued' && j.status !== 'running') return false;
   const was = j.status; j.status = 'cancelled'; const k = QUEUE.indexOf(j); if (k >= 0) QUEUE.splice(k, 1);
-  if (was === 'running') { if (j.op) Atomics.store(CANCEL, 0, j.op); gpuCancel(); } else j.req = null;   // the running slot is released by pump() as soon as the current run ends (well under a second)
+  if (was === 'running') { if (j.warm) Atomics.store(CANCEL, 0, j.warm); if (j.op) Atomics.store(CANCEL, 0, j.op); gpuCancel(); } else j.req = null;   // the running slot is released by pump() as soon as the current run ends (well under a second)
   j.stop(); console.log('job cancelled', j.id, was); return true;
 }
 // Runs one engine operation for a job; a job cancelled before or during it ends with 'cancelled'
@@ -413,13 +437,18 @@ async function pump() {
       try { s = await orStop(j, TREES.ensure(j.req.zone)); if (s.ok) j.req.zone = Object.assign({}, j.req.zone, { trees: TREES.VERSION }); } catch (e) { if (e.code === 'cancelled') throw e; console.error('trees', e.message); } TL.trees_ms = Date.now() - t; if (s && (s.tiles || !s.ok)) console.log('trees', JSON.stringify(s)); if (j.status === 'cancelled') throw stopped(); }
     else j.progress = { stage: 0, phase: 'cover', label: 'فحص الغطاء الشجري القائم', done: 0, total: 1 };   // road corridors use the 10 m cover mask
     let gpu = null;
-    if (gpuOnline()) { let t = Date.now(); const pr = await jobOp(j, 'prep', { req: j.req }, 120000); TL.gpu_prep_ms = Date.now() - t; t = Date.now(); if (pr && pr.task) { gpu = await gpuDispatch(Object.assign({ client_ip: j.ip || null }, pr.task), p => { j.progress = p; }); if (j.status === 'cancelled') throw stopped(); if (gpu && gpu.lost) throw Object.assign(new Error('gpu lost: ' + gpu.lost), { code: 'gpu_expired' }); if (gpu && !gpu.fallback) { gpu.calibration = pr.task.calibration || null; j.req.gpu = gpu; } TL.gpu_roundtrip_ms = Date.now() - t; } }
+    if (gpuOnline()) { let t = Date.now(); const pr = await jobOp(j, 'prep', { req: j.req }, 120000); TL.gpu_prep_ms = Date.now() - t; t = Date.now();
+      // while the GPU ranks every plan, the processor verifies the plan most likely to win (from earlier studies nearby); its finished runs are reused only if the GPU picks that plan
+      const guess = pr && pr.task ? guessPlans(j.req.zone, pr.keys) : [], WM = guess.length ? { at: Date.now(), p: null } : null; if (WM) { WM.first = new Promise(ok => { WM.ok1 = ok; }); WM.p = nn('warm', { req: j.req, guess }, 600000, p => { if (p && p.warmed === planKey(guess[0])) WM.ok1(); }); } if (WM) { WM.id = nn.last; j.warm = WM.id; WM.p.then(() => { WM.end = Date.now(); }, () => { WM.end = Date.now(); }); }
+      const stopWarm = async gp => { if (!WM) return; const top = gp && gp.s2 && Array.isArray(gp.s2.idx) ? gp.s2.idx.slice(0, 3).map(k => pr.keys[k]) : [], same = top.some(k => k && planKey(k) === planKey(guess[0]));
+        TL.warm_guess = planKey(guess[0]); TL.warm_hit = same; const w0 = Date.now(); if (same && j.status !== 'cancelled') await Promise.race([WM.first, WM.p.catch(() => { })]); Atomics.store(CANCEL, 0, WM.id); await WM.p.catch(() => { }); TL.warm_ms = (WM.end || Date.now()) - WM.at; TL.warm_wait_ms = Date.now() - w0; j.warm = 0; };
+      try { if (pr && pr.task) { gpu = await gpuDispatch(Object.assign({ client_ip: j.ip || null }, pr.task), p => { j.progress = p; }); if (j.status === 'cancelled') throw stopped(); if (gpu && gpu.lost) throw Object.assign(new Error('gpu lost: ' + gpu.lost), { code: 'gpu_expired' }); if (gpu && !gpu.fallback) { gpu.calibration = pr.task.calibration || null; j.req.gpu = gpu; } TL.gpu_roundtrip_ms = Date.now() - t; } } finally { await stopWarm(gpu); } }
     j.req.device = await device(gpu); j.t = { gpu_done_ms: Date.now() - j.created };
     const title = j.title || 'أفضل تركيبة أنواع';
     // [single-shot] No preliminary preview: the GPU result goes straight to full verification and the final output is shown once
     let t1 = Date.now(); const out = await jobOp(j, 'job', { req: Object.assign({}, j.req, { mode: 'full' }) }, 30 * 60000, p => { j.progress = p; }); TL.server_job_ms = Date.now() - t1;
     if (out.error) { const e = new Error(out.error); e.code = out.error; throw e; }
-    const rc = out.receipt;
+    const rc = out.receipt; if (out.pick) rememberPlan(j.req.zone, out.pick);
     if (!receiptOk(rc)) { const e = new Error('receipt checksum failed'); e.code = 'receipt_invalid'; throw e; }
     saveReceipt(rc); j.progress = { stage: 6, label: 'كتابة التقرير والتحقق من أرقامه', done: rc.scenarios_tested, total: rc.scenarios_tested };
     // Fast path: the first answer uses the receipt-backed deterministic report (no language-model wait); the model's wording is
@@ -437,7 +466,7 @@ async function pump() {
     if (j.req.qa) { j.progress = { stage: 6, label: 'الإجابة عن السؤال من إيصال المقطع التمثيلي', done: rc.scenarios_tested, total: rc.scenarios_tested };
       resp.qa = Object.assign({ question: j.req.qa.question, route: j.place ? 'named_place' : 'general_transect', simulation_receipt: receiptCard(rc) }, await orStop(j, answerFromReceipt(rc, j.req.qa.question, j.req.qa.msgs))); }
     if (j.status === 'cancelled') throw stopped();
-    j.result = resp; j.status = 'done';
+    j.result = resp; j.status = 'done'; j.doneAt = Date.now();
     if (!j.req.qa) scheduleLab(j, rc);
     if (!j.req.qa) { j.narr = { status: 'pending' }; const lang = j.lang, title = resp.title, jid = j.id;
       narrate(rc, lang).then(N => { if (!N || N.source === 'deterministic') { j.narr = { status: 'none' }; return; }
@@ -861,9 +890,18 @@ async function elTTS(text, iso1) {
       body: JSON.stringify(Object.assign({ text, model_id: EL_MODEL }, iso1 && iso1 !== 'fil' ? { language_code: iso1 } : {})) });
     if (!r.ok) { const e = await r.text(); throw new Error('tts ' + r.status + ' ' + e.slice(0, 160)); } return Buffer.from(await r.arrayBuffer()); } finally { clearTimeout(t); }
 }
+const PRE_IP = new Map(); setInterval(() => PRE_IP.clear(), 600e3).unref();
 function limited(ip) { const now = Date.now(), a = (hits.get(ip) || []).filter(t => now - t < 60e3); a.push(now); hits.set(ip, a); return a.length > 12; }
 setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => now - t < 60e3)) hits.delete(k); }, 300e3).unref();
-function send(res, code, body, type = MIME['.json'], extra = {}) { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', ...extra }); res.end(body); }
+// Text bodies over 1 KB are gzip-compressed when the browser accepts it (a plan response is several hundred KB of JSON); static files keep their compressed copy
+const GZC = new Map();
+function send(res, code, body, type = MIME['.json'], extra = {}) {
+  const h = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', ...extra }, ae = res.req && res.req.headers['accept-encoding'] || '';
+  if (res.req && body) res.req._gz = { raw: body.length, gz: null, ms: 0 };
+  if (body && body.length > 1024 && /gzip/.test(ae) && /json|html|javascript|css|text|svg/.test(type)) { const t = Date.now(), key = extra.gzKey;
+    let z = key && GZC.get(key); if (!z) { z = zlib.gzipSync(body, { level: 6 }); if (key) { if (GZC.size > 60) GZC.clear(); GZC.set(key, z); } }
+    if (res.req) res.req._gz = { raw: body.length, gz: z.length, ms: Date.now() - t }; h['Content-Encoding'] = 'gzip'; h.Vary = 'Accept-Encoding'; body = z; }
+  delete h.gzKey; res.writeHead(code, h); res.end(body); }
 const J = (res, o, code = 200) => send(res, code, JSON.stringify(o), MIME['.json'], { 'Cache-Control': 'no-store' });
 function readBody(req, max = 64e3) { return new Promise((ok, no) => { let n = 0; const b = []; req.on('data', c => { n += c.length; if (n > max) { no(new Error('big')); req.destroy(); } else b.push(c); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(b) || '{}')); } catch (e) { no(e); } }); }); }
 const ERR_AR = { gpu_expired: 'انقطع اتصال الـ GPU — يمكنك إعادة المحاولة أو بدء دراسة جديدة', cancelled: 'أُلغيت الدراسة — يمكنك بدء دراسة جديدة', simulation_timeout: 'انتهت مهلة تشغيل الشبكة العصبية والمحرك — لا توجد نتيجة', sandbox_not_ready: 'الـ Sandbox لم يجهز بعد — حاول بعد دقيقة', no_valid_points: 'لا توجد نقاط صالحة للزراعة داخل حدود ليوا في هذه المنطقة', verification_failed: 'رفضت بوابة التحقق الرد لأنه لا يطابق إيصال المحاكاة — لا توجد نتيجة', receipt_invalid: 'فشل التحقق من إيصال المحاكاة' };
@@ -881,10 +919,10 @@ http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname.replace(/^\/testrimth/, '') || '/';
   const ip = req.headers['x-real-ip'] || req.socket.remoteAddress;
   try {
-    if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, fs.readFileSync(path.join(PUB, 'index.html')), MIME['.html'], { 'Cache-Control': 'no-cache' });
+    if (req.method === 'GET' && (p === '/' || p === '/index.html')) { const f = path.join(PUB, 'index.html'); return send(res, 200, fs.readFileSync(f), MIME['.html'], { 'Cache-Control': 'no-cache', gzKey: f + fs.statSync(f).mtimeMs }); }
     if (req.method === 'GET' && /^\/(i18n\/(en\.json|i18n\.js)|tour\/tour\.js|neural\/neural-panel\.js|export\/plan-export\.js|vendor\/(leaflet\.(js|css)|images\/[\w-]+\.png)|brand\/[\w-]+\.(png|ico)|[\w-]+\.(js|css|svg|png))$/.test(p)) {
       const f = path.join(PUB, p); if (!f.startsWith(PUB) || !fs.existsSync(f)) return send(res, 404, 'not found', 'text/plain');
-      return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream', { 'Cache-Control': 'public, max-age=3600' });
+      return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream', { 'Cache-Control': 'public, max-age=3600', gzKey: f + fs.statSync(f).mtimeMs });
     }
     if (req.method === 'GET' && p === '/api/live') { const L = await getLiwa('live'); return J(res, { date: L.date, kpis: L.kpis, sites: (L.sites || []).map(s => ({ i: s.i, cell: s.cell })) }); }
     if (req.method === 'GET' && p === '/api/meta') { await ready; if (!META) return J(res, { status: 'sandbox_not_ready' }, 503); return J(res, Object.assign({}, META.meta, { gen: META.gen, budget: META.budget, combos_open: META.combos_open, snapshot: META.snapshot_sha256.slice(0, 12), species: META.species, ai: !!GROQ_KEY })); }
@@ -901,6 +939,12 @@ http.createServer(async (req, res) => {
       const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 2000) })).filter(m => m.content);
       if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return J(res, { status: 'bad_request', error: 'رسالة فارغة' }, 400);
       try { const o = await chat(msgs, b.receipt_id, b.lang === 'en' ? 'en' : 'ar'); const cj = o && o.job_id && JOBS.get(o.job_id); if (cj) cj.ip = ip; return J(res, o); } catch (e) { return fail(res, e); }
+    }
+    if (req.method === 'POST' && p === '/api/trees/prewarm') {   // the zone being drawn (or the visible map while a drawing tool is open): its trees are read from the satellite image before the study starts
+      const b = await readBody(req, 8e3), z = validZone(b.zone); if (!z) return J(res, { status: 'bad_zone' }, 400);
+      const now = Date.now(); if (RUNNING || QUEUE.length || now - (PRE_IP.get(ip) || 0) < 1500) return J(res, { status: 'skipped' }); PRE_IP.set(ip, now);
+      TREES.prewarm(z, Math.min(200, Math.max(20, +b.limit || 160))).then(s => { if (s && s.blocks) console.log('trees prewarm', JSON.stringify(s)); }).catch(e => console.error('trees prewarm', e.message));
+      return J(res, { status: 'started' }, 202);
     }
     if (req.method === 'POST' && p === '/api/zone/cancel') {   // the job id is a random 64-bit value known only to the browser that started the study
       const b = await readBody(req, 2e3), j = /^[0-9a-f]{16}$/.test(String(b.job_id || '')) && JOBS.get(b.job_id); if (!j) return J(res, { status: 'not_found' }, 404);
@@ -948,7 +992,9 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && jl) { const j = JOBS.get(jl[1]); if (!j) return J(res, { status: 'not_found' }, 404); return J(res, j.lab || { status: 'none' }); }
     const jn = /^\/api\/job\/([0-9a-f]{16})\/narration$/.exec(p);
     if (req.method === 'GET' && jn) { const j = JOBS.get(jn[1]); if (!j) return J(res, { status: 'not_found' }, 404); return J(res, j.narr || { status: 'none' }); }
-    if (req.method === 'GET' && jm) { const j = JOBS.get(jm[1]); if (!j) return J(res, { status: 'not_found' }, 404); return J(res, jobView(j)); }
+    if (req.method === 'GET' && jm) { const j = JOBS.get(jm[1]); if (!j) return J(res, { status: 'not_found' }, 404); const t = Date.now(), v = jobView(j); J(res, v);
+      if (j.status === 'done' && !j.sent) { j.sent = 1; const g = req._gz || {}; console.log('timing send', j.id, JSON.stringify({ result_ready_to_sent_ms: t - j.doneAt, serialize_gzip_ms: Date.now() - t, json_kb: Math.round((g.raw || 0) / 1024), gzip_kb: g.gz != null ? Math.round(g.gz / 1024) : null, total_ms: Date.now() - j.created })); }
+      return; }
     if (req.method === 'POST' && p === '/api/tr') {   // display translation for free text (LLM replies, titles); numbers must survive unchanged
       if (trLimited(ip)) return J(res, { error: 'rate_limited' }, 429);
       const b = await readBody(req, 24e3), toAr = b.to === 'ar', A = (Array.isArray(b.texts) ? b.texts : []).slice(0, 8).map(s => String(s || '').slice(0, 1600));
