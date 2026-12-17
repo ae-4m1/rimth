@@ -4,6 +4,7 @@
 // snap/liwa/env.js contains sandbox hooks only (per-site density, forced fence); the original engine file is kept unchanged upstream.
 // Every tree site is decided by the neural network inside the simulation, and every number comes from an actual run of the physics engine.
 const path = require('path'), fs = require('fs'), crypto = require('crypto');
+const TREES = require('./trees');   // existing trees as points from the satellite image
 const OSM = require('./osm.js');   // [sandbox testrimth] Roads and buildings from the OSM extract stored in the snapshot
 const SNAP = path.join(__dirname, 'snap');
 const C = p => path.join(SNAP, 'liwa', p);
@@ -154,6 +155,12 @@ const MULTI_BUDGET = { verify: +(process.env.TR_MULTI_VERIFY || 16), prepN: +(pr
 const CANOPY = (() => { try { const dir = path.join(__dirname, 'data', 'canopy'), m = JSON.parse(fs.readFileSync(path.join(dir, 'canopy_meta.json'), 'utf8'));
   return Object.assign(m, { mask: fs.readFileSync(path.join(dir, 'canopy10m.u8')), ndvi: fs.readFileSync(path.join(dir, 'ndvi10m.u8')) }); } catch { return null; } })();
 const CAN_ROOT_BUFFER_M = 15, CAN_MAX_FRAC = 0.02, CAN_FETCH_M = 200, CAN_SHELTER_MAX = 0.6, CAN_GW_R = 150, CAN_GW_K = 0.5, CAN_TREE_M2 = 64;
+// Trees of the zone being studied. Set by geoFor and zonePoints from the block cache, so the result depends on the zone only
+let TR = null; const TRC = new Map(), TREE_PROTECT = 0.3, TREE_FULL = 0.25;
+function useTrees(z) { if (!z || !z.trees || z.parts) { TR = null; return; } const { lean, ...q } = z, k = JSON.stringify(q); if (!TRC.has(k)) { if (TRC.size > 4) TRC.clear(); const T = (grid.wind && grid.wind.T) || { x: 0.41, y: -0.91 }, n = Math.hypot(T.x, T.y); TRC.set(k, TREES.index(z, T.x / n, T.y / n)); } TR = TRC.get(k); }
+// Why a new plot is not needed or not possible beside existing trees: protected from the wind, or already occupied by crowns
+function treeBlock(la, lo, drift) { if (!TR) return null; const s = TR.shelter(la, lo), o = TR.occupied(la, lo); if (s >= TREE_PROTECT || (s > 0.05 && drift >= E.STAB_T && drift * (1 - s) < E.STAB_T)) return { why: 'protected', s, o }; if (o.share >= TREE_FULL) return { why: 'occupied', s, o }; return null; }
+const treeReason = x => x.why === 'protected' ? `محمي بأشجار قائمة أعلى الريح (خفض الرمل ${Math.round(100 * x.s)}٪) — لا حاجة لزراعة جديدة هنا` : `مشغول بأشجار قائمة (${x.o.n} شجرة داخل القطعة)`;
 const canAt = (la, lo) => { if (!CANOPY) return 0; const r = Math.floor((CANOPY.lat1 - la) / CANOPY.dlat), c = Math.floor((lo - CANOPY.lon0) / CANOPY.dlon); return r < 0 || c < 0 || r >= CANOPY.rows || c >= CANOPY.cols ? 0 : CANOPY.mask[r * CANOPY.cols + c]; };
 // Canopy fraction in a square around a point (half side h metres), 10 m step
 function canFrac(la, lo, h) { const kx = M_LAT * Math.cos(la * Math.PI / 180); let n = 0, k = 0; for (let y = -h; y <= h; y += 10) for (let x = -h; x <= h; x += 10) { n++; k += canAt(la + y / M_LAT, lo + x / kx); } return n ? k / n : 0; }
@@ -161,7 +168,7 @@ function canDisk(la, lo, R) { const kx = M_LAT * Math.cos(la * Math.PI / 180); l
 // Protection from existing upwind trees: samples 200 m against the sand-transport direction, weighted by decreasing distance
 function canUpwind(la, lo, tx, ty) { const kx = M_LAT * Math.cos(la * Math.PI / 180); let sw = 0, sk = 0;
   for (let d = 30; d <= CAN_FETCH_M; d += 10) for (const l of [-20, 0, 20]) { const x = -tx * d - ty * l, y = -ty * d + tx * l, w = 1 - d / (CAN_FETCH_M + 20); sw += w; sk += w * canAt(la + y / M_LAT, lo + x / kx); }
-  const f = sw ? sk / sw : 0; return { frac: f, shelter: Math.min(CAN_SHELTER_MAX, CAN_SHELTER_MAX * f / 0.5) }; }
+  const f = sw ? sk / sw : 0, ts = TR ? TR.shelter(la, lo) : 0; return { frac: f, tree: ts, shelter: Math.max(ts, Math.min(CAN_SHELTER_MAX, CAN_SHELTER_MAX * f / 0.5)) }; }   // the stronger of the cover-area estimate and the per-tree wake
 
 // Effective soil salinity at the front (sabkha is treated with raised beds, x 0.45 as in the engine); roses tolerate 7 dS/m so they are never planted on soil above 5
 const COR_FRONT_EC = 5, soilEc = c => grid.ec0[c] * (grid.sabkha[c] ? 0.45 : 1);
@@ -189,6 +196,8 @@ function ridgeBelts(inside, toXY, bb, tx, ty) {
   for (const i of order) { const f = F[i]; if (near(f.X, f.Y)) continue; if (!OSM.clearance(f.la, f.lo).ok || canFrac(f.la, f.lo, 25 + CAN_ROOT_BUFFER_M) > CAN_MAX_FRAC) continue;   // Same existing-canopy safety band as the verification gate
     const b = { id: belts.length, lat: +f.la.toFixed(6), lon: +f.lo.toFixed(6), X: f.X, Y: f.Y, cell: f.cell, kind: f.kind, slope_deg: r1(f.sl), tpi_m: r1(f.tpi), drift: r3(f.drift), steep: f.kind === 'crest' && f.sl >= RIDGE.STEEP };
     belts.push(b); const k = hk(Math.floor(f.X / RC), Math.floor(f.Y / RC)); (HB.get(k) || HB.set(k, []).get(k)).push(b); if (belts.length >= RIDGE.MAX_BELTS) break; }
+  // gaps only: belts already protected or occupied by existing trees are left out and not replaced
+  const treed = []; if (TR) { const keep = []; for (const b of belts) { const x = treeBlock(b.lat, b.lon, b.drift); if (x) { treed.push(Object.assign({ lat: b.lat, lon: b.lon, cell: b.cell }, x)); continue; } b.eff = r3(b.drift * (1 - canUpwind(b.lat, b.lon, tx, ty).shelter)); keep.push(b); } belts.length = 0; keep.forEach((b, i) => { b.id = i; belts.push(b); }); if (!belts.length) return null; }
   // Representation strata: landmark type x steep slope x drift band x terrain class; each stratum is represented by one or more plots simulated by the engine
   const band = d => d < 0.4 ? 0 : d < 0.6 ? 1 : 2, skey = b => b.kind + (b.steep ? '+steep' : '') + '|' + band(b.drift) + '|' + grid.cls[b.cell], G = new Map();
   for (const b of belts) { const k = skey(b); (G.get(k) || G.set(k, []).get(k)).push(b); }
@@ -202,11 +211,11 @@ function ridgeBelts(inside, toXY, bb, tx, ty) {
     const pick = [srt[0]]; for (let q = 1; q < g.n && q < g.m.length; q++) { let best = null, bd = -1; for (const b of g.m) { if (pick.includes(b)) continue; const d = Math.min(...pick.map(p => (p.X - b.X) ** 2 + (p.Y - b.Y) ** 2)); if (d > bd) { bd = d; best = b; } } if (best) pick.push(best); }
     g.reps = pick; reps.push(...pick); for (const b of g.m) { b.group = g.k; b.rep = pick.reduce((a, p) => (p.X - b.X) ** 2 + (p.Y - b.Y) ** 2 < (a.X - b.X) ** 2 + (a.Y - b.Y) ** 2 ? p : a, pick[0]).id; } }
   let cov = 0; for (const f of F) if (near(f.X, f.Y)) cov++;
-  return { belts, reps, F: F.map(f => [f.X, f.Y, f.kind === 'crest' ? 1 : 0]), stats: { dem_cells_inside: inCells, active_feature_cells: F.length, crest_cells: F.filter(f => f.kind === 'crest').length, windward_cells: F.filter(f => f.kind === 'windward').length,
+  return { belts, reps, treed, F: F.map(f => [f.X, f.Y, f.kind === 'crest' ? 1 : 0]), stats: { dem_cells_inside: inCells, active_feature_cells: F.length, crest_cells: F.filter(f => f.kind === 'crest').length, windward_cells: F.filter(f => f.kind === 'windward').length,
     feature_area_ha: r1(F.length * dx * dy / 1e4), belts: belts.length, steep_crest_belts: belts.filter(b => b.steep).length, strata: groups.length, representatives: reps.length, potential_coverage_pct: r1(100 * cov / F.length), cover_radius_m: RC } };
 }
 function zonePoints(z0) {
-  if (Array.isArray(z0.parts) && z0.parts.length) return zonePointsMulti(z0);
+  useTrees(z0); if (Array.isArray(z0.parts) && z0.parts.length) return zonePointsMulti(z0);
   const z = Object.assign({}, z0); if (z.center) z.center = clampLL(z.center); if (z.polygon) z.polygon = z.polygon.map(clampLL);
   const lat0 = z.shape === 'polygon' ? z.polygon.reduce((a, p) => a + p[0], 0) / z.polygon.length : z.center[0];
   const lon0 = z.shape === 'polygon' ? z.polygon.reduce((a, p) => a + p[1], 0) / z.polygon.length : z.center[1];
@@ -259,8 +268,10 @@ function zonePoints(z0) {
     let clr = 1; if (!pt.fine) { const kq = M_LAT * Math.cos(cl * Math.PI / 180), wc = { building: 0, road: 0, junction: 0, bend: 0, farm: 0 }; let ok = 0;
       for (let dy = -20; dy <= 20; dy += 10) for (let dx = -20; dx <= 20; dx += 10) { const q = OSM.clearance(cl + dy / M_LAT, cn + dx / kq); if (q.ok) ok++; else wc[q.why]++; }
       clr = ok / 25; if (clr < 0.3) { const w = Object.entries(wc).sort((a, b) => b[1] - a[1])[0][0]; rejected.push({ cell: c, lat: cl, lon: cn, reason: w === 'building' ? `مباني ومنشآت: أغلب القطعة داخل نطاق أمان الجذور ${OSM.BLD_BUFFER_M} م حول المباني` : w === 'farm' ? 'مزرعة قائمة (OpenStreetMap): لا زراعة جديدة داخل المزارع' : w === 'road' ? `شوارع وطرق: أغلب القطعة داخل نطاق الأمان المروري ${OSM.ROAD_CLEAR_M} م من حافة الطريق` : 'شوارع وطرق: منطقة رؤية السائق عند تقاطع أو منعطف', infra: w }); continue; } }
+    const tb = COR || pt.beltId != null ? null : treeBlock(cl, cn, grid.drift[c]); if (tb) { rejected.push({ cell: c, lat: cl, lon: cn, reason: treeReason(tb), tree: tb.why }); continue; }
+    if (TR && !COR) clr *= 1 - TR.occupied(cl, cn).share;   // ground under existing crowns is not planted
     const up = canUpwind(cl, cn, tx, ty), bu = OSM.bldUpwind(cl, cn, tx, ty), gw = canDisk(cl, cn, CAN_GW_R), ext = 1 - (1 - up.shelter) * (1 - bu.shelter);
-    sites.push({ belt_id: pt.beltId != null ? pt.beltId : null, crest_fence: !!pt.crestFence, tier0: pt.tier || null, subline: !!(COR && COR.subline), cell: c, j: pt.j, v: pt.v, ll: pt.fine ? [cl, cn] : null, area_m2: pt.fine ? pt.area_m2 : Math.round(2500 * clr), area_frac: pt.fine ? Math.min(1, pt.area_m2 / 2500) : clr, clear_frac: +clr.toFixed(2), bld_shelter: +bu.shelter.toFixed(3), ext_shelter: +ext.toFixed(3), upwind_canopy: +up.frac.toFixed(3), gw_canopy: +gw.toFixed(3), gw_factor: +(1 - CAN_GW_K * gw).toFixed(3) });
+    sites.push({ belt_id: pt.beltId != null ? pt.beltId : null, crest_fence: !!pt.crestFence, tier0: pt.tier || null, subline: !!(COR && COR.subline), cell: c, j: pt.j, v: pt.v, ll: pt.fine ? [cl, cn] : null, area_m2: pt.fine ? Math.round(pt.area_m2 * clr) : Math.round(2500 * clr), area_frac: pt.fine ? Math.min(1, pt.area_m2 / 2500) * clr : clr, clear_frac: +clr.toFixed(2), bld_shelter: +bu.shelter.toFixed(3), ext_shelter: +ext.toFixed(3), upwind_canopy: +up.frac.toFixed(3), gw_canopy: +gw.toFixed(3), gw_factor: +(1 - CAN_GW_K * gw).toFixed(3) });
   }
   // Rows are numbered from upwind, counting only rows that still contain valid plots
   // Zone mode: the engine drift index (Fryberger) after existing protection, plus the share of active dunes (crest/upper slope), decides stabilization or beautification
@@ -300,6 +311,7 @@ function zonePoints(z0) {
     const P = x => (x.ll || llOf(x.cell)).map(q => +q.toFixed(6)); return { row: k + 1, role, line: [P(m[0]), P(m[m.length - 1])] }; });
   const rows = AESZ ? aesRows() : usedJ.map((j, k) => { const m = sites.filter(x => x.j === j).sort((a, b) => a.v - b.v); m.forEach((x, q) => { x.row = k + 1; x.pos = q + 1; x.role = roles[k]; });
     const v0 = m[0].v - sp * .3, v1 = m[m.length - 1].v + sp * .3; return { row: k + 1, role: roles[k], line: [fromUV(j * sp, v0), fromUV(j * sp, v1)].map(([x, y]) => toLL(x, y).map(q => +q.toFixed(6)).map((q, i) => i ? Math.min(LON_MAX, Math.max(grid.lon0, q)) : Math.min(grid.lat1, Math.max(LAT_MIN, q)))) }; });
+  if (BELTS && BELTS.treed) for (const b of BELTS.treed) rejected.push({ cell: b.cell, lat: b.lat, lon: b.lon, reason: treeReason(b), tree: b.why });
   const ordered = sites.filter(x => x.row).sort((a, b) => a.row - b.row || a.pos - b.pos);
   let existing = null;
   if (CANOPY) { let px = 0, cnt = 0; const cells = new Map(), step = 10, E2 = Math.ceil(ext / step) * step;
@@ -311,8 +323,10 @@ function zonePoints(z0) {
       mean_ext_shelter_pct: ordered.length ? r1(100 * ordered.reduce((a, x) => a + x.ext_shelter, 0) / ordered.length) : 0,
       bbox: (() => { const c = [[-ext, -ext], [ext, ext]].map(([x, y]) => toLL(x, y)); return [Math.max(LAT_MIN, c[0][0]), Math.max(grid.lon0, c[0][1]), Math.min(grid.lat1, c[1][0]), Math.min(LON_MAX, c[1][1])].map(v => +v.toFixed(6)); })(),
       gw_reduced_plots: ordered.filter(x => x.gw_factor < 0.97).length, mean_gw_reduction_pct: ordered.length ? r1(100 * ordered.reduce((a, x) => a + (1 - x.gw_factor), 0) / ordered.length) : 0 }; }
+  if (existing && TR) { const T = TR.all.filter(t => inside(...toXY(t[0], t[1]))), rs = T.map(t => t[2]).sort((a, b) => a - b), tj = rejected.filter(r => r.tree);
+    existing.trees = { count: T.length, separate: T.filter(t => !t[3]).length, merged: T.filter(t => t[3]).length, median_crown_radius_m: T.length ? rs[rs.length >> 1] : null, plots_protected: tj.filter(r => r.tree === 'protected').length, plots_occupied: tj.filter(r => r.tree === 'occupied').length, points: T.map(t => [+t[0].toFixed(5), +t[1].toFixed(5), t[2]]), source: 'Esri World Imagery, zoom 18 (about 0.55 m per pixel)', method: 'dark-green mask, distance transform, one point per crown; touching crowns split by crown-sized spacing', rules: TREES.RULES }; }
   if (z0.lean) { const by = new Map(z0.lean.map(l => [l.id, l])); for (const p of ordered) { const l = by.get(p.belt_id); if (l) p.lean = { mul: l.mul, fence: l.fence, count: l.m.length }; } }
-  const OUT = { belts: BELTS, corridor: COR, sites: ordered.map(x => x.cell), plots: ordered, rows, rejected, spacing_m: Math.round(sp), row_spacing_m: Math.round(sp), along_spacing_m: Math.round(sp), lattice: fine ? 'fine-20m-sampling' : stagger ? 'staggered-rows' : 'aligned-rows', fine, mode: MODE, area_km2: r3(area / 1e6), existing, zone_clamped: (({ lean, ...q }) => q)(z), wind_dir_deg: (grid.wind && grid.wind.rdd) || null };  Object.defineProperty(OUT, 'clip', { value: (la, lo) => inside(...toXY(la, lo)), enumerable: false });   // Strict clipping of points inside the drawn boundary
+  const OUT = { belts: BELTS, corridor: COR, sites: ordered.map(x => x.cell), plots: ordered, rows, rejected, spacing_m: Math.round(sp), row_spacing_m: Math.round(sp), along_spacing_m: Math.round(sp), lattice: fine ? 'fine-20m-sampling' : stagger ? 'staggered-rows' : 'aligned-rows', fine, mode: MODE, area_km2: r3(area / 1e6), existing, zone_clamped: (({ lean, trees, ...q }) => q)(z), wind_dir_deg: (grid.wind && grid.wind.rdd) || null };  Object.defineProperty(OUT, 'clip', { value: (la, lo) => inside(...toXY(la, lo)), enumerable: false });   // Strict clipping of points inside the drawn boundary
   { const M = ROAD_BUF_M + 50, bb = [[-ext - M, -ext - M], [ext + M, ext + M]].map(([x, y]) => toLL(x, y)), bbox = [bb[0][0], bb[0][1], bb[1][0], bb[1][1]];
     const inZ = (la, lo) => inside(...toXY(la, lo)), downZ = (la, lo) => { const [x, y] = toXY(la, lo); for (let d = 50; d <= ROAD_BUF_M; d += 50) if (inside(x - tx * d, y - ty * d)) return true; return false; };
     const upM = (la, lo) => { const [x, y] = toXY(la, lo); let m = 0; for (let d = 25; d <= ROAD_BUF_M; d += 25) if (inside(x - tx * d, y - ty * d)) m += 25; return m; };   // zone length in the road's upwind corridor
@@ -516,7 +530,7 @@ function weatherBase() { return WB || (WB = { tmax: W.tmax.map(v => Math.round(v
 const GPU_HIST = +(process.env.TR_GPU_HIST || 192), GPU_FC = +(process.env.TR_GPU_FC || 64), GPU_DAYS = 730, GPU_S2 = +(process.env.TR_GPU_S2 || 1000), GPU_S2_DAYS = 1825, GPU_S2_TOP = 16;
 // Deterministic memo caches (same zone -> same points; probes use a fixed seed): repeat requests skip the CPU work
 const GEOC = new Map(), PROBEC = new Map();
-function geoFor(req) { const k = JSON.stringify(zreqOf(req)); if (!GEOC.has(k)) { if (GEOC.size > 6) GEOC.clear(); GEOC.set(k, zonePoints(req.zone || autoZone(req.terrain, req.n))); } return GEOC.get(k); }
+function geoFor(req) { useTrees(req.zone); const k = JSON.stringify(zreqOf(req)); if (!GEOC.has(k)) { if (GEOC.size > 6) GEOC.clear(); GEOC.set(k, zonePoints(req.zone || autoZone(req.terrain, req.n))); } return GEOC.get(k); }
 function prepGPU(req) {
   const locked = Array.isArray(req.species) && req.species.length ? req.species.filter(k => SPI[k] != null) : null;
   const tP = Date.now(); const geo = geoFor(req); const tGeo = Date.now() - tP; if (!geo.sites.length) return { error: 'no_valid_points' };
@@ -562,23 +576,23 @@ function leanRun(env, cfg, mul, fence, scs) {   // mean outcome of one belt opti
   return { mul, fence, sp: P(ok[0]).key, n0: Math.round(av(r => P(r).n0)), surv: av(r => P(r).n / P(r).n0), survs: ok.map(r => P(r).n / P(r).n0), st: ys, water: av(r => (r._plots[0] || {}).w || 0), cost: av(r => r.costs) };
 }
 function leanOptimise(geo, OPT, keep) {   // OPT: representative belt id -> options. Returns the chosen option per belt
-  const B = geo.belts.belts.filter(b => (OPT[b.rep] || []).length), S = (geo.road_samples || []).filter((_, k) => k % 4 === 0), T = (grid.wind && grid.wind.T) || { x: 0.41, y: -0.91 }, tn = Math.hypot(T.x, T.y), tx = T.x / tn, ty = T.y / tn, SM = E.SHELTER_M || 2500, SX = E.SHELTER_MAX || 0.7, REACH = ROAD_PLAN_M + PLOT_R;
+  const dw = b => b.eff != null ? b.eff : b.drift, B = geo.belts.belts.filter(b => (OPT[b.rep] || []).length), S = (geo.road_samples || []).filter((_, k) => k % 4 === 0), T = (grid.wind && grid.wind.T) || { x: 0.41, y: -0.91 }, tn = Math.hypot(T.x, T.y), tx = T.x / tn, ty = T.y / tn, SM = E.SHELTER_M || 2500, SX = E.SHELTER_MAX || 0.7, REACH = ROAD_PLAN_M + PLOT_R;
   const base = S.map(p => { const c = cellAt(p.la, p.lo); return (c >= 0 ? grid.drift[c] : 0) * (1 - (CANOPY ? canUpwind(p.la, p.lo, tx, ty).shelter : 0)) * (1 - OSM.bldUpwind(p.la, p.lo, tx, ty).shelter); });
   const K = [], W = B.map(() => []); let BT = 0;
   S.forEach((p, k) => { if (base[k] < E.STAB_T || (p.up_m != null && p.up_m < ROAD_CORR_MIN_M)) return; const kx = M_LAT * Math.cos(p.la * Math.PI / 180); let cv = false; const L = [];
     B.forEach((b, i) => { const e = (p.lo - b.lon) * kx, n = (p.la - b.lat) * M_LAT, d = Math.max(1, Math.hypot(e, n)), al = (e * tx + n * ty) / d; if (d <= REACH && (d < PLOT_R || al > 0.5)) cv = true; if (d <= SM && al > 0.5) L.push([i, 0.7 * al * Math.exp(-d / 1200)]); });
     if (!cv) return; const q = K.length; K.push(base[k] * p.len); BT += base[k] * p.len; for (const [i, w] of L) W[i].push([q, w]); });
-  const ref = B.map(b => OPT[b.rep].find(o => o.mul === 1 && o.fence) || OPT[b.rep][0]), Dsum = B.reduce((a, b) => a + b.drift, 0), LN = new Float64Array(K.length * 5), FX = B.map((b, i) => new Map(OPT[b.rep].map(o => { const a = new Float64Array(W[i].length * 5); W[i].forEach(([, w], x) => { for (let y = 0; y < 5; y++) a[x * 5 + y] = 1 - w * o.st[y]; }); return [o, a]; })));   // sand share each belt lets through, per road sample and year
+  const ref = B.map(b => OPT[b.rep].find(o => o.mul === 1 && o.fence) || OPT[b.rep][0]), Dsum = B.reduce((a, b) => a + dw(b), 0), LN = new Float64Array(K.length * 5), FX = B.map((b, i) => new Map(OPT[b.rep].map(o => { const a = new Float64Array(W[i].length * 5); W[i].forEach(([, w], x) => { for (let y = 0; y < 5; y++) a[x * 5 + y] = 1 - w * o.st[y]; }); return [o, a]; })));   // sand share each belt lets through, per road sample and year
   const fill = C => { LN.fill(1); C.forEach((o, i) => { const a = FX[i].get(o); W[i].forEach(([q], x) => { for (let y = 0; y < 5; y++) LN[q * 5 + y] *= a[x * 5 + y]; }); }); };
   const road = () => { if (!BT) return 1; let s = 0; for (let q = 0; q < K.length; q++) for (let y = 0; y < 5; y++) s += K[q] * Math.min(SX, 1 - LN[q * 5 + y]); return s / (5 * BT); };
-  const avg = o => o.st.reduce((a, v) => a + v, 0) / 5, tot = C => ({ seedlings: C.reduce((a, o) => a + o.n0, 0), water: C.reduce((a, o) => a + o.water, 0), cost: C.reduce((a, o) => a + o.cost, 0), dune: C.reduce((a, o, i) => a + avg(o) * B[i].drift, 0) / Dsum, dune5: C.reduce((a, o, i) => a + o.st[4] * B[i].drift, 0) / Dsum, fences: C.filter((o, i) => o.fence || B[i].steep).length });
+  const avg = o => o.st.reduce((a, v) => a + v, 0) / 5, tot = C => ({ seedlings: C.reduce((a, o) => a + o.n0, 0), water: C.reduce((a, o) => a + o.water, 0), cost: C.reduce((a, o) => a + o.cost, 0), dune: C.reduce((a, o, i) => a + avg(o) * dw(B[i]), 0) / Dsum, dune5: C.reduce((a, o, i) => a + o.st[4] * dw(B[i]), 0) / Dsum, fences: C.filter((o, i) => o.fence || B[i].steep).length });
   fill(ref); const R0 = tot(ref); R0.road = road(); const lim = { road: keep.ROAD_KEEP * R0.road, dune: keep.DUNE_KEEP * R0.dune, dune5: keep.Y5_KEEP * R0.dune5 };
   const J = o => (o.n0 / R0.seedlings + o.water / R0.water + o.cost / R0.cost) / 3;   // equal weight: seedlings, water, cost
   let C = ref.slice(), best = { C: ref, T: R0, j: 1 }, lr = 1, ld = 1, l5 = 1;
   for (let it = 0; it < 60; it++) {   // Lagrangian: choose the best option belt by belt, then raise the price of whichever limit is broken
     fill(C); for (let pass = 0; pass < 2; pass++) B.forEach((b, i) => { let bo = C[i], bj = Infinity; const old = C[i], fo = FX[i].get(old), w0 = W[i], m = w0.length;
       for (const o of OPT[b.rep]) { let s = 0; const fn = FX[i].get(o); for (let x = 0; x < m; x++) { const q = w0[x][0]; for (let y = 0; y < 5; y++) s += K[q] * Math.min(SX, 1 - LN[q * 5 + y] * fn[x * 5 + y] / fo[x * 5 + y]); }
-        const v = J(o) - ld * avg(o) * b.drift / Dsum - l5 * o.st[4] * b.drift / Dsum - (BT ? lr * s / (5 * BT) : 0); if (v < bj - 1e-12) { bj = v; bo = o; } }
+        const v = J(o) - ld * avg(o) * dw(b) / Dsum - l5 * o.st[4] * dw(b) / Dsum - (BT ? lr * s / (5 * BT) : 0); if (v < bj - 1e-12) { bj = v; bo = o; } }
       if (bo !== old) { const fn = FX[i].get(bo); for (let x = 0; x < m; x++) { const q = w0[x][0]; for (let y = 0; y < 5; y++) LN[q * 5 + y] *= fn[x * 5 + y] / fo[x * 5 + y]; } C[i] = bo; } });
     const t = tot(C); t.road = road(); const bad = [t.road < lim.road - 1e-9, t.dune < lim.dune - 1e-9, t.dune5 < lim.dune5 - 1e-9], j = C.reduce((a, o) => a + J(o), 0);
     if (!bad.some(Boolean) && j < best.j) best = { C: C.slice(), T: t, j };
@@ -915,6 +929,12 @@ function job(req, progress) {
         ar: `الرش إضافة في نسخة sandbox بافتراضات معلنة (ليست من فيزياء ليوا الأصلية ولم يُدرَّب عليها البطل): قشرة تضيف ${E.CRUST_STAB} لثبات سطح القطعة، تتحلل خلال نحو ${E.CRUST_LIFE_D} يومًا وتُكشط أسرع تحت تدفق رمل نشط، بكلفة مفترضة ${E.SPRAY_AED_M2} درهم/م²` },
       fence_model: { in_liwa_physics: true, cost_aed_per_plot: E.FENCE_COST } }; })();
   const totals = { seedlings: tree_placements.reduce((a, t) => a + t.seedlings, 0), water_m3_day: r3(tree_placements.reduce((a, t) => a + t.water_m3_day, 0)), plots: tree_placements.length, rows: rowsOut.filter(r => r.plots_planted).length };
+  // Seedlings saved by existing trees: each plot left out beside them would have received what the plan gives its five nearest considered plots (0 where the network declined). An estimate, shown rounded
+  if (geo.existing && geo.existing.trees) { const X = geo.existing.trees, kx = M_LAT * Math.cos(grid.lat1 * Math.PI / 180), seen = tree_placements.map(p => [p.lat, p.lon, p.seedlings || 0]).concat(rejected.filter(r => !r.tree && !r.canopy && !r.infra && r.network_go != null).map(r => [r.lat, r.lon, 0]));
+    let s = 0; for (const r of rejected.filter(r => r.tree)) { const near = seen.map(q => [((q[0] - r.lat) * M_LAT) ** 2 + ((q[1] - r.lon) * kx) ** 2, q[2]]).sort((a, b) => a[0] - b[0]).slice(0, 5); if (near.length) s += near.reduce((a, q) => a + q[1], 0) / near.length; }
+    const round = n => n >= 1000 ? Math.round(n / 100) * 100 : n >= 100 ? Math.round(n / 10) * 10 : n;
+    X.seedlings_saved = Math.round(s); X.saved_basis = 'plots left out beside existing trees, each at the mean of its five nearest considered plots'; X.count_approx = round(X.count); X.seedlings_saved_approx = round(X.seedlings_saved);
+    X.accuracy_note = 'Approximate count from satellite imagery. In a by-eye check of 120 random points in the Tal Mireb area about 80 to 85% were trees; crowns narrower than about 2.2 m are not counted.'; }
   const receipt = {
     receipt_version: 2, engine: 'Liwa NEAT champion + Liwa physics (backend isolated sandbox snapshot)', region: 'liwa-mzairaa', created_at: new Date().toISOString(),
     champion_gen: B.hofGen, champion_name: B.name, genome_sha256: GENOME_HASH, snapshot_sha256: SNAP_HASH,
@@ -1043,7 +1063,7 @@ function candidates(g, s, tx, ty, rnd, n) {   // Candidate points in metres (eas
 }
 function seedClear(la, lo) {   // The seedling itself: inside the Liwa boundary, not on farm/settlement, no existing canopy at its point or within 5 m, and outside building, road and sightline buffers
   const c = cellAt(la, lo); if (c < 0 || !grid.mask[c] || BAD.has(grid.cls[c])) return false; if (!OSM.clearance(la, lo).ok) return false;
-  const kx = M_LAT * Math.cos(la * Math.PI / 180); for (const [dx, dy] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) if (canAt(la + dy / M_LAT, lo + dx / kx)) return false; return true;
+  const kx = M_LAT * Math.cos(la * Math.PI / 180); for (const [dx, dy] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) if (canAt(la + dy / M_LAT, lo + dx / kx)) return false; return !(TR && TR.hit(la, lo));   // and not under or within 1.5 m of an existing crown
 }
 function seedlingLayout(tree_placements, winCfg, geo) {
   const CLIP = geo && geo.clip, FINE = !!(geo && geo.fine), HS = new Map(), hk = (x, y) => Math.floor(x / 6) + ':' + Math.floor(y / 6);

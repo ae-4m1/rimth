@@ -295,7 +295,7 @@ body.light .audit b{color:#00798a}
 .study .lim{font-size:11.5px;color:var(--mute);margin-top:6px}
 
 /* -- Mobile: map on top, assistant as a bottom sheet -- */
-@media (max-width:820px){
+@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
   :root{--hdr:42px;--gap:10px}
   #brand{height:42px;padding:0 14px 0 8px}#brand img{width:28px;height:28px}#brand b{font-size:14px}
   #side{left:var(--gap);right:var(--gap);width:auto;top:auto;height:56vh;height:56dvh;border-radius:26px}
@@ -351,24 +351,24 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 
 /* -- Fit every screen -- */
 @media (min-width:1600px){:root{--side:440px}}
-@media (min-width:821px) and (max-width:1180px){
+@media (min-width:821px) and (max-width:1180px) and (min-height:501px){
   :root{--side:340px;--gap:12px}
   #legend{flex-wrap:wrap;row-gap:4px;max-width:calc(100vw - var(--side) - 150px);border-radius:18px;font-size:11.5px;gap:8px}
   #zones{left:calc(var(--side) + var(--gap)*2);right:calc(var(--gap)*2 + 60px);max-width:none;bottom:auto;top:calc(var(--hdr) + var(--gap)*2);justify-content:center}
   
   #hud{display:none}
 }
-@media (min-width:821px) and (max-height:620px){
+@media (min-width:821px) and (max-height:620px) and (min-height:501px){
   #side{top:calc(var(--hdr) + var(--gap)*2);bottom:var(--gap)}
   .view{padding:12px}.bar{margin:-12px -12px 0;padding:12px 12px 8px}
   
 }
-@media (max-width:820px){
+@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
   .title{min-height:40px;padding:4px 12px}.ib{width:40px;height:40px}
   .view{padding:12px}.bar{margin:-12px -12px 0;padding:12px 12px 8px}
   .rpill.side{font-size:10.5px;padding:2px 7px}.rpill.side span:nth-child(4){display:none}
 }
-@media (min-width:821px) and (max-height:520px){
+@media (min-width:961px) and (max-height:520px){
   #mapctl{flex-direction:row;padding:5px;border-radius:999px}#mapctl .ib{width:36px;height:36px}
   #legend{right:calc(var(--gap)*2 + 176px);max-width:calc(100vw - var(--side) - 220px);font-size:11px;gap:8px;padding:5px 10px}
   #zones{top:auto;bottom:var(--gap);right:var(--gap);left:calc(var(--side) + var(--gap)*2)}.zt span{display:none}#zHint{display:none}
@@ -376,7 +376,7 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
   .inp textarea{max-height:72px}
   #engine{display:none!important}
 }
-@media (max-width:820px) and (orientation:landscape) and (max-height:500px){
+@media (max-width:960px) and (max-height:500px) and (orientation:landscape){
   #side{top:var(--gap);bottom:var(--gap);left:var(--gap);right:auto;width:min(46vw,380px);height:auto}
   #brand{left:calc(min(46vw,380px) + var(--gap)*2)}
   
@@ -393,9 +393,9 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 
 /* welcome card + input bar refinement */
 .empty{display:flex;flex-direction:column;align-items:center;padding:14px 6px}
-.orbwrap{position:relative;width:132px;height:132px;display:grid;place-items:center}
-.orbwrap::before{content:"";position:absolute;inset:-46px;border-radius:50%;background:radial-gradient(closest-side,rgba(34,225,255,.26),rgba(34,225,255,.10) 45%,rgba(16,80,64,.08) 70%,transparent 100%);filter:blur(6px);animation:halo 6.5s ease-in-out infinite;pointer-events:none}
-.orbwrap canvas{position:relative;width:120px;height:120px}
+.orbwrap{position:relative;width:200px;height:196px;margin:0 auto}
+.orbwrap canvas{position:absolute;left:50%;top:50%;width:240px;height:240px;margin:-120px 0 0 -120px;pointer-events:none}
+@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){.orbwrap{height:176px}.orbwrap canvas{width:200px;height:200px;margin:-98px 0 0 -100px}}
 @keyframes halo{0%,100%{transform:scale(.9);opacity:.6}50%{transform:scale(1.08);opacity:1}}
 .empty h3{font-size:21px;margin:14px 0 6px;letter-spacing:0}
 .empty .sub{margin:0 auto;max-width:330px;line-height:1.75;font-size:14px;color:rgba(232,245,240,.78)}
@@ -412,7 +412,7 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 .inp .mic svg{width:19px;height:19px}
 .inp .mic.rec{color:#ff9fb0;animation:pulse 1.2s infinite}
 .inp textarea::placeholder{color:rgba(232,245,240,.62)}
-@media (prefers-reduced-motion:reduce){.orbwrap::before{animation:none}.empty .sugg button{transition:none}}
+@media (prefers-reduced-motion:reduce){.empty .sugg button{transition:none}}
 
 /* report tables in the narrow chat panel: fixed proportional columns, wrapping, no clipping */
 #msgs .rep .t.pl,#msgs .rep .t.ir{table-layout:fixed;width:100%;font-size:13px}
@@ -586,6 +586,7 @@ body.light .pgX{color:#A8452C}
 #legend .sub{display:flex;flex-direction:column;gap:5px;padding-top:4px;border-top:1px solid var(--rim)}
 #zones{left:max(calc((100vw - var(--side) - var(--gap)*2) / 2),calc(var(--gap) + 220px + 24px + 190px));right:auto;bottom:calc(var(--gap) + 16px);transform:translateX(-50%);max-width:none;flex-wrap:nowrap;padding:6px;gap:4px;border-radius:999px}
 html[dir=ltr] #zones{left:min(calc(var(--side) + var(--gap)*2 + (100vw - var(--side) - var(--gap)*2) / 2),calc(100vw - var(--gap) - 220px - 24px - 190px))}
+.ib.lgb{display:none}
 .zt{height:40px;padding:0 14px;border-radius:999px;background:transparent;border:1px solid transparent;color:var(--mute);box-shadow:none;font-weight:600}
 .zt.on{background:var(--grad);color:#2B1E0E;border-color:transparent;box-shadow:0 4px 14px rgba(201,154,74,.45)}
 .zt.fin{background:var(--turq);color:#08241F}
@@ -603,7 +604,7 @@ html[dir=rtl] #drawer.open{transform:none}
 .av{background:var(--grad);color:#2B1E0E}
 #recent button.on{background:var(--active);border-color:var(--active-edge);box-shadow:none}
 
-@media (min-width:821px) and (max-width:1180px){
+@media (min-width:821px) and (max-width:1180px) and (min-height:501px){
   :root{--side:360px}
   #brand .sec{display:none}
   #hud{display:flex}
@@ -613,10 +614,10 @@ html[dir=rtl] #drawer.open{transform:none}
   #legend{bottom:calc(var(--gap) + 76px);width:200px}
   .gl .mx{grid-template-columns:repeat(2,1fr)}
 }
-@media (min-width:821px) and (max-width:1000px){#hud .wi:nth-child(3){display:none}}
+@media (min-width:821px) and (max-width:1000px) and (min-height:501px){#hud .wi:nth-child(3){display:none}}
 
 /* mobile: compact top bar, floating buttons, draggable bottom sheet */
-@media (max-width:820px){
+@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
   :root{--hdr:48px;--gap:10px;--sheet:46dvh}
   #brand{left:var(--gap);right:var(--gap);inset-inline-start:var(--gap);padding:0 6px;gap:8px;justify-content:space-between}
   #brand .mmenu{display:grid;width:38px;height:38px;order:0}
@@ -625,7 +626,7 @@ html[dir=rtl] #drawer.open{transform:none}
   #brand .nm::after{content:" · " attr(data-sec);color:var(--mute);font-weight:500}
   #brand .mtemp{display:inline;order:2;font:600 14px Inter,sans-serif;color:var(--gold)}
   #brand .lg{order:3;width:34px;height:34px}
-  #hud,#ctl,#legend{display:none!important}
+  #hud,#ctl{display:none!important}
   #mapctl{top:calc(var(--hdr) + var(--gap)*2);inset-inline-end:var(--gap);flex-direction:column;padding:5px;border-radius:999px}
   #mapctl #home,#mapctl #curBtn,#mapctl #fsBtn{display:none}
   #mapctl .ib{width:38px;height:38px}
@@ -654,27 +655,88 @@ html[dir=rtl] #drawer.open{transform:none}
   #actbar .ab-c svg{width:20px;height:20px}
   #actbar .ab-x{width:50px;height:50px;border-radius:50%}
 }
-@media (max-width:820px) and (orientation:landscape) and (max-height:500px){
+@media (max-width:960px) and (max-height:500px) and (orientation:landscape){
   #side{top:calc(var(--hdr) + var(--gap)*2);bottom:var(--gap);left:auto;right:auto;inset-inline-start:var(--gap);width:min(46vw,380px);height:auto;border-radius:24px}
   #side[data-s=full]{height:auto}
   .grab{display:none}
 }
+/* phones: touch targets of 44 px or more, safe areas, folded map key */
+@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
+  :root{--hdr:54px;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--top:calc(var(--hdr) + var(--gap)*2 + var(--st))}
+  html,body{overscroll-behavior:none}
+  #brand{top:calc(var(--gap) + var(--st));height:var(--hdr);left:calc(var(--gap) + var(--sl));right:calc(var(--gap) + var(--sr));width:auto;padding:0 5px}
+  #brand .mmenu,#brand .lg,#brand .mnet,#mNet{width:44px;height:44px;min-width:44px}
+  .ib,#mapctl .ib,#chat>.bar>.ib,.inbar .ib{width:44px;height:44px}
+  #mapctl{top:var(--top);gap:4px}#drawFab{top:var(--top)}
+  #mapctl .ib.lgb{display:grid}#mapctl .ib.lgb[aria-expanded=true]{background:var(--active);border-color:var(--active-edge);color:var(--gold)}
+  #zones{top:var(--top);padding:4px;gap:2px}.zt{height:44px;min-width:44px;padding:0 11px;justify-content:center}
+  #legend{display:none;z-index:14;top:var(--top);bottom:auto;inset-inline-end:calc(var(--gap)*2 + 56px);width:min(230px,calc(100vw - 152px));max-height:calc(100dvh - var(--top) - 220px);font-size:13px;gap:8px}
+  body.legopen #legend{display:flex}
+  #legend .all{height:44px;flex:none}
+  .pgX,.again,.a .chips .redl,.a .chips button,.gl .seg button{min-height:44px}
+  .pgX{min-width:88px}
+  .empty .sugg button{min-height:46px}
+  .inp{min-height:48px}.inp textarea{font-size:16px;min-height:44px;padding-top:11px;padding-bottom:9px;box-sizing:border-box}.inp .send,.inp .mic{width:44px;height:44px;flex:none}
+  .grab{height:26px;margin:-10px 0 0;position:relative;touch-action:none}.grab::before{content:"";position:absolute;inset:-4px -40px -14px;min-height:44px}
+  .grab i{width:48px}
+  #chat>.bar{touch-action:none}
+  #stages{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x;justify-content:flex-start;gap:6px;min-height:36px;padding:0 12px;font-size:12px;-webkit-overflow-scrolling:touch}
+  #stages::-webkit-scrollbar{display:none}#stages span{flex:none}#stages b{flex:1 0 auto;text-align:center;min-width:4px}
+  #stages span.now{padding:4px 10px;border-radius:999px;background:rgba(229,193,123,.16);box-shadow:inset 0 0 0 1px rgba(229,193,123,.45)}
+  #actbar{padding:8px 0 2px}#actbar .ab-ok{min-width:0}
+  #peekMore{display:none}
+  .glow-off{display:none}
+  .rpill.side::before{content:"";position:absolute;inset:-11px -4px}
+  .cpill,.rpill.side{font-size:11.5px;max-width:calc(100vw - 24px)}.rpill.side span:nth-child(2),.rpill.side span:nth-child(4){display:none}
+  #toast{bottom:auto;top:calc(var(--top) + 60px)}
+}
+/* portrait: one sheet, three stops (map, half, full) */
 @media (max-width:820px) and (min-height:501px){
-#side[data-s=peek].hasplan #chat>.bar,#side[data-s=peek].hasplan #stages{display:none}
-#side[data-s=peek].hasplan #msgs{padding-top:4px}
-#side[data-s=peek] .gl .recc{padding:9px 12px;margin-bottom:8px}#side[data-s=peek] .gl .recc .rt{font-size:15px}#side[data-s=peek] .gl .recc p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden}
-#side[data-s=peek] .gl .mx{margin-bottom:0}
-  #side[data-s=peek] #msgs>:not(:last-child){display:none}
-  #side[data-s=peek] .gl .mx .m:nth-child(n+4),#side[data-s=peek] .gl .seg,#side[data-s=peek] .gl .tabp,#side[data-s=peek] .a .chips,#side[data-s=peek] .a>.audit,#side[data-s=peek] .gnote{display:none!important}
-  #side[data-s=peek].hasplan .inbar{display:none}
-  #side[data-s=peek].hasplan .peek{display:block;flex:none;text-align:center;font-size:12px;color:var(--gold);padding:4px 0 0;text-decoration:none}
-  #side[data-s=peek] #actbar .ab-x{display:none}
-  #side[data-s=peek] #msgs>:not(:last-child){display:flex}
+  #side{--pk:150px;bottom:var(--kb,0px);padding-bottom:calc(10px + var(--sb));height:calc(var(--pk) + var(--sb));max-height:calc(100dvh - var(--top) - 6px - var(--kb,0px));transition:height .34s cubic-bezier(.22,.9,.24,1);will-change:height}
+  #side.hasplan{--pk:184px}body.running #side{--pk:232px}
+  #side[data-s=half]{height:clamp(330px,54dvh,480px)}
+  body.running #side[data-s=half]{height:calc(270px + var(--sb))}
+  #side[data-s=full],body.running #side[data-s=full]{height:calc(100dvh - var(--top) - 6px - var(--kb,0px))}
+  #side.drag{transition:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(58,44,24,.96)}
+  #side:not(.hasplan)[data-s=peek] #chat>.bar{display:none}
+  body:not(.running) #side:not(.hasplan)[data-s=peek] #msgs{display:none}
+  body:not(.running) #side:not(.hasplan)[data-s=peek] .inbar{margin-top:auto}
+  body.running #side:not([data-s=full]) #chat>.bar,body.running #side:not([data-s=full]) .inbar,body.running #side:not([data-s=full]) #actbar{display:none}
+  body.running #side:not([data-s=full]) #msgs>:not(:last-child){display:none}
+  body:not(.running) #side.hasplan:not([data-s=full]) #chat>.bar,body:not(.running) #side.hasplan:not([data-s=full]) #stages,body:not(.running) #side.hasplan:not([data-s=full]) .inbar,body:not(.running) #side.hasplan:not([data-s=full]) #msgs.haspm>:not(.plancard){display:none}
+  #side.hasplan:not([data-s=full]) #msgs{padding-top:4px}
+  #side.hasplan:not([data-s=full]) .gl .recc{padding:9px 12px;margin-bottom:8px;touch-action:none}
+  #side.hasplan:not([data-s=full]) .gl .recc .rt{font-size:15px}
+  #side.hasplan[data-s=peek] .gl .recc p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden}
+  #side.hasplan:not([data-s=full]) .gl .mx{margin-bottom:0}
+  #side.hasplan:not([data-s=full]) .gl .seg,#side.hasplan:not([data-s=full]) .gl .tabp,#side.hasplan:not([data-s=full]) .a .chips,#side.hasplan:not([data-s=full]) .a>.audit,#side.hasplan:not([data-s=full]) .gnote{display:none!important}
+  #side.hasplan[data-s=peek] .gl .mx,#side.hasplan[data-s=peek] #actbar .ab-x{display:none}
+  body:not(.running) #side.hasplan[data-s=half] .peek{display:grid;place-items:center;flex:none;min-height:44px;margin:-8px 0 -10px;font-size:12px;color:var(--gold);text-decoration:none}
+}
+/* landscape: the panel stands beside the map and can be hidden */
+@media (max-width:960px) and (max-height:500px) and (orientation:landscape){
+  :root{--se:max(var(--sl),var(--sr));--pw:min(44vw,380px)}
+  #side{top:calc(var(--gap) + var(--st));bottom:calc(var(--gap) + var(--sb));inset-inline-start:calc(var(--gap) + var(--se));width:var(--pw);height:auto;max-height:none;padding-top:10px;padding-bottom:10px}
+  #side[data-s]{height:auto}
+  #brand,html[dir] #brand{left:auto;right:auto;inset-inline-start:calc(var(--gap)*2 + var(--pw) + var(--se));inset-inline-end:calc(var(--gap) + var(--se))}
+  body.aihid #brand{inset-inline-start:calc(var(--gap) + var(--se))}
+  .grab,#menuBtn{display:none}#chat>.bar{gap:8px;margin-top:-10px;padding-top:8px;touch-action:auto}
+  #hideAI{display:inline-flex;position:static;order:-1;height:44px;min-width:44px;padding:0 12px;justify-content:center}
+  #drawFab{inset-inline-start:calc(var(--gap)*2 + var(--pw) + var(--se))}
+  #mapctl{inset-inline-end:calc(var(--gap) + var(--se))}
+  #zones,html[dir] #zones{left:auto;right:auto;inset-inline-start:calc(var(--gap)*3 + 48px + var(--pw) + var(--se));inset-inline-end:auto;max-width:200px}
+  #legend{max-height:calc(100dvh - var(--top) - 12px)}
+  body.aihid #drawFab{inset-inline-start:calc(var(--gap) + var(--se))}
+  body.aihid #zones,html[dir] body.aihid #zones{inset-inline-start:calc(var(--gap)*2 + 48px + var(--se));max-width:none}
+  #showAI{height:44px;padding:0 16px;top:auto;bottom:calc(var(--gap) + var(--sb));left:auto;right:auto;inset-inline-start:calc(var(--gap) + var(--se))}
+  body:not(.running) #side.hasplan #stages,#side.hasplan:not([data-s=full]) .inbar,#side.hasplan[data-s=full] #actbar,body.running #side .inbar,body.running #side #actbar{display:none}
+  #stages{margin-top:6px}
+  .empty .orbwrap{height:142px}.orbwrap canvas{width:160px;height:160px;margin:-80px 0 0 -80px}
 }
 @media (prefers-reduced-motion:reduce){#actbar .ab-ok::after{animation:none}}
 #side .m.nr .v .nr{font-size:14px;font-weight:600;color:rgba(240,228,205,.78);line-height:1.25}#side .m.nr{border-color:rgba(235,200,130,.14)}
 </style>
-<script src="i18n/i18n.js?v=26"></script>
+<script src="i18n/i18n.js?v=27"></script>
 </head>
 <body>
 <div id="map" role="application" aria-label="خريطة ليوا"></div>
@@ -686,7 +748,7 @@ html[dir=rtl] #drawer.open{transform:none}
 <aside id="side" class="glass" aria-label="مساعد رِمْث">
   <!-- 1) Text chat -->
   <section class="view" id="chat">
-    <div class="grab" id="grab"><i></i></div>
+    <div class="grab" id="grab" role="button" tabindex="0"><i></i></div>
     <div class="bar">
       <button type="button" class="aipill" id="hideAI" title="Hide AI panel" aria-label="Hide AI panel"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Hide</span></button>
       <button class="ib" id="menuBtn" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
@@ -724,6 +786,7 @@ html[dir=rtl] #drawer.open{transform:none}
   <button class="ib" id="zout" aria-label="تصغير"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
   <button class="ib" id="fsBtn" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button class="ib" id="home" aria-label="عرض المنطقة كاملة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button type="button" class="ib lgb" id="legBtn" aria-expanded="false" aria-controls="legend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg></button>
   <button class="ib" id="curBtn" aria-label="المواقع المزروعة حاليًا في المحاكاة" title="المواقع المزروعة حاليًا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="8" r="2"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="16" r="2"/><circle cx="18" cy="16" r="2"/></svg></button>
 </div>
 <div id="legend" class="glass"></div>
@@ -748,40 +811,140 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SP = { ghaf: { ar: 'الغاف', c: '#5FF2A6' }, samr: { ar: 'السمر', c: '#2AA8FF' }, rimth: { ar: 'الرمث', c: '#B98CFF' }, thumam: { ar: 'الثمام', c: '#E9F59A' }, arta: { ar: 'الأرطى', c: '#FF8A65' }, nakhl: { ar: 'النخيل', c: '#FFD166' }, sidr: { ar: 'السدر', c: '#F1F5F9' }, ward: { ar: 'الجهنمية', c: '#F472B6' }, dafla: { ar: 'الدفلة', c: '#F472B6' }, plumeria: { ar: 'الياسمين الهندي', c: '#F472B6' } };
 const FLOWER_KEYS = ['ward', 'dafla', 'plumeria'];
-const mobile = () => matchMedia('(max-width:820px)').matches;
+const mobile = () => matchMedia('(max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape)').matches, landscapePhone = () => matchMedia('(max-width:960px) and (max-height:500px) and (orientation:landscape)').matches;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
 
-/* -- Halo (from the AI Orb design, mint and cyan palette) -- */
-const PAL = ['#C99A4A', '#E5C17B', '#4FD1C5'];
-const ST = { idle: { amp: .03, spd: .35, glow: .75, rot: .15 }, listen: { amp: .06, spd: 1.1, glow: 1, rot: .4 }, think: { amp: .04, spd: .6, glow: .85, rot: 1.8 }, speak: { amp: .1, spd: 1.6, glow: 1.1, rot: .6 } };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-function hex(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; }
-function Orb(cv, opt = {}) {
-  const x = cv.getContext('2d'); let state = 'idle', cur = { ...ST.idle }, ph = 0, rt = 0, last = performance.now(), ev = 0, level = 0;
-  function size() { const d = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth || cv.width / 2; cv.width = cv.height = Math.max(1, Math.round(w * d)); }
-  if (!opt.fixed) new ResizeObserver(size).observe(cv); else size();
-  function blob(cx, cy, r, t, amp, seed) { x.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2, d = 1 + amp * (Math.sin(a * 3 + t * 1.3 + seed) * .5 + Math.sin(a * 5 - t * 1.7 + seed * 2) * .3 + Math.sin(a * 2 + t * .9 + seed * 3) * .2); const px = cx + Math.cos(a) * r * d, py = cy + Math.sin(a) * r * d; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); }
-  function voice(t) { return state == 'speak' ? Math.abs(Math.sin(t * 7) * Math.sin(t * 2.3 + 1) * .8 + Math.sin(t * 13) * .2) : state == 'listen' ? Math.max(level, .25 + .3 * Math.abs(Math.sin(t * 3.1) * Math.sin(t * 1.7))) : 0; }
-  function frame(now) {
-    const dt = Math.min((now - last) / 1000, .05); last = now; const tg = ST[state];
-    for (const k of ['amp', 'spd', 'glow', 'rot']) cur[k] += (tg[k] - cur[k]) * Math.min(1, dt * 3);
-    ev += (voice(now / 1000) - ev) * Math.min(1, dt * 12); if (!still) { ph += dt * cur.spd; rt += dt * cur.rot; }
-    const c = PAL, s = cv.width, m = s / 2, R = s * (opt.r || .3) * (1 + ev * .08 + (state == 'idle' ? Math.sin(ph * 2) * .02 : 0)), amp = cur.amp + ev * .05;
-    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, s, s);
-    let g = x.createRadialGradient(m, m, R * .6, m, m, R * 1.65); g.addColorStop(0, hex(c[0], .35 * cur.glow)); g.addColorStop(.5, hex(c[1], .12 * cur.glow)); g.addColorStop(1, hex(c[1], 0)); x.fillStyle = g; x.fillRect(0, 0, s, s);
-    x.globalCompositeOperation = 'lighter';
-    if (!opt.fixed) for (let k = 0; k < 3; k++) { x.lineWidth = s * .003; x.strokeStyle = hex(c[k], .3 - k * .07); blob(m, m, R * (1.12 + k * .08 + ev * .1), ph * (1 + k * .3), amp * (1.2 + k * .4), k * 2.1); x.stroke(); }
-    for (let k = 0; k < 3; k++) { const a = rt + k * 2.094, o = R * .28, bx = m + Math.cos(a) * o, by = m + Math.sin(a) * o; g = x.createRadialGradient(bx, by, 0, bx, by, R * 1.05); g.addColorStop(0, hex(c[k], .95)); g.addColorStop(1, hex(c[k], 0)); x.fillStyle = g; blob(m, m, R, ph + k, amp * .7, k * 1.7); x.fill(); }
-    x.globalCompositeOperation = 'source-over';
-    g = x.createRadialGradient(m - R * .35, m - R * .45, 0, m - R * .35, m - R * .45, R * .8); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; blob(m, m, R * .98, ph, amp * .5, 0); x.fill();
-    if (cur.rot > 1 && !opt.fixed) { x.fillStyle = '#fff'; for (let i = 0; i < 12; i++) { const a = rt * 1.5 + i * .5236, rr = R * 1.42; x.globalAlpha = (.25 + .75 * ((i / 12 + rt * .3) % 1)) * Math.min(1, cur.rot - 1) * .8; x.beginPath(); x.arc(m + Math.cos(a) * rr, m + Math.sin(a) * rr, s * .006, 0, 7); x.fill(); } x.globalAlpha = 1; }
-    if (!cv.isConnected) return;
-    if (cv.closest('[hidden]')) setTimeout(() => requestAnimationFrame(frame), 400); else requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-  return { set(s) { state = s; }, level(v) { level = v; } };
+/* ── Halo: ribbons of light with growing vines around a star. Green slowly pushes back the sand gold (18 s cycle) ── */
+function Halo(cv) {
+const x=cv.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2),W=cv.clientWidth||240,H=W,R=W*.335,cx=W/2,cy=H/2,K=.5,KV=.75; cv.width=cv.height=Math.round(W*dpr); x.setTransform(dpr,0,0,dpr,0,0);
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?2*t*t:1-((-2*t+2)**2)/2;
+
+// vines: points in units of R, d = when they start growing (0..1)
+const vines=[
+  {p:[[-.5,.78],[-.66,.42],[-.66,.05],[-.58,-.3],[-.4,-.6],[-.22,-.74]],d:0,w:1.6},
+  {p:[[-.65,.2],[-.55,.08],[-.47,-.05],[-.42,-.18]],d:.25,w:1.2},
+  {p:[[-.63,-.1],[-.5,-.22],[-.42,-.4]],d:.35,w:1.1},
+  {p:[[-.56,.5],[-.5,.36],[-.46,.22]],d:.2,w:1.1},
+  {p:[[.48,.76],[.64,.42],[.66,.05],[.58,-.28],[.42,-.55],[.3,-.68]],d:.05,w:1.6},
+  {p:[[.64,-.08],[.5,-.16],[.38,-.18],[.28,-.18]],d:.3,w:1.2},
+  {p:[[.6,-.22],[.52,-.36],[.48,-.48]],d:.4,w:1.1},
+  {p:[[.4,-.6],[.46,-.72],[.48,-.82]],d:.5,w:1},
+  {p:[[-.32,-.66],[-.18,-.72],[-.06,-.78]],d:.55,w:1}
+].map(v=>{let L=0;for(let i=1;i<v.p.length;i++)L+=Math.hypot(v.p[i][0]-v.p[i-1][0],v.p[i][1]-v.p[i-1][1]);return {...v,L}});
+const leaves=[
+  [-.66,.3,-2.3,.16,.3],[-.48,-.05,-1.2,.13,.45],[-.62,-.18,-2.6,.12,.5],[-.47,.22,-1.0,.12,.4],[-.5,-.48,-1.9,.12,.6],
+  [.65,.25,-.9,.16,.35],[.6,-.32,-.6,.13,.55],[.35,-.18,-2.9,.13,.55],[.62,.05,-.2,.12,.45]
+];
+const buds=[[-.42,-.18,.5],[-.42,-.4,.55],[.28,-.18,.6],[.48,-.82,.7],[.48,-.48,.65],[-.06,-.78,.75]];
+const sprout={stem:[[0,.64],[-.01,.48],[.03,.34]],tend:[[0,.5],[-.1,.45],[-.2,.43]]};
+const motes=Array.from({length:40},()=>({a:Math.random()*6.283,r:.55+Math.random()*.8,o:Math.random()*6.283,s:.5+Math.random()*1.4,v:.01+Math.random()*.03}));
+
+function curve(pts,ox=cx,oy=cy){
+  x.beginPath();x.moveTo(ox+pts[0][0]*R,oy+pts[0][1]*R);
+  for(let i=1;i<pts.length-1;i++){const m=[(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2];x.quadraticCurveTo(ox+pts[i][0]*R,oy+pts[i][1]*R,ox+m[0]*R,oy+m[1]*R)}
+  const l=pts[pts.length-1];x.lineTo(ox+l[0]*R,oy+l[1]*R);
+}
+function grow(pts,L,p){const len=L*R;x.setLineDash([len,len]);x.lineDashOffset=len*(1-p);curve(pts);x.stroke();x.setLineDash([])}
+function leaf(px,py,ang,sz,s,fill){
+  if(s<=0)return;const L=sz*R*s;
+  x.save();x.translate(cx+px*R,cy+py*R);x.rotate(ang);
+  x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(L*.5,-L*.48,L,0);x.quadraticCurveTo(L*.5,L*.48,0,0);
+  x.fillStyle=`rgba(120,230,140,${fill})`;x.fill();x.stroke();
+  x.beginPath();x.moveTo(0,0);x.lineTo(L*.8,0);x.globalAlpha*=.5;x.stroke();
+  x.restore();
 }
 
+let T=still?9:0,last=performance.now();
+function frame(now){
+  if(!cv.isConnected)return; if(!still)setTimeout(()=>requestAnimationFrame(frame),cv.offsetParent?20:400); if(!cv.offsetParent&&!still){last=now;return}   // idle while hidden; one still frame when reduced motion is asked for
+  const dt=Math.max(0,Math.min((now-last)/1000,.05));last=now;T+=dt;
+  const g=clamp((.5-.5*Math.cos(T*6.283/18))*1.45);
+  x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);
+  const gl=x.createRadialGradient(cx,cy,0,cx,cy,W/2);gl.addColorStop(0,'rgba(22,69,61,.55)');gl.addColorStop(.62,'rgba(60,160,120,.12)');gl.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gl;x.fillRect(0,0,W,H);
+
+  // ribbon colour: green/teal on top, sand gold at the bottom; gold recedes as green grows
+  const rg=x.createLinearGradient(cx+R*.7,cy-R*1.1,cx-R*.45,cy+R*1.1);
+  const gs=lerp(.3,.55,g);
+  rg.addColorStop(0,'#6fd6d0');rg.addColorStop(.3,'#7ee6a2');rg.addColorStop(gs,'#9fe08a');rg.addColorStop(gs+.15,'#d8b664');rg.addColorStop(1,'#c98f3e');
+
+  // ribbons
+  x.globalCompositeOperation='lighter';
+  const N=120;
+  for(let b=0;b<3;b++){
+    const dir=b%2?1:-1,ph=b*2.1;
+    const lineAt=j=>{const pts=[];for(let i=0;i<=N;i++){const a=i/N*6.283;
+      const r=1+b*.025+j*.007+.075*Math.sin(6*a+ph+j*.07+T*.45*dir)+.035*Math.sin(3*a-ph*.5+j*.04-T*.3)+.01*Math.sin(11*a+T);
+      pts.push([cx+Math.cos(a)*r*R,cy+Math.sin(a)*r*R*.98])}return pts};
+    const outer=lineAt(0),inner=lineAt(9);
+    x.beginPath();outer.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));
+    for(let i=inner.length-1;i>=0;i--)x.lineTo(inner[i][0],inner[i][1]);
+    x.globalAlpha=.07;x.fillStyle=rg;x.fill('evenodd');
+    for(let j=0;j<10;j++){
+      const pts=j===0?outer:j===9?inner:lineAt(j);
+      x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));
+      x.strokeStyle=rg;x.globalAlpha=j===0?.9:.32;x.lineWidth=(j===0?2:.9)*K;
+      if(j===0){x.shadowColor='rgba(120,240,170,.8)';x.shadowBlur=16*K*dpr}else x.shadowBlur=0;
+      x.stroke();
+    }
+  }
+  x.shadowBlur=0;x.globalAlpha=1;
+
+  // vines + leaves
+  x.globalCompositeOperation='source-over';
+  x.lineCap='round';x.strokeStyle='rgba(126,226,150,.85)';x.shadowColor='rgba(110,230,150,.7)';x.shadowBlur=8*K*dpr;
+  vines.forEach(v=>{const p=ease(clamp((g-v.d)/.45));if(p>0){x.lineWidth=v.w*KV;grow(v.p,v.L,p)}});
+  x.lineWidth=1.3*KV;
+  leaves.forEach(([px,py,a,s,d])=>leaf(px,py,a+Math.sin(T*1.3+px*5)*.06,s,ease(clamp((g-d)/.25)),.1));
+  buds.forEach(([px,py,d])=>{const s=clamp((g-d)/.2);if(s<=0)return;
+    x.fillStyle=`rgba(150,250,170,${.9*s})`;x.beginPath();x.arc(cx+px*R,cy+py*R,R*.018*s*(1+.2*Math.sin(T*3+px*9)),0,6.283);x.fill()});
+
+  // sprout below the star
+  const sp=ease(clamp(g/.5));
+  x.strokeStyle='rgba(130,230,150,.95)';x.lineWidth=2*KV;
+  if(sp>0){grow(sprout.stem,.32,sp);x.lineWidth=1.3*KV;grow(sprout.tend,.22,clamp((g-.2)/.3))}
+  x.lineWidth=1.6*KV;leaf(.03,.34,-.75+Math.sin(T*1.5)*.08,.2,ease(clamp((g-.15)/.3)),.45);
+  x.shadowBlur=0;
+
+  // AI sparkle star
+  const s=R*.2*(1+.06*Math.sin(T*2.2)),sx=cx,sy=cy-R*.05,k=.14;
+  x.save();x.translate(sx,sy);
+  x.globalCompositeOperation='lighter';
+  const halo=x.createRadialGradient(0,0,0,0,0,s*2.6);halo.addColorStop(0,'rgba(190,255,220,.35)');halo.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=halo;x.beginPath();x.arc(0,0,s*2.6,0,6.283);x.fill();
+  x.globalCompositeOperation='source-over';
+  x.beginPath();x.moveTo(0,-s);x.quadraticCurveTo(s*k,-s*k,s*1.05,0);x.quadraticCurveTo(s*k,s*k,0,s*1.1);x.quadraticCurveTo(-s*k,s*k,-s*1.05,0);x.quadraticCurveTo(-s*k,-s*k,0,-s);
+  const sg=x.createLinearGradient(-s,-s,s,s);sg.addColorStop(0,'#f2fff4');sg.addColorStop(.5,'#c9f2dc');sg.addColorStop(1,'#9fe0e6');
+  x.fillStyle=sg;x.shadowColor='rgba(200,255,225,.9)';x.shadowBlur=30*K*dpr;x.fill();
+  x.restore();x.shadowBlur=0;
+
+  // floating motes: gold below, green above
+  x.globalCompositeOperation='lighter';
+  motes.forEach(m=>{
+    m.a+=m.v*dt*1;
+    const px=cx+Math.cos(m.a)*m.r*R,py=cy+Math.sin(m.a)*m.r*R-((T*12*m.s)%40)*.3*K;
+    const tw=.35+.65*Math.abs(Math.sin(T*1.6*m.s+m.o));
+    const gold=Math.sin(m.a)>lerp(.1,.55,g);
+    x.fillStyle=gold?`rgba(240,200,120,${.7*tw})`:`rgba(140,250,180,${.7*tw})`;
+    x.beginPath();x.arc(px,py,m.s*1.3*KV,0,6.283);x.fill();
+  });
+  x.globalCompositeOperation='source-over';
+}
+requestAnimationFrame(frame);
+}
+
+/* ── Dots as map tiles: each tile is one canvas path per colour, so thousands of points pan and zoom smoothly ── */
+const DotTiles = L.GridLayer.extend({
+  initialize(groups, o) { this._g = groups; this._pz = {}; L.GridLayer.prototype.initialize.call(this, Object.assign({ updateWhenZooming: false, keepBuffer: 1, maxZoom: 22, interactive: false }, o)); },
+  _at(z) { return this._pz[z] || (this._pz[z] = this._g.map(g => g.pts.map(p => { const q = this._map.project([p[0], p[1]], z); return [q.x, q.y, p[2]]; }))); },
+  _retainParent() { return false; }, _retainChildren() { },   // transparent tiles: never leave the previous zoom level underneath
+  createTile(c) { const d = Math.min(devicePixelRatio || 1, 2), S = 256, e = document.createElement('canvas'), x = e.getContext('2d'); e.width = e.height = S * d; x.scale(d, d);
+    const ox = c.x * S, oy = c.y * S, u = 40075016.7 * Math.cos(23.1 * Math.PI / 180) / (S * 2 ** c.z);
+    this._at(c.z).forEach((P, k) => { const g = this._g[k], seen = new Set(); x.beginPath(); for (const p of P) { const r = Math.max(g.min, Math.min(g.max || 99, p[2] / u)), X = p[0] - ox, Y = p[1] - oy; if (X < -r - 2 || Y < -r - 2 || X > S + r + 2 || Y > S + r + 2) continue;
+        if (r === g.min) { const q = Math.floor(p[0] / (g.min * 1.2)) + ':' + Math.floor(p[1] / (g.min * 1.2)); if (seen.has(q)) continue; seen.add(q); } x.moveTo(X + r, Y); x.arc(X, Y, r, 0, 6.2832); }   // points that would share the same pixels are drawn once
+      if (g.line) { x.lineWidth = g.lw || 1.6; x.strokeStyle = g.line; x.stroke(); } x.fillStyle = g.fill; x.fill(); }); return e; } });
 
 /* -- Map: Liwa (Mzaira'a sector) only, within the model bounds -- */
 let G = null, sugLayer = null, rejLayer = null, curLayer = null, curOn = false, plan = null, LIVE = null;
@@ -789,7 +952,8 @@ const map = L.map('map', { zoomControl: false, attributionControl: true, minZoom
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 22, attribution: 'صور: Esri World Imagery' }).addTo(map);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 22, opacity: .7 }).addTo(map);
 const sideW = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side'));
-function pad() { const hid = document.body.classList.contains('aihid'); if (mobile()) { const sh = hid ? 90 : ($('#side').getBoundingClientRect().height || innerHeight * .46) + 24; return { paddingTopLeft: [16, 120], paddingBottomRight: [16, sh] }; }
+function pad() { const hid = document.body.classList.contains('aihid'); if (landscapePhone()) { const s = hid ? 70 : Math.min(innerWidth * .44, 380) + 70, r = document.documentElement.dir !== 'ltr'; return { paddingTopLeft: [r ? 60 : s, 80], paddingBottomRight: [r ? s : 60, 20] }; }
+  if (mobile()) return { paddingTopLeft: [24, 130], paddingBottomRight: [24, stopH($('#side').dataset.s) + 20] };
   const s = hid ? 60 : sideW() + 40, rtl = document.documentElement.dir !== 'ltr'; return rtl ? { paddingTopLeft: [80, 80], paddingBottomRight: [s, 90] } : { paddingTopLeft: [s, 80], paddingBottomRight: [80, 90] }; }
 const bounds = () => L.latLngBounds([G.lat1 - G.rows * G.dlat, G.lon0], [G.lat1, G.lon0 + G.cols * G.dlon]);
 function home() { if (G) map.flyToBounds(bounds(), Object.assign({ duration: .8 }, pad())); }
@@ -888,14 +1052,15 @@ function rowCard(r) {
   return `<b>الصف ${r.row} — ${esc(r.role_ar)}</b><span class="rc"><span>النوع</span><b>${esc((r.species_ar || []).join(' و') || '—')}</b><span>عدد الشتلات</span><b>${r.seedlings.toLocaleString('en')}</b><span>حسب النوع</span><b>${sp}</b><span>تباعد الشتلات</span><b>${(r.plant_spacing_m || []).join(' / ') || '—'} م</b><span>بين الصفوف</span><b>${r.row_spacing_m} م</b><span>بين القطع على الصف</span><b>${r.along_m} م</b><span>القطع</span><b>${r.plots} مزروعة${r.rejected ? ' · ' + r.rejected + ' مرفوضة' : ''}</b><span>الماء الجوفي</span><b>${r.gwd != null ? r.gwd + ' م · ' + r.gwec + ' dS/m' : '—'}</b><span>ماء يومي</span><b>${r.water_m3_day} م³</b><span>البقاء</span><b>${r.surv != null ? r.surv + '٪' : '—'}</b></span>`;
 }
 function showPlan(p, fly = true) {
-  if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); plan = p; actBar(); renderLegend(); if (p && p.markers) stages(4); else if (!p) stages(-1);
+  if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); plan = p; actBar(); renderLegend(); if (p && p.markers) stages(5); else if (!p) stages(-1);
   if (!p || !p.markers) return;
   sugLayer = L.layerGroup().addTo(map); rejLayer = L.layerGroup().addTo(map);
   if (p.place && p.zone && p.zone.parts) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } drawNet(sugLayer, p.zone, p.place); }
   else if (p.place && p.zone && p.zone.polygon) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } sugLayer.addLayer(L.polygon(p.zone.polygon, { color: '#4FD1C5', weight: 2.2, dashArray: '8 6', fillColor: '#4FD1C5', fillOpacity: .05, interactive: false }));
     const zb = L.latLngBounds(p.zone.polygon); sugLayer.addLayer(L.marker([zb.getNorth(), zb.getCenter().lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">${esc(p.place.name_ar)}</div>`, iconSize: [0, 0] }) })); }
-  const X = p.existing; if (X && X.overlay) { const ov = L.imageOverlay(X.overlay.png, X.overlay.bounds, { opacity: .85, interactive: false, className: 'canopy' }); sugLayer.addLayer(ov);
-    const b = X.overlay.bounds; sugLayer.addLayer(L.marker([b[1][0] - (b[1][0] - b[0][0]) * .04, (b[0][1] + b[1][1]) / 2], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">غطاء شجري قائم · ${X.canopy_ha.toLocaleString('en')} هكتار</div>`, iconSize: [0, 0] }) })); }
+  const small0 = mobile(), X = p.existing; if (X && X.overlay) { const ov = L.imageOverlay(X.overlay.png, X.overlay.bounds, { opacity: .85, interactive: false, className: 'canopy' }); sugLayer.addLayer(ov);
+    const b = X.overlay.bounds; sugLayer.addLayer(L.marker([b[1][0] - (b[1][0] - b[0][0]) * .04, (b[0][1] + b[1][1]) / 2], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="cpill">${small0 && X.trees ? (EN() ? `About ${X.trees.count_approx.toLocaleString('en')} existing trees` : `نحو ${X.trees.count_approx.toLocaleString('en')} شجرة قائمة`) : `غطاء شجري قائم · ${X.canopy_ha.toLocaleString('en')} هكتار${X.trees ? ` · نحو ${X.trees.count_approx.toLocaleString('en')} شجرة قائمة` : ''}`}</div>`, iconSize: [0, 0] }) })); }
+  if (X && X.trees && X.trees.points) { const tp = map.getPane('trees') || (map.createPane('trees'), map.getPane('trees')); tp.style.zIndex = 403; tp.style.pointerEvents = 'none'; sugLayer.addLayer(new DotTiles([{ pts: X.trees.points, fill: '#3DDC7A', line: 'rgba(8,40,22,.75)', min: 1.7, max: 7, lw: 1 }], { pane: 'trees' })); }   // one small green dot per existing tree
   if (p.infra) { const ip = map.getPane('infra') || (map.createPane('infra'), map.getPane('infra')); ip.style.zIndex = 405; const CI = L.canvas({ padding: .3, pane: 'infra' }), R = p.infra.rules || {};
     for (const b of p.infra.buildings || []) sugLayer.addLayer(L.polygon(b, { renderer: CI, pane: 'infra', color: '#C9D1D6', weight: 1, fillColor: '#8E9AA2', fillOpacity: .55 }).bindTooltip(`مباني ومنشآت · لا زراعة ضمن ${R.building_buffer_m} م (أمان الجذور والأساسات) · ظل رياح في المحرك`, { className: 'gt', sticky: true }));
     for (const r of p.infra.roads || []) { if (r.pts.length < 2) continue; sugLayer.addLayer(L.polyline(r.pts, { renderer: CI, pane: 'infra', color: r.protected ? '#FFB454' : '#DDE3E7', weight: r.protected ? 5 : 3, opacity: r.protected ? .9 : .6, lineCap: 'round' })
@@ -907,7 +1072,7 @@ function showPlan(p, fly = true) {
   // Each seedling is a dot coloured by its species at its computed coordinate (from the receipt), with no letters and no row lines
   const dotPane = map.getPane('dots') || (map.createPane('dots'), map.getPane('dots')), glowPane = map.getPane('glow') || (map.createPane('glow'), map.getPane('glow'));
   glowPane.style.zIndex = 440; dotPane.style.zIndex = 450; glowPane.style.filter = 'blur(3px)';
-  const CVD = L.canvas({ padding: .3, pane: 'dots' }), CVG = L.canvas({ padding: .3, pane: 'glow' }), allDots = [];
+  const CVD = L.canvas({ padding: .3, pane: 'dots' }), CVG = L.canvas({ padding: .3, pane: 'glow' }), allDots = [], small = mobile(), seeds = {};
   const mpp = () => 40075016.7 * Math.cos(map.getCenter().lat * Math.PI / 180) / (256 * 2 ** map.getZoom());   // Metres per pixel at the map latitude
   const pxR = rm => Math.max(2.5, rm / mpp());   // True ground radius, with a minimum of 2.5 px when zoomed out
   const DU = p.layout && /^cm/.test(p.layout.unit || '') ? 100 : 10;
@@ -918,7 +1083,7 @@ function showPlan(p, fly = true) {
     if (q) for (let k = 0; k < q.d.length; k += 2) pts.push([m.lat + q.d[k + 1] / DU / M, m.lon + q.d[k] / DU / kxm]);
     else { const n = Math.max(1, m.seedlings || 1), g = Math.ceil(Math.sqrt(n)), st = 50 / g; for (let k = 0; k < n; k++) pts.push([m.lat + (-25 + st / 2 + Math.floor(k / g) * st) / M, m.lon + (-25 + st / 2 + (k % g) * st) / kxm]); }
     const sp0 = q ? q.pitch_m : (m.spacing || 5), rm = Math.min(0.42 * sp0, 1.6), geo = q ? q.geometry : null, grpId = m.row ? (geo === 'rows' ? 'الصف ' : 'المجموعة ') + m.row : m.id;
-    for (const ll of pts) {
+    if (small) { const g = seeds[s.c] || (seeds[s.c] = []); for (const ll of pts) g.push([ll[0], ll[1], rm]); } else for (const ll of pts) {
       const h = L.circleMarker(ll, { renderer: CVG, radius: Math.max(pxR(rm), Math.min(pxR(rm) * 1.6, 0.49 * sp0 / mpp())), stroke: false, fillColor: s.c, fillOpacity: .42, interactive: false });
       const d = L.circleMarker(ll, { renderer: CVD, radius: pxR(rm), color: 'rgba(255,255,255,.92)', weight: .9, fillColor: s.c, fillOpacity: 1 });
       h._rm = d._rm = rm; h._sp = sp0; h._glow = true; allDots.push(h, d); grp.push(h, d); }
@@ -929,6 +1094,7 @@ function showPlan(p, fly = true) {
     if (byRow[m.row]) fg.bindPopup(rowCard(byRow[m.row]), { className: 'gp', maxWidth: 300 });
     sugLayer.addLayer(fg); plots[m.id] = { fg, ll: L.latLng(m.lat, m.lon) }; ms.push({ getLatLng: () => L.latLng(m.lat, m.lon), openTooltip: () => fg.openTooltip(L.latLng(m.lat, m.lon)) });
   });
+  if (small) { const sp = map.getPane('seeds') || (map.createPane('seeds'), map.getPane('seeds')); sp.style.zIndex = 445; sp.style.pointerEvents = 'none'; sugLayer.addLayer(new DotTiles(Object.entries(seeds).map(([c, pts]) => ({ pts, fill: c, line: 'rgba(255,255,255,.95)', min: 2.4 })), { pane: 'seeds' })); }
   const rescale = () => { const u = mpp(); for (const d of allDots) { const r = Math.max(2.5, d._rm / u); d.setRadius(d._glow ? Math.max(r, Math.min(r * 1.6, 0.49 * d._sp / u)) : r); } };   // The glow never exceeds half the spacing, so dots never touch
   if (map._dotZoom) map.off('zoomend', map._dotZoom); map._dotZoom = rescale; map.on('zoomend', rescale);
   // A small glass card next to each group (no line across the ground): group/row, species, count, spacing
@@ -945,7 +1111,9 @@ function showPlan(p, fly = true) {
     rowLines[r.row] = { getBounds: () => bb, openPopup: ll => fgs[0].openPopup(ll || bb.getCenter()), getCenter: () => bb.getCenter() };
   }
   // group labels never cover each other: after every zoom, a label that would overlap one already placed moves below it
-  const tidy = () => { const done = [], els = [...document.querySelectorAll('.rpill.side')]; els.forEach(e => e.parentElement.style.marginTop = '0px');   // the wrapper has no CSS transition, so it can be measured at once
+  const tidy = () => { if (mobile()) { const keep = ['#mapctl', '#drawFab'].map(s => $(s).getBoundingClientRect()), hold = [...document.querySelectorAll('.cpill,.rpill.side')]; hold.forEach(e => { e.parentElement.style.marginLeft = '0px'; });
+      for (const e of hold) { const r = e.getBoundingClientRect(); if (!r.width || r.right < 0 || r.left > innerWidth) continue; let lo = 8, hi = innerWidth - 8; for (const k of keep) if (r.top < k.bottom + 4 && r.bottom > k.top - 4) { if (k.left + k.width / 2 < innerWidth / 2) lo = Math.max(lo, k.right + 8); else hi = Math.min(hi, k.left - 8); } const dx = r.left < lo ? lo - r.left : r.right > hi ? hi - r.right : 0; if (dx) e.parentElement.style.marginLeft = dx + 'px'; } }
+    const done = [...document.querySelectorAll('.cpill')].map(e => e.getBoundingClientRect()).filter(r => r.width), els = [...document.querySelectorAll('.rpill.side')]; els.forEach(e => e.parentElement.style.marginTop = '0px');   // the wrapper has no CSS transition, so it can be measured at once
     for (const { e, r } of els.map(e => ({ e, r: e.getBoundingClientRect() })).sort((x, y) => x.r.top - y.r.top)) { let dy = 0; for (const q of done) if (r.left < q.right + 6 && r.right > q.left - 6 && r.top + dy < q.bottom + 4 && r.bottom + dy > q.top - 4) dy = q.bottom + 4 - r.top; if (dy) e.parentElement.style.marginTop = dy + 'px'; done.push({ left: r.left, right: r.right, top: r.top + dy, bottom: r.bottom + dy }); } };
   if (map._pillTidy) map.off('zoomend', map._pillTidy); map._pillTidy = () => requestAnimationFrame(tidy); map.on('zoomend', map._pillTidy); map._pillTidy();
   const pts = p.markers.map(m => [m.lat, m.lon]).concat((p.rejected || []).map(r => [r.lat, r.lon]), rows.flatMap(r => r.line));
@@ -1011,8 +1179,8 @@ function renderChat(scroll) {   // scroll: default = bottom of the chat, 'keep' 
   if (cur.msgs.some(m => m.prelim || (m.plan && m.plan.preliminary))) cur.msgs = cur.msgs.filter(m => !m.prelim && !(m.plan && m.plan.preliminary));   // Old sessions: no preliminary drafts
   $('#chatName').textContent = cur.name; const box = $('#msgs');
   if (!cur.msgs.length) {
-    box.innerHTML = `<div class="empty"><div class="orbwrap"><canvas id="emptyOrb" width="240" height="240"></canvas></div><h3>أهلاً، أنا رِمث</h3><p class="sub">ارسم منطقة داخل قطاع ليوا أو اذكر اسم شارع، وسأصمم لك خطة تشجير وتثبيت رمال مبنية على محاكاة فيزيائية دقيقة.</p><div class="stpill${G ? '' : ' wait'}"><i></i>${G ? 'قطاع ليوا (مزيرعة) • جاهز للمحاكاة' : 'قطاع ليوا (مزيرعة) • جارٍ التحضير'}</div><div class="sugg">${SUG.map(s => `<button>${s}</button>`).join('')}</div></div>`;
-    Orb($('#emptyOrb'), { fixed: true, r: .3 });
+    box.innerHTML = `<div class="empty"><div class="orbwrap"><canvas id="emptyOrb" aria-hidden="true"></canvas></div><h3>أهلاً، أنا رِمث</h3><p class="sub">ارسم منطقة داخل قطاع ليوا أو اذكر اسم شارع، وسأصمم لك خطة تشجير وتثبيت رمال مبنية على محاكاة فيزيائية دقيقة.</p><div class="stpill${G ? '' : ' wait'}"><i></i>${G ? 'قطاع ليوا (مزيرعة) • جاهز للمحاكاة' : 'قطاع ليوا (مزيرعة) • جارٍ التحضير'}</div><div class="sugg">${SUG.map(s => `<button>${s}</button>`).join('')}</div></div>`;
+    Halo($('#emptyOrb'));
     box.querySelector('.sugg').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.dataset.ar || b.textContent); };
   } else box.innerHTML = cur.msgs.map((m, i) => m.role === 'user' ? `<div class="u">${esc(m.content)}</div>` : m.err ? `<div class="a"><div class="errc${m.status === 'cancelled' ? ' off' : ''}">${m.status === 'cancelled' ? '' : '<b>لا توجد نتيجة</b>'}${esc(m.content)}${m.status === 'cancelled' ? '' : `<small>${esc(m.status || '')}</small>`}${m.again && i === cur.msgs.length - 1 && !RUN ? `<button type="button" class="again" data-i="${i}">${EN() ? 'Try again' : 'إعادة المحاولة'}</button>` : ''}</div></div>` :
     `<div class="a">${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show${m.plan.approved ? ' ok' : ''}" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg><span>${m.plan.markers.length} شجرة على الخريطة</span>${m.plan.approved ? '<span class="okt">معتمدة</span>' : ''}</button>${m.plan.approved ? `<button type="button" class="redl" data-i="${i}" title="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}" aria-label="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Excel</span></button>` : ''}</div>` : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}</div>`).join('');   // chat replies carry no receipt card: receipts belong to spatial plans only
@@ -1078,7 +1246,8 @@ function studyHTML(p) {
   const winOf = k => { const w = wins.find(x => x.species_ar === (SP[k] || {}).ar || x.species_ar === spAr(k) || x.species === k); if (!w) return '—'; if (w.deferred) return 'يؤجَّل إلى ' + dt(w.start, 1);
     const ex = [...new Set([...(w.hold_days || []), ...gust.filter(d => d >= w.start && d <= w.end)])].sort(); return (w.start === w.end ? dt(w.start, 1) : dt(w.start) + ' إلى ' + dt(w.end, 1)) + (ex.length ? `<small>عدا أيام الهبّات: ${ex.map(x => dt(x)).join('، ')}</small>` : ''); };
   const spc = a => !a.length ? '—' : Math.min(...a) === Math.max(...a) ? num(Math.min(...a)) + ' م' : '<span style="white-space:nowrap">' + num(Math.min(...a)) + '–' + num(Math.max(...a)) + ' م</span>';
-  const s1 = `<b>الزراعة والتوزيع</b><div class="tw"><table class="t pl"><colgroup><col style="width:20%"><col style="width:20%"><col style="width:24%"><col style="width:36%"></colgroup><thead><tr><th>النوع</th><th>العدد</th><th>التباعد</th><th>موعد الغرس</th></tr></thead><tbody>${spOrder.map(k => `<tr><td>${esc(spAr(k))}${ORN.has(k) ? '<small>واجهة الطريق</small>' : AES ? '<small>خلف الحد الزهري</small>' : ''}</td><td class="nm">${num(by[k].n)}</td><td>${spc(by[k].sp)}</td><td>${winOf(k)}</td></tr>`).join('')}</tbody><tfoot><tr><td>المجموع</td><td class="nm">${num(E.seedlings)}</td><td colspan="2"></td></tr></tfoot></table></div>`;
+  const XT = p.existing && p.existing.trees;
+  const s1 = `<b>الزراعة والتوزيع</b><div class="tw"><table class="t pl"><colgroup><col style="width:20%"><col style="width:20%"><col style="width:24%"><col style="width:36%"></colgroup><thead><tr><th>النوع</th><th>العدد</th><th>التباعد</th><th>موعد الغرس</th></tr></thead><tbody>${spOrder.map(k => `<tr><td>${esc(spAr(k))}${ORN.has(k) ? '<small>واجهة الطريق</small>' : AES ? '<small>خلف الحد الزهري</small>' : ''}</td><td class="nm">${num(by[k].n)}</td><td>${spc(by[k].sp)}</td><td>${winOf(k)}</td></tr>`).join('')}</tbody><tfoot><tr><td>المجموع</td><td class="nm">${num(E.seedlings)}</td><td colspan="2"></td></tr>${XT ? `<tr><td colspan="2">أشجار قائمة (عدد تقريبي)</td><td class="nm" colspan="2">نحو ${num(XT.count_approx)}</td></tr><tr><td colspan="2">شتلات وفّرتها الأشجار القائمة</td><td class="nm" colspan="2">نحو ${num(XT.seedlings_saved_approx)}</td></tr>` : ''}</tfoot></table></div>`;
   const anyPass = GP && GP.options ? GP.options.some(o => o.passes) : true, chO = GP && GP.options ? GP.options.find(o => o.prep === GP.chosen) : null;
   const why2 = !GP || GP.chosen === 'not_applicable' ? (AES ? 'المنطقة مستقرة والرمل غير نشط، فلا حاجة لمصدات أو رش' : '')
     : !anyPass ? `لم يبلغ أي خيار كل الأهداف، وهذا الخيار أعطى أفضل نتيجة بينها${chO ? ` (بقاء ${num(chO.survival_pct)}٪)` : ''}؛ التفاصيل في «تفاصيل إضافية»`
@@ -1193,15 +1362,15 @@ function progressCard(kind) {
     const cap = en ? `${el_s.toFixed(1)}s` : `${el_s.toFixed(1)} ث`;   // seconds counter only, no time estimate
     if (cap !== lastCap) { lastCap = cap; const n = q('.eta'); if (n) n.textContent = cap; }
   };
-  if (sim) stages(0); const timer = setInterval(tick, 100), frame = () => { tick(); raf = requestAnimationFrame(frame); }; raf = requestAnimationFrame(frame); tick();
+  const runUI = on => { document.body.classList.toggle('running', on); if (on && mobile() && $('#side').dataset.s === 'peek') sheet('half'); }; if (sim) { runUI(true); stages(0); } const timer = setInterval(tick, 100), frame = () => { tick(); raf = requestAnimationFrame(frame); }; raf = requestAnimationFrame(frame); tick();
   return {
-    update(j) { if (!sim) { sim = true; if (el) el.innerHTML = progHTML(); stages(0); } job = j; let s = j.status === 'queued' ? 'q' : j.progress ? j.progress.stage : 0; if (s !== 'q' && st !== 'q' && +s < +st) s = st;   // stages only move forward
-      if (s !== st) { st = s; stT = performance.now(); } stages(st === 'q' || +st === 0 ? 0 : +st <= 3 ? 1 : 2);
+    update(j) { if (!sim) { sim = true; if (el) el.innerHTML = progHTML(); runUI(true); stages(0); } job = j; let s = j.status === 'queued' ? 'q' : j.progress ? j.progress.stage : 0; if (s !== 'q' && st !== 'q' && +s < +st) s = st;   // stages only move forward
+      if (s !== st) { st = s; stT = performance.now(); } stages(st === 'q' ? 0 : +st === 0 ? (j.progress && j.progress.phase === 'cover' ? 1 : 0) : +st <= 3 ? 2 : 3);
       if (j.status === 'queued') { setTxt('.pgT', 'في الطابور'); setTxt('.pgS', `ترتيبك ${j.position} — تعمل وظيفة واحدة في كل مرة`); setTxt('.pgR', ''); return; }
       const p = j.progress; if (!p) { setTxt('.pgT', 'بدأ التشغيل في الـ Sandbox'); setTxt('.pgS', 'تحميل نسخة الشبكة والمحرك…'); return; }
-      setTxt('.pgT', `المرحلة ${p.stage} من 6: ${STAGE_AR[p.stage] || ''}`); setTxt('.pgS', netLine() || p.label || '');
+      setTxt('.pgT', p.phase === 'cover' ? (en ? 'Existing cover' : 'الغطاء القائم') : `المرحلة ${p.stage} من 6: ${STAGE_AR[p.stage] || ''}`); setTxt('.pgS', netLine() || p.label || '');
       setTxt('.pgR', p.total > 1 ? `${p.done.toLocaleString('en')} / ${p.total.toLocaleString('en')} ${en ? 'runs' : 'تشغيل'}` : ''); },
-    async finish(ok) { finished = !!ok; if (sim) stages(ok ? 3 : -1); tick(); if (ok) await new Promise(r => setTimeout(r, 260)); clearInterval(timer); cancelAnimationFrame(raf); }
+    async finish(ok) { finished = !!ok; runUI(false); if (ok && sim && mobile()) sheet('half'); if (sim) stages(ok ? 4 : -1); tick(); if (ok) await new Promise(r => setTimeout(r, 260)); clearInterval(timer); cancelAnimationFrame(raf); }
   };
 }
 // The session title is generated without waiting (does not delay the simulation) and updates the title bar and the drawer together
@@ -1358,8 +1527,8 @@ $('#dictBtn').onclick = () => {
 };
 
 /* ── Desert Liquid Glass shell: top capsules, stage strip, map key, mobile sheet ── */
-function stages(k) { const el = $('#stages'); if (!el) return; const L = EN() ? ['Check', 'Simulate', 'Verify', 'Result'] : ['فحص', 'محاكاة', 'تحقق', 'النتيجة'];
-  el.innerHTML = L.map((l, i) => `<span class="${k === 4 || k > i ? 'done' : k === i ? 'now' : ''}"><i></i>${l}</span>`).join('<b>•</b>'); }
+function stages(k) { const el = $('#stages'); if (!el) return; const L = EN() ? ['Check', 'Existing cover', 'Simulate', 'Verify', 'Result'] : ['فحص', 'الغطاء القائم', 'محاكاة', 'تحقق', 'النتيجة'];
+  el.innerHTML = L.map((l, i) => `<span class="${k === 5 || k > i ? 'done' : k === i ? 'now' : ''}"><i></i>${l}</span>`).join('<b>•</b>'); const n = el.querySelector('.now'); if (n && el.scrollWidth > el.clientWidth) { const a = n.getBoundingClientRect(), q = el.getBoundingClientRect(); el.scrollBy({ left: (a.left + a.right - q.left - q.right) / 2, behavior: 'smooth' }); } }   // keep the active step in view
 function wxCap(d) { const en = EN(), i = Math.round((((d.dir_deg || 0) % 360) + 360) % 360 / 45) % 8,
     C = en ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] : ['الشمال', 'الشمال الشرقي', 'الشرق', 'الجنوب الشرقي', 'الجنوب', 'الجنوب الغربي', 'الغرب', 'الشمال الغربي'], ic = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${p}`;
   $('#hWx').innerHTML = `<span class="wi">${ic('><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg>')}<b class="n">${Math.round(d.tmax)}°</b></span>`
@@ -1376,33 +1545,50 @@ function renderLegend() { const el = $('#legend'); if (!el) return; const en = E
     + (LEG_ALL ? `<div class="sub">${Object.keys(SP).filter(k => !FLOWER_KEYS.includes(k) || k === fk).map(k => it('sw', SP[k].c, nm(k))).join('')}</div>` : '')
     + `<button type="button" class="all">${LEG_ALL ? (en ? 'Hide species' : 'إخفاء الأنواع') : (en ? 'All species' : 'كل الأنواع')}</button>`; }
 $('#legend').addEventListener('click', e => { if (e.target.closest('.all')) { LEG_ALL = !LEG_ALL; renderLegend(); } });
-function peekTop() { const sd = $('#side'); if (mobile() && sd.dataset.s === 'peek' && sd.classList.contains('hasplan')) $('#msgs').scrollTop = 0; }   // collapsed sheet: the plan summary opens at its top
-function sheet(s) { const sd = $('#side'); sd.dataset.s = s; peekTop(); setTimeout(() => map.invalidateSize(), 340); }
-{ const g = $('#grab'), sd = $('#side'); let y0 = null, h0 = 0, moved = 0;
-  g.addEventListener('pointerdown', e => { y0 = e.clientY; h0 = sd.getBoundingClientRect().height; moved = 0; sd.classList.add('drag'); g.setPointerCapture(e.pointerId); });
-  g.addEventListener('pointermove', e => { if (y0 == null) return; moved = y0 - e.clientY; sd.style.height = Math.max(120, Math.min(innerHeight - 70, h0 + moved)) + 'px'; });
-  const end = () => { if (y0 == null) return; y0 = null; sd.classList.remove('drag'); sd.style.height = ''; sheet(Math.abs(moved) < 8 ? (sd.dataset.s === 'full' ? 'peek' : 'full') : moved > 0 ? 'full' : 'peek'); };
-  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end); }
+function peekTop() { const sd = $('#side'), ms = $('#msgs'); let pm = [...ms.querySelectorAll('.gl')].pop(); while (pm && pm.parentElement !== ms) pm = pm.parentElement; [...ms.children].forEach(e => e.classList.toggle('plancard', e === pm)); ms.classList.toggle('haspm', !!pm);   // the plan card is what the lower stops show
+  if (mobile() && sd.dataset.s !== 'full' && sd.classList.contains('hasplan')) ms.scrollTop = 0; }
+function sheet(s) { const sd = $('#side'), was = sd.dataset.s; sd.dataset.s = s; $('#grab').setAttribute('aria-expanded', s === 'full'); if (s === 'full' && was !== 'full') legend(false); if (was !== s) peekTop(); }
+const STOPS = ['peek', 'half', 'full'];
+function stopH(s) { const sd = $('#side'), o = sd.dataset.s, h = sd.style.height, tr = sd.style.transition; sd.style.transition = 'none'; sd.style.height = ''; sd.dataset.s = s; const v = sd.offsetHeight; sd.dataset.s = o; sd.style.height = h; void sd.offsetHeight; sd.style.transition = tr; return v; }
+function legend(on) { document.body.classList.toggle('legopen', on); $('#legBtn').setAttribute('aria-expanded', on); }
+$('#legBtn').onclick = () => legend(!document.body.classList.contains('legopen')); map.on('click', () => legend(false));
+{ // the sheet follows the finger from its handle, header or recommendation, then settles on the nearest stop (a flick goes to the next one)
+  const sd = $('#side'), next = (s, d) => STOPS[Math.max(0, Math.min(2, STOPS.indexOf(s) + d))]; let D = null, eat = false;
+  const canDrag = e => mobile() && !landscapePhone() && (e.target.closest('.grab,#chat>.bar,#stages') || (sd.dataset.s !== 'full' && e.target.closest('.gl .recc')));
+  sd.addEventListener('pointerdown', e => { eat = false; if (e.button || !canDrag(e)) return; D = { id: e.pointerId, y: e.clientY, h: sd.getBoundingClientRect().height, on: false, s: sd.dataset.s, ly: e.clientY, lt: e.timeStamp, v: 0 }; });
+  sd.addEventListener('pointermove', e => { if (!D || e.pointerId !== D.id) return; const d = D.y - e.clientY;
+    if (!D.on) { if (Math.abs(d) < 7) return; D.on = true; D.H = STOPS.map(stopH); sd.classList.add('drag'); try { sd.setPointerCapture(D.id); } catch { } }
+    const dt = e.timeStamp - D.lt; if (dt > 0) D.v = .6 * D.v + .4 * (D.ly - e.clientY) / dt; D.ly = e.clientY; D.lt = e.timeStamp;
+    const h = Math.max(D.H[0] - 20, Math.min(D.H[2], D.h + d)); sd.style.height = h + 'px'; const near = h > (D.H[1] + D.H[2]) / 2 ? 'full' : h > (D.H[0] + D.H[1]) / 2 ? 'half' : 'peek'; if (near !== sd.dataset.s) { sd.dataset.s = near; peekTop(); } });
+  const end = e => { if (!D || e.pointerId !== D.id) return; const q = D; D = null; if (!q.on) return; eat = true; setTimeout(() => { eat = false; }, 60); const fl = e.type === 'pointerup' && e.timeStamp - q.lt < 140 && Math.abs(q.v) > .45, h = sd.getBoundingClientRect().height;
+    const go = h - q.h, to = sd.dataset.s !== q.s ? sd.dataset.s : fl ? next(q.s, q.v > 0 ? 1 : -1) : Math.abs(go) > 56 ? next(q.s, go > 0 ? 1 : -1) : q.s;   // a clear pull always moves one stop
+    sd.classList.remove('drag'); void sd.offsetHeight; sd.style.height = ''; sheet(to); };
+  sd.addEventListener('pointerup', end); sd.addEventListener('pointercancel', end); sd.addEventListener('click', e => { if (eat) { e.stopPropagation(); e.preventDefault(); eat = false; } }, true);
+  const g = $('#grab'), tap = () => sheet(sd.dataset.s === 'half' ? 'full' : 'half'); g.addEventListener('click', tap); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); sheet(next(sd.dataset.s, e.key === 'ArrowUp' ? 1 : -1)); } });
+  // on-screen keyboard: lift the sheet above it
+  const vv = window.visualViewport; if (vv) { const kb = () => { const k = innerHeight - vv.height - vv.offsetTop; document.documentElement.style.setProperty('--kb', mobile() && vv.scale < 1.05 && k > 120 ? Math.round(k) + 'px' : '0px'); }; vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
+  $('#q').addEventListener('focus', () => { if (mobile() && sd.dataset.s !== 'full') sheet('full'); });
+  $('#q').addEventListener('blur', () => setTimeout(() => { if (landscapePhone() && !$('#q').value && sd.dataset.s === 'full' && document.activeElement !== $('#q')) sheet('half'); }, 250)); }   // sideways, the plan buttons come back when typing ends
 $('#peekMore').onclick = e => { e.preventDefault(); sheet('full'); };
 $('#abChat').onclick = () => { sheet('full'); setTimeout(() => $('#q').focus(), 350); };
-$('#drawFab').onclick = () => { const o = !document.body.classList.contains('zopen'); document.body.classList.toggle('zopen', o); if (!o && tool) setTool(null); if (o) sheet('peek'); };
+$('#drawFab').onclick = () => { const o = !document.body.classList.contains('zopen'); document.body.classList.toggle('zopen', o); if (!o && tool) setTool(null); if (o) { sheet('peek'); legend(false); } };
 $('#fsBtn').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); };
 $('#acct').onclick = $('#mMenu').onclick = () => drawer(true);
 $('#bLogo').onclick = () => { if (window.rimthTour) window.rimthTour(); };
 { const en = EN(), lab = (e, s) => { if (e) { e.title = s; e.setAttribute('aria-label', s); } };
   $('#bName').textContent = en ? 'Rimth' : 'رمث'; $('#bSec').textContent = en ? "Liwa · Mzaira'a" : 'ليوا · المزيرعة'; $('#bName').dataset.sec = $('#bSec').textContent;
-  lab($('#acct'), en ? 'Account and chats' : 'الحساب والمحادثات'); lab($('#bLogo'), en ? 'How it works' : 'كيف يعمل؟'); lab($('#mMenu'), en ? 'Menu' : 'القائمة'); lab($('#fsBtn'), en ? 'Full screen' : 'ملء الشاشة'); lab($('#drawFab'), en ? 'Drawing tools' : 'أدوات الرسم');
+  lab($('#acct'), en ? 'Account and chats' : 'الحساب والمحادثات'); lab($('#bLogo'), en ? 'How it works' : 'كيف يعمل؟'); lab($('#mMenu'), en ? 'Menu' : 'القائمة'); lab($('#fsBtn'), en ? 'Full screen' : 'ملء الشاشة'); lab($('#drawFab'), en ? 'Drawing tools' : 'أدوات الرسم'); lab($('#legBtn'), en ? 'Map key' : 'مفتاح الخريطة'); lab($('#grab'), en ? 'Resize the panel' : 'تغيير ارتفاع اللوحة');
   $('#q').placeholder = en ? 'Ask about the plan or request a change...' : 'اسأل عن الخطة أو اطلب تعديلاً...';
   $('#peekMore').textContent = en ? 'Swipe up for details' : 'اسحب للأعلى للتفاصيل';
   const ZL = { polygon: ['مضلع حر', 'Free polygon'], circle: ['دائرة', 'Circle'], square: ['مربعة', 'Square'], hex: ['سداسية', 'Hexagon'] };
   document.querySelectorAll('#zones [data-t]').forEach(b => { const z = ZL[b.dataset.t]; if (!z) return; b.querySelector('span').textContent = z[en ? 1 : 0]; lab(b, z[en ? 1 : 0]); }); }
 document.addEventListener('DOMContentLoaded', () => { const lb = document.querySelector('#chat .bar .langb'), c = $('#ctl'); if (lb && c) c.insertBefore(lb, $('#acct')); });
-stages(-1); renderLegend(); sheet('peek');
+stages(-1); renderLegend(); sheet('half');
 newChat(); clearInterrupted(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
-<script src="export/plan-export.js?v=14"></script>
-<script src="tour/tour.js?v=11"></script>
-<script src="neural/neural-panel.js?v=2" defer></script>
+<script src="export/plan-export.js?v=15"></script>
+<script src="tour/tour.js?v=12"></script>
+<script src="neural/neural-panel.js?v=3" defer></script>
 </body>
 </html>

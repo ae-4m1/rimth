@@ -5,7 +5,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { Worker } = require('worker_threads');
-const OSM = require('./osm.js'), PLACES = require('./places.js');   // The same road and building layer the engine uses, for independent point verification
+const TREES = require('./trees'), OSM = require('./osm.js'), PLACES = require('./places.js');   // The same road and building layer the engine uses, for independent point verification
 const inRingLL = (la, lo, R) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [yi, xi] = R[i], [yj, xj] = R[j]; if ((yi > la) !== (yj > la) && lo < (xj - xi) * (la - yi) / (yj - yi) + xi) c = !c; } return c; };
 
 const PORT = +process.env.PORT || 8399, HOST = '127.0.0.1';
@@ -54,7 +54,7 @@ const addNum = (s, n) => { if (!Number.isFinite(n)) return; s.add(n); s.add(Math
 function allowedSet(texts, rc) { const s = new Set([0, 1, 2, 3, 4, 5]); for (const t of texts) for (const n of nums(t)) addNum(s, n); if (rc) receiptNums(rc, s); return s; }
 // Every number stored in the receipt (rows, irrigation peak/average/profile and drip cadence, windbreak and fence lengths,
 // road protection, ground preparation, totals) is allowed in narration; bulky geometry arrays are skipped
-function receiptNums(rc, s) { const skip = new Set(['seedling_layout', 'tree_placements', 'rejected', 'line', 'pts', 'polygon', 'bounds', 'checksum', 'canopy_png']);
+function receiptNums(rc, s) { const skip = new Set(['points', 'seedling_layout', 'tree_placements', 'rejected', 'line', 'pts', 'polygon', 'bounds', 'checksum', 'canopy_png']);
   const walk = (v, d) => { if (d > 8 || v == null) return; if (typeof v === 'number') return addNum(s, v); if (Array.isArray(v)) { for (const x of v) walk(x, d + 1); return; } if (typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!skip.has(k)) walk(x, d + 1); };
   walk(rc, 0); for (const t of rc.tree_placements || []) { addNum(s, t.seedlings); addNum(s, t.survival_pct); } return s; }
 const unverified = (text, allow) => nums(text).filter(n => !allow.has(n) && !allow.has(Math.round(n * 10) / 10) && !allow.has(Math.round(n * 100) / 100));
@@ -152,7 +152,7 @@ function facts(rc) {
   }
   if (rc.winner) add('info', `التركيبة الفائزة من ${rc.species_combinations_evaluated} تركيبة: ${rc.winner.name}`);
   for (const x of (rc.runner_ups || [])) add('info', `بديل متأهل: ${x.name} — لياقة ${x.stage3.fitness} مقابل ${rc.winner.stage3.fitness} للفائزة، بقاء ${x.stage3.survival_pct}٪ مقابل ${rc.winner.stage3.survival_pct}٪`);
-  if (rc.existing_canopy) { const X = rc.existing_canopy; add('info', `غطاء شجري قائم في المنطقة ${X.canopy_ha} هكتار (${X.zone_share_pct}٪) نحو ${X.est_trees} شجرة تقديرًا؛ استُبعدت ${X.plots_excluded} نقطة؛ ${X.sheltered_plots} قطعة محمية بمتوسط ${X.mean_ext_shelter_pct}٪؛ ${X.gw_reduced_plots} قطعة خُفض ماؤها الجوفي بمتوسط ${X.mean_gw_reduction_pct}٪`); }
+  if (rc.existing_canopy) { const X = rc.existing_canopy; add('info', `غطاء شجري قائم في المنطقة ${X.canopy_ha} هكتار (${X.zone_share_pct}٪)${X.trees ? '' : ` نحو ${X.est_trees} شجرة تقديرًا`}؛ استُبعدت ${X.plots_excluded} نقطة؛ ${X.sheltered_plots} قطعة محمية بمتوسط ${X.mean_ext_shelter_pct}٪؛ ${X.gw_reduced_plots} قطعة خُفض ماؤها الجوفي بمتوسط ${X.mean_gw_reduction_pct}٪`); }
   for (const x of (rc.leaderboard || []).slice(0, 5)) add('info', `ترتيب ${x.rank} في ${x.source === 'engine_stage3' ? 'مواجهة المتأهلين بالمحرك' : 'التنقيح'}: ${x.name} — لياقة ${x.fitness}، بقاء ${x.survival_pct}٪، ماء ${x.water_m3_per_site} م³ لكل موقع`);
   add('info', `اختُبرت الخطة الفائزة في ${rc.winner_scenarios} سيناريو، وإجمالي التشغيلات ${rc.scenarios_tested}`);
   const ph = {}; for (const t of rc.tree_placements) ph[t.phase] = (ph[t.phase] || 0) + 1; for (const [k, v] of Object.entries(ph)) add('info', `${k}: ${v} موقعًا`);
@@ -204,6 +204,8 @@ function decide(rc) {
   const justification = code === 'no' ? `${reasons[0]} عبر ${rc.winner_scenarios} سيناريو على محرك ليوا الدقيق. لا تحقق أي تركيبة من ${rc.species_combinations_evaluated} عتبة البقاء اللازمة هنا.`
     : `البقاء المتوقع ${rc.survival_pct}٪ عبر ${rc.winner_scenarios} سيناريو، واحتياج الماء ${t.water_m3_day} م³ يوميًا. ${code === 'yes' ? 'لا توجد شروط مانعة في الإيصال.' : 'الشروط: ' + cond.join('؛ ') + '.'}`;
   const mix = [...new Set(rc.tree_placements.map(p => p.species_ar))], X = rc.existing_canopy, canopy_notes = [];
+  if (X && X.trees) { const K = X.trees; canopy_notes.push(`نحو ${K.count_approx.toLocaleString('en')} شجرة قائمة مرصودة من صورة القمر الصناعي`, 'العدد تقريبي: في مراجعة بالعين لعينة من تل مرعب كان 80–85٪ من النقاط أشجارًا، ولا تُحسب التيجان الأضيق من 2.2 م');
+    canopy_notes.push(K.plots_protected + K.plots_occupied ? `تُركت ${K.plots_protected + K.plots_occupied} قطعة لأن الأشجار القائمة تحميها أو تشغلها، فتوفرت نحو ${K.seedlings_saved_approx.toLocaleString('en')} شتلة` : 'لم تُترك أي قطعة بسبب الأشجار القائمة، فلا توفير في الشتلات'); }
   if (X && X.canopy_ha > 0) {
     if (X.plots_excluded) canopy_notes.push(`استُبعدت ${X.plots_excluded} نقطة تقع على غطاء شجري قائم أو ضمن ${X.root_buffer_m} م منه، والصفوف الجديدة على الرمل المفتوح فقط`);
     const sh = rc.tree_placements.filter(p => p.existing_shelter_pct >= 5);
@@ -407,6 +409,9 @@ async function pump() {
     j.progress = { stage: 0, label: 'جلب الطقس الحي لليوا', done: 0, total: 1 };
     const T0 = Date.now(), TL = {}; TL.queued_ms = T0 - j.created;   // per-step timing log
     try { j.req.forecast = await orStop(j, forecast()); } catch (e) { if (e.code === 'cancelled') throw e; console.error('forecast', e.message); j.req.forecast = null; } TL.weather_ms = Date.now() - T0;
+    if (j.req.zone && !j.req.zone.parts) { j.progress = { stage: 0, phase: 'cover', label: 'رصد الأشجار القائمة من صورة القمر الصناعي', done: 0, total: 1 }; const t = Date.now(); let s = null; delete j.req.zone.trees;   // one point per existing tree; on any failure the study continues with the cover-area estimate
+      try { s = await orStop(j, TREES.ensure(j.req.zone)); if (s.ok) j.req.zone = Object.assign({}, j.req.zone, { trees: TREES.VERSION }); } catch (e) { if (e.code === 'cancelled') throw e; console.error('trees', e.message); } TL.trees_ms = Date.now() - t; if (s && (s.tiles || !s.ok)) console.log('trees', JSON.stringify(s)); if (j.status === 'cancelled') throw stopped(); }
+    else j.progress = { stage: 0, phase: 'cover', label: 'فحص الغطاء الشجري القائم', done: 0, total: 1 };   // road corridors use the 10 m cover mask
     let gpu = null;
     if (gpuOnline()) { let t = Date.now(); const pr = await jobOp(j, 'prep', { req: j.req }, 120000); TL.gpu_prep_ms = Date.now() - t; t = Date.now(); if (pr && pr.task) { gpu = await gpuDispatch(Object.assign({ client_ip: j.ip || null }, pr.task), p => { j.progress = p; }); if (j.status === 'cancelled') throw stopped(); if (gpu && gpu.lost) throw Object.assign(new Error('gpu lost: ' + gpu.lost), { code: 'gpu_expired' }); if (gpu && !gpu.fallback) { gpu.calibration = pr.task.calibration || null; j.req.gpu = gpu; } TL.gpu_roundtrip_ms = Date.now() - t; } }
     j.req.device = await device(gpu); j.t = { gpu_done_ms: Date.now() - j.created };

@@ -19,6 +19,7 @@ node_modules/
 *.orig*
 *.tif
 web/testrimth/data/receipts/
+web/testrimth/data/trees/
 web/testrimth/data/gpu_token
 web/testrimth/data/elevenlabs_key
 web/testrimth/data/approved.json

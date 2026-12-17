@@ -33,9 +33,9 @@ html[dir=rtl] #nnPanel svg.nw{transform:scaleX(-1)}
 #hud button.dev:hover,#hud button.dev[aria-expanded=true]{border-color:var(--rim-hi);color:var(--ink)}
 #hud .dev svg,#mNet svg{width:15px;height:15px;color:var(--gold);flex:none}
 #mNet{display:none}
-@media (min-width:821px) and (max-width:1180px){#hud .dev .gt{display:none}}
-@media (max-width:820px){
-  #brand #mNet{display:grid;order:2;width:34px;height:34px}
+@media (min-width:821px) and (max-width:1180px) and (min-height:501px){#hud .dev .gt{display:none}}
+@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
+  #brand #mNet{display:grid;order:2;width:44px;height:44px}
   #nnPanel{padding:14px 12px;border-radius:20px}
   #nnPanel .nn{padding:4px 8px}#nnPanel .nn b{font-size:12.5px}
 }

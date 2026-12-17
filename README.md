@@ -181,6 +181,8 @@ After the verified answer is delivered, an additive background layer (`advisor.j
   - pulse irrigation every 3 days and weekly, delivering the same water as the daily drip. Pulse irrigation is a lab-only option and is off on every verified run.
 - **Fitness:** 40% sand stabilisation (mean of drift reduction and dune stabilisation), 40% five-year seedling survival and 20% water efficiency (living seedlings per m3). Each criterion is taken as a ratio to the standard layout, capped at 2, so no single unit dominates.
 - **Lean plan selection:** after the winner is chosen, large zones get a plant spacing and fence decision per stabilisation belt. The plan uses the fewest seedlings, then the least water and cost, while keeping at least 95% of the dense plan's road protection and 90% of its dune stability. Every representative belt is simulated on its own, so the 25% species cap no longer hides belts from the result. Small zones test wider spacing under the same limits. The comparison is stored in the receipt as `lean_plan`.
+- **Existing trees as points:** before planning, the server reads the satellite image of the study zone and marks each existing tree with its position and crown radius. Plots already protected from the wind or occupied by these trees are left out, so new seedlings go to the exposed gaps. The count is approximate: in a by-eye check of 120 random points in the Tal Mireb area, about 80 to 85% were trees, and crowns narrower than about 2.2 m are not counted. Results are cached per image block in `data/trees/`, which is not committed. Check the imagery provider's terms before using the detection outside research.
+- **Phone layout:** the panel is a bottom sheet with three stops (map, metrics, full details), a side panel when the phone is held sideways, a folded map key, and touch targets of at least 44 px.
 - **Output:**
   - the best 2-3 techniques, each with its effectiveness versus the standard layout, the change in each criterion, and whether it beats the verified plan;
   - the least suitable technique;
@@ -486,4 +488,4 @@ rimth/
 
 ## License
 
-To be decided. Third-party data keeps its own licence (see [Data sources](#data-sources-and-the-dem-geotiff)).
+To be decided. Third-party data keeps its own licence (see [Data sources](#data-sources-and-the-dem-geotiff)). The JPEG decoder in `web/testrimth/trees/jpeg-decoder.js` comes from jpeg-js 0.4.4 (BSD-3-Clause, with Apache-2.0 parts); its licence text is beside it.
