@@ -674,7 +674,7 @@ html[dir=rtl] #drawer.open{transform:none}
 @media (prefers-reduced-motion:reduce){#actbar .ab-ok::after{animation:none}}
 #side .m.nr .v .nr{font-size:14px;font-weight:600;color:rgba(240,228,205,.78);line-height:1.25}#side .m.nr{border-color:rgba(235,200,130,.14)}
 </style>
-<script src="i18n/i18n.js?v=25"></script>
+<script src="i18n/i18n.js?v=26"></script>
 </head>
 <body>
 <div id="map" role="application" aria-label="خريطة ليوا"></div>
@@ -944,6 +944,10 @@ function showPlan(p, fly = true) {
     pill.on('click', () => fgs[0].openPopup(L.latLng(end.lat, end.lon))); sugLayer.addLayer(pill);
     rowLines[r.row] = { getBounds: () => bb, openPopup: ll => fgs[0].openPopup(ll || bb.getCenter()), getCenter: () => bb.getCenter() };
   }
+  // group labels never cover each other: after every zoom, a label that would overlap one already placed moves below it
+  const tidy = () => { const done = [], els = [...document.querySelectorAll('.rpill.side')]; els.forEach(e => e.parentElement.style.marginTop = '0px');   // the wrapper has no CSS transition, so it can be measured at once
+    for (const { e, r } of els.map(e => ({ e, r: e.getBoundingClientRect() })).sort((x, y) => x.r.top - y.r.top)) { let dy = 0; for (const q of done) if (r.left < q.right + 6 && r.right > q.left - 6 && r.top + dy < q.bottom + 4 && r.bottom + dy > q.top - 4) dy = q.bottom + 4 - r.top; if (dy) e.parentElement.style.marginTop = dy + 'px'; done.push({ left: r.left, right: r.right, top: r.top + dy, bottom: r.bottom + dy }); } };
+  if (map._pillTidy) map.off('zoomend', map._pillTidy); map._pillTidy = () => requestAnimationFrame(tidy); map.on('zoomend', map._pillTidy); map._pillTidy();
   const pts = p.markers.map(m => [m.lat, m.lon]).concat((p.rejected || []).map(r => [r.lat, r.lon]), rows.flatMap(r => r.line));
   if (fly && pts.length) map.flyToBounds(L.latLngBounds(pts).pad(.2), Object.assign({ duration: .9, maxZoom: 15 }, pad()));
 }
@@ -1073,8 +1077,8 @@ function studyHTML(p) {
   const wins = O ? O.planting_windows || [] : [], gust = O ? O.wind.events.map(e => e.date) : [];
   const winOf = k => { const w = wins.find(x => x.species_ar === (SP[k] || {}).ar || x.species_ar === spAr(k) || x.species === k); if (!w) return '—'; if (w.deferred) return 'يؤجَّل إلى ' + dt(w.start, 1);
     const ex = [...new Set([...(w.hold_days || []), ...gust.filter(d => d >= w.start && d <= w.end)])].sort(); return (w.start === w.end ? dt(w.start, 1) : dt(w.start) + ' إلى ' + dt(w.end, 1)) + (ex.length ? `<small>عدا أيام الهبّات: ${ex.map(x => dt(x)).join('، ')}</small>` : ''); };
-  const spc = a => !a.length ? '—' : Math.min(...a) === Math.max(...a) ? num(Math.min(...a)) + ' م' : num(Math.min(...a)) + '–<wbr>' + num(Math.max(...a)) + ' م';
-  const s1 = `<b>الزراعة والتوزيع</b><div class="tw"><table class="t pl"><colgroup><col style="width:23%"><col style="width:22%"><col style="width:16%"><col style="width:39%"></colgroup><thead><tr><th>النوع</th><th>العدد</th><th>التباعد</th><th>موعد الغرس</th></tr></thead><tbody>${spOrder.map(k => `<tr><td>${esc(spAr(k))}${ORN.has(k) ? '<small>واجهة الطريق</small>' : AES ? '<small>خلف الحد الزهري</small>' : ''}</td><td class="nm">${num(by[k].n)}</td><td>${spc(by[k].sp)}</td><td>${winOf(k)}</td></tr>`).join('')}</tbody><tfoot><tr><td>المجموع</td><td class="nm">${num(E.seedlings)}</td><td colspan="2"></td></tr></tfoot></table></div>`;
+  const spc = a => !a.length ? '—' : Math.min(...a) === Math.max(...a) ? num(Math.min(...a)) + ' م' : '<span style="white-space:nowrap">' + num(Math.min(...a)) + '–' + num(Math.max(...a)) + ' م</span>';
+  const s1 = `<b>الزراعة والتوزيع</b><div class="tw"><table class="t pl"><colgroup><col style="width:20%"><col style="width:20%"><col style="width:24%"><col style="width:36%"></colgroup><thead><tr><th>النوع</th><th>العدد</th><th>التباعد</th><th>موعد الغرس</th></tr></thead><tbody>${spOrder.map(k => `<tr><td>${esc(spAr(k))}${ORN.has(k) ? '<small>واجهة الطريق</small>' : AES ? '<small>خلف الحد الزهري</small>' : ''}</td><td class="nm">${num(by[k].n)}</td><td>${spc(by[k].sp)}</td><td>${winOf(k)}</td></tr>`).join('')}</tbody><tfoot><tr><td>المجموع</td><td class="nm">${num(E.seedlings)}</td><td colspan="2"></td></tr></tfoot></table></div>`;
   const anyPass = GP && GP.options ? GP.options.some(o => o.passes) : true, chO = GP && GP.options ? GP.options.find(o => o.prep === GP.chosen) : null;
   const why2 = !GP || GP.chosen === 'not_applicable' ? (AES ? 'المنطقة مستقرة والرمل غير نشط، فلا حاجة لمصدات أو رش' : '')
     : !anyPass ? `لم يبلغ أي خيار كل الأهداف، وهذا الخيار أعطى أفضل نتيجة بينها${chO ? ` (بقاء ${num(chO.survival_pct)}٪)` : ''}؛ التفاصيل في «تفاصيل إضافية»`
@@ -1397,7 +1401,7 @@ stages(-1); renderLegend(); sheet('peek');
 newChat(); clearInterrupted(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
 </script>
-<script src="export/plan-export.js?v=13"></script>
+<script src="export/plan-export.js?v=14"></script>
 <script src="tour/tour.js?v=11"></script>
 <script src="neural/neural-panel.js?v=2" defer></script>
 </body>

@@ -57,7 +57,7 @@ class PlanEnv extends E.LiwaEnv {
   stepTree(t, w, dry, rng, ex, res, ev) { if (this._pulse > 1) { const k = this._d % this._pulse === 0 ? this._pulse : 0; ex = Object.assign({}, ex, { sL: ex.sL * k, dL: ex.dL * k }); } return super.stepTree(t, w, dry, rng, ex, res, ev); }
   allowed(st) { const a = super.allowed(st); return st.allow ? a.filter(i => st.allow.includes(i)) : a.filter(i => !SPECIES[i].sandbox_addition); }   // No plan: the six Liwa species only (the original reference)
 }
-function mkEnv(cells, plots) { PLAN = cells ? cells.map(c => ({ cell: c })) : null; const env = new PlanEnv(grid, W); PLAN = null; if (plots) env.sites.forEach((st, i) => { st.role = plots[i].role; st.tier = plots[i].tier || null; st.aes = !!plots[i].aes; st.subline = !!plots[i].subline; st.pit = !!plots[i].pit; st.row = plots[i].row; st.pos = plots[i].pos; st.extShelter = plots[i].ext_shelter || 0; st.areaFrac = plots[i].area_frac || 1; st.crestFence = !!plots[i].crest_fence; st.seg = plots[i].seg_mode || (plots[i].protect ? 'protect' : null); if (plots[i].gw_factor != null && typeof st.site.gwAvail === 'number') { st.site = Object.assign({}, st.site); st.site.gwAvail *= plots[i].gw_factor; } }); env.plugins = plugins; env.plants = plantsW; env.methods = B.methods || []; return env; }
+function mkEnv(cells, plots) { PLAN = cells ? cells.map(c => ({ cell: c })) : null; const env = new PlanEnv(grid, W); PLAN = null; if (plots) env.sites.forEach((st, i) => { st.role = plots[i].role; st.lean = plots[i].lean || null; st.tier = plots[i].tier || null; st.aes = !!plots[i].aes; st.subline = !!plots[i].subline; st.pit = !!plots[i].pit; st.row = plots[i].row; st.pos = plots[i].pos; st.extShelter = plots[i].ext_shelter || 0; st.areaFrac = plots[i].area_frac || 1; st.crestFence = !!plots[i].crest_fence; st.seg = plots[i].seg_mode || (plots[i].protect ? 'protect' : null); if (plots[i].gw_factor != null && typeof st.site.gwAvail === 'number') { st.site = Object.assign({}, st.site); st.site.gwAvail *= plots[i].gw_factor; } }); env.plugins = plugins; env.plants = plantsW; env.methods = B.methods || []; return env; }
 const baseEnv = mkEnv(null);
 const SOIL_KEYS = ['gwec', 'gwec0', 'gwd', 'gwd0', 'ec0'];
 for (const st of baseEnv.sites) st._soil = Object.fromEntries(SOIL_KEYS.filter(k => typeof st.site[k] === 'number').map(k => [k, st.site[k]]));
@@ -92,17 +92,19 @@ function applyConfig(env, cfg) {
     if (st.wbk) { const pw = set.filter(k => PIONEER.has(k)); if (pw.length) set = pw.includes('arta') ? ['arta'] : pw; }   // windbreak row: pioneers from the winning mix, arta first when the mix has it
     if (!palmOk(st) && set.includes('nakhl')) { const f = set.filter(k => k !== 'nakhl'); set = f.length ? f : ['arta']; }
     st.allow = set.map(k => SPI[k]); st.spMul = cfg.spacing; const pr = cfg.prep || null; st.forceFence = cfg.amend === 'fence' || pr === 'fence' || pr === 'hybrid'; st.noFence = pr === 'direct' || pr === 'spray'; if (st.crestFence) { st.forceFence = true; st.noFence = false; } st.spray = pr === 'spray' || pr === 'hybrid'; st._up = up.has(st.idx); if (cfg.mixed && st.aes) { st.forceFence = false; st.noFence = true; st.spray = false; }   // Palm-frond fence is mandatory on sharp crests; flowering segments get no windbreaks and no spray
+    if (st.lean) { st.spMul = st.lean.mul; st.wbk = !!st.lean.fence; if (st.wbk) { const pw = mix.filter(k => PIONEER.has(k)); st.allow = (pw.includes('arta') ? ['arta'] : pw.length ? pw : mix).map(k => SPI[k]); } else if (!st.crestFence) { st.noFence = true; st.forceFence = false; } }   // lean belts: own spacing and fence
     if (st._base == null) st._base = { treated: st.treated, siteCost: st.siteCost };
     st.treated = cfg.amend === 'soil' ? 1 : st._base.treated; st.siteCost = st._base.siteCost + (cfg.amend === 'soil' && !st._base.treated ? 3000 : 0);
     if (!st._soil) st._soil = Object.fromEntries(SOIL_KEYS.filter(k => typeof st.site[k] === 'number').map(k => [k, st.site[k]]));
   }
+  if (env.solo) env.solo.forEach(e => applyConfig(e, cfg));
 }
 let r_plots = null;
 // Cooperative cancel: the server writes the id of the operation to stop. It is checked only between runs, so no run is ever cut in half and results are unaffected
 const CANCEL = (d => d && d.cancel ? new Int32Array(d.cancel) : null)(require('worker_threads').workerData);   // [0] id to cancel, [1] id now running
 const stopIfCancelled = () => { if (CANCEL && Atomics.load(CANCEL, 1) && Atomics.load(CANCEL, 0) === Atomics.load(CANCEL, 1)) throw new Error('cancelled'); };
 function run(env, sc, days) {
-  stopIfCancelled();
+  stopIfCancelled(); if (env.solo) return soloRun(env, sc, days);
   for (const st of env.sites) { const s = st._soil; if ('gwec' in s) st.site.gwec = s.gwec * sc.gwecMul; if ('gwec0' in s) st.site.gwec0 = s.gwec0 * sc.gwecMul; if ('gwd' in s) st.site.gwd = s.gwd * sc.gwdMul; if ('gwd0' in s) st.site.gwd0 = s.gwd0 * sc.gwdMul; if ('ec0' in s) st.site.ec0 = s.ec0 * sc.ecMul; }
   const g = Genome.fromJSON(B.hof); g._net = null; const go = {};
   const pol = (x, ctx) => { const o = g.activate(x); if (ctx && ctx.mode === 1 && ctx.st) { const k = ctx.st.idx; if (!(k in go) || o[0] > go[k]) go[k] = o[0]; } return o; };
@@ -244,6 +246,7 @@ function zonePoints(z0) {
   if (!fine && area > LARGE_M2 && DEM30) { const PL = z.shape === 'polygon' ? z.polygon : (() => { const q = []; for (let a = 0; a < 64; a++) { const [x, y] = [ext * Math.cos(a * Math.PI / 32), ext * Math.sin(a * Math.PI / 32)]; q.push(toLL(x, y)); } return q; })();
     const bb = [Math.min(...PL.map(p => p[0])), Math.max(...PL.map(p => p[0])), Math.min(...PL.map(p => p[1])), Math.max(...PL.map(p => p[1]))];
     BELTS = ridgeBelts(inside, toXY, bb, tx, ty);
+    if (BELTS && z0.lean) { const by = new Map(BELTS.belts.map(b => [b.id, b])); BELTS.reps = z0.lean.map(l => by.get(l.id)); for (const l of z0.lean) for (const id of l.m) by.get(id).rep = l.id; }
     if (BELTS) pts = BELTS.reps.map(b => { const [u, v] = toUV(b.X, b.Y); return { j: Math.round(u / sp), u, v, ll: [b.lat, b.lon], beltId: b.id, crestFence: b.steep }; }); }
   const seen = new Set(), sites = [], rejected = [], rowsJ = [...new Set(pts.map(p => p.j))].sort((a, b) => a - b);
   for (const pt of pts) {
@@ -308,7 +311,8 @@ function zonePoints(z0) {
       mean_ext_shelter_pct: ordered.length ? r1(100 * ordered.reduce((a, x) => a + x.ext_shelter, 0) / ordered.length) : 0,
       bbox: (() => { const c = [[-ext, -ext], [ext, ext]].map(([x, y]) => toLL(x, y)); return [Math.max(LAT_MIN, c[0][0]), Math.max(grid.lon0, c[0][1]), Math.min(grid.lat1, c[1][0]), Math.min(LON_MAX, c[1][1])].map(v => +v.toFixed(6)); })(),
       gw_reduced_plots: ordered.filter(x => x.gw_factor < 0.97).length, mean_gw_reduction_pct: ordered.length ? r1(100 * ordered.reduce((a, x) => a + (1 - x.gw_factor), 0) / ordered.length) : 0 }; }
-  const OUT = { belts: BELTS, corridor: COR, sites: ordered.map(x => x.cell), plots: ordered, rows, rejected, spacing_m: Math.round(sp), row_spacing_m: Math.round(sp), along_spacing_m: Math.round(sp), lattice: fine ? 'fine-20m-sampling' : stagger ? 'staggered-rows' : 'aligned-rows', fine, mode: MODE, area_km2: r3(area / 1e6), existing, zone_clamped: z, wind_dir_deg: (grid.wind && grid.wind.rdd) || null };  Object.defineProperty(OUT, 'clip', { value: (la, lo) => inside(...toXY(la, lo)), enumerable: false });   // Strict clipping of points inside the drawn boundary
+  if (z0.lean) { const by = new Map(z0.lean.map(l => [l.id, l])); for (const p of ordered) { const l = by.get(p.belt_id); if (l) p.lean = { mul: l.mul, fence: l.fence, count: l.m.length }; } }
+  const OUT = { belts: BELTS, corridor: COR, sites: ordered.map(x => x.cell), plots: ordered, rows, rejected, spacing_m: Math.round(sp), row_spacing_m: Math.round(sp), along_spacing_m: Math.round(sp), lattice: fine ? 'fine-20m-sampling' : stagger ? 'staggered-rows' : 'aligned-rows', fine, mode: MODE, area_km2: r3(area / 1e6), existing, zone_clamped: (({ lean, ...q }) => q)(z), wind_dir_deg: (grid.wind && grid.wind.rdd) || null };  Object.defineProperty(OUT, 'clip', { value: (la, lo) => inside(...toXY(la, lo)), enumerable: false });   // Strict clipping of points inside the drawn boundary
   { const M = ROAD_BUF_M + 50, bb = [[-ext - M, -ext - M], [ext + M, ext + M]].map(([x, y]) => toLL(x, y)), bbox = [bb[0][0], bb[0][1], bb[1][0], bb[1][1]];
     const inZ = (la, lo) => inside(...toXY(la, lo)), downZ = (la, lo) => { const [x, y] = toXY(la, lo); for (let d = 50; d <= ROAD_BUF_M; d += 50) if (inside(x - tx * d, y - ty * d)) return true; return false; };
     const upM = (la, lo) => { const [x, y] = toXY(la, lo); let m = 0; for (let d = 25; d <= ROAD_BUF_M; d += 25) if (inside(x - tx * d, y - ty * d)) m += 25; return m; };   // zone length in the road's upwind corridor
@@ -397,7 +401,7 @@ const LAYOUT_AR = { free: 'توزيع حر تقرره الشبكة لكل قطع
 const AMEND_AR = { none: 'بلا تحسين', fence: 'سياج سعف', soil: 'استبدال/تحسين التربة' };
 const PREPS = ['direct', 'spray', 'fence', 'hybrid'];   // From least to most intervention
 const PREP_AR = { direct: 'زراعة مباشرة بدون رش أو مصدات', spray: 'رش مثبت تربة حيوي', fence: 'مصدات جريد/شبك', hybrid: 'دمج الرش والمصدات' };
-const cfgName = c => `${c.mix.map(k => SP_AR[k]).join(' + ')} · ${LAYOUT_AR[c.layout]} · كثافة ×${c.spacing} · ${AMEND_AR[c.amend]}${c.prep ? ' · ' + PREP_AR[c.prep] : ''}`;
+const cfgName = c => `${c.mix.map(k => SP_AR[k]).join(' + ')} · ${LAYOUT_AR[c.layout]} · ${c.lean ? 'تباعد ومصدات محددة لكل شريط' : 'كثافة ×' + c.spacing} · ${AMEND_AR[c.amend]}${c.prep ? ' · ' + PREP_AR[c.prep] : ''}`;
 function subsets(arr, kmin) { const out = []; for (let m = 1; m < 1 << arr.length; m++) { const s = arr.filter((_, i) => m >> i & 1); if (s.length >= kmin) out.push(s); } return out; }
 // Stage 2 set selection from the GPU ranking: the best configuration per species mix first, then the highest scores (guards against repeating one mix the simplified model gets wrong)
 function poolTop(scores, mixIds, n) { const ord = scores.map((v, k) => k).sort((a, b) => scores[b] - scores[a] || a - b), out = [], seen = new Set();
@@ -465,6 +469,11 @@ function seasonCal(fc, events, days) {
   return { cal, starts, info };
 }
 function forecastStage(env, cfg, fc, nScen, tick, CAL, ks) {
+  if (env.solo) {   // lean belts: each representative follows the forecast alone, as in verification
+    const F = env.solo.map((e, i) => forecastStage(e, cfg, fc, nScen, i ? () => {} : tick, CAL ? Object.assign({}, CAL, { siteSp: CAL.siteSp ? [CAL.siteSp[i]] : null }) : null, ks)), O = Object.assign({}, F[0], { L: F.map(x => x.L[0]), fence: F.map(x => x.fence[0]), plantDays: {}, spSurv: {} });
+    O.surv = F[0].surv.map((_, q) => F.reduce((a, x) => a + (x.surv[q] || 0), 0) / F.length);
+    for (const x of F) { for (const [s, d] of Object.entries(x.plantDays)) O.plantDays[s] = (O.plantDays[s] || []).concat(d); for (const [s, v] of Object.entries(x.spSurv)) { const o = O.spSurv[s] || (O.spSurv[s] = { n: 0, n0: 0 }); o.n += v.n; o.n0 += v.n0; } }
+    return O; }
   const days = 730, nS = env.sites.length; applyConfig(env, cfg);
   const L = Array.from({ length: nS }, () => ({ l: new Float64Array(days), c: new Uint32Array(days) })), plantDays = {}, fence = new Uint32Array(nS); let n = 0;
   const surv = [], spSurv = {};
@@ -543,6 +552,64 @@ function prepGPU(req) {
     configs: { cal: cfgCal, mix: (() => { const m = new Map(); return cfgs.map(c => { const k = mixKey(c); if (!m.has(k)) m.set(k, m.size); return m.get(k); }); })(), sp: A.map(a => a.sp), n: A.map(a => a.n), cost: A.map(a => a.cost), fence: cfgs.map(c => c.amend === 'fence' ? 1 : 0), treated: cfgs.map(c => c.amend === 'soil' ? 1 : 0) } }, combos: cfgs.length };
 }
 
+// ── Lean belts: the fewest seedlings (then water and cost) that keep the dense plan's road protection and dune stability ──
+// Every representative belt is simulated alone by the exact engine at several plant spacings, with and without a maintained fence.
+const LEAN = { ON: process.env.TR_LEAN !== '0', MULS: [1, 1.4, 1.5, 1.6, 1.7, 2, 2.5], SMALL_MULS: [1.4, 1.7, 2], ROAD_KEEP: 0.95, DUNE_KEEP: 0.9, Y5_KEEP: 0.9, SURV_DROP: 3, SCREEN: 3 };
+function leanSite(env, cfg, mul, fence) { applyConfig(env, Object.assign({}, cfg, { spacing: mul })); const st = env.sites[0]; st.wbk = !!fence; if (fence) { const pw = cfg.mix.filter(k => PIONEER.has(k)); st.allow = (pw.includes('arta') ? ['arta'] : pw.length ? pw : cfg.mix).map(k => SPI[k]); } else if (!st.crestFence) { st.noFence = true; st.forceFence = false; } }
+function leanRun(env, cfg, mul, fence, scs) {   // mean outcome of one belt option
+  const R = scs.map(sc => { leanSite(env, cfg, mul, fence); return run(env, Object.assign({}, sc, { trackWater: true }), 1825); }), P = r => (r.plotsOut || [])[0], ok = R.filter(r => P(r)); if (ok.length * 2 < R.length) return null;
+  const av = f => ok.reduce((a, r) => a + f(r), 0) / ok.length, ys = [1, 2, 3, 4, 5].map((_, y) => av(r => (((r._stY || [])[y] || [])[0] || [0, 0])[1]));
+  return { mul, fence, sp: P(ok[0]).key, n0: Math.round(av(r => P(r).n0)), surv: av(r => P(r).n / P(r).n0), survs: ok.map(r => P(r).n / P(r).n0), st: ys, water: av(r => (r._plots[0] || {}).w || 0), cost: av(r => r.costs) };
+}
+function leanOptimise(geo, OPT, keep) {   // OPT: representative belt id -> options. Returns the chosen option per belt
+  const B = geo.belts.belts.filter(b => (OPT[b.rep] || []).length), S = (geo.road_samples || []).filter((_, k) => k % 4 === 0), T = (grid.wind && grid.wind.T) || { x: 0.41, y: -0.91 }, tn = Math.hypot(T.x, T.y), tx = T.x / tn, ty = T.y / tn, SM = E.SHELTER_M || 2500, SX = E.SHELTER_MAX || 0.7, REACH = ROAD_PLAN_M + PLOT_R;
+  const base = S.map(p => { const c = cellAt(p.la, p.lo); return (c >= 0 ? grid.drift[c] : 0) * (1 - (CANOPY ? canUpwind(p.la, p.lo, tx, ty).shelter : 0)) * (1 - OSM.bldUpwind(p.la, p.lo, tx, ty).shelter); });
+  const K = [], W = B.map(() => []); let BT = 0;
+  S.forEach((p, k) => { if (base[k] < E.STAB_T || (p.up_m != null && p.up_m < ROAD_CORR_MIN_M)) return; const kx = M_LAT * Math.cos(p.la * Math.PI / 180); let cv = false; const L = [];
+    B.forEach((b, i) => { const e = (p.lo - b.lon) * kx, n = (p.la - b.lat) * M_LAT, d = Math.max(1, Math.hypot(e, n)), al = (e * tx + n * ty) / d; if (d <= REACH && (d < PLOT_R || al > 0.5)) cv = true; if (d <= SM && al > 0.5) L.push([i, 0.7 * al * Math.exp(-d / 1200)]); });
+    if (!cv) return; const q = K.length; K.push(base[k] * p.len); BT += base[k] * p.len; for (const [i, w] of L) W[i].push([q, w]); });
+  const ref = B.map(b => OPT[b.rep].find(o => o.mul === 1 && o.fence) || OPT[b.rep][0]), Dsum = B.reduce((a, b) => a + b.drift, 0), LN = new Float64Array(K.length * 5), FX = B.map((b, i) => new Map(OPT[b.rep].map(o => { const a = new Float64Array(W[i].length * 5); W[i].forEach(([, w], x) => { for (let y = 0; y < 5; y++) a[x * 5 + y] = 1 - w * o.st[y]; }); return [o, a]; })));   // sand share each belt lets through, per road sample and year
+  const fill = C => { LN.fill(1); C.forEach((o, i) => { const a = FX[i].get(o); W[i].forEach(([q], x) => { for (let y = 0; y < 5; y++) LN[q * 5 + y] *= a[x * 5 + y]; }); }); };
+  const road = () => { if (!BT) return 1; let s = 0; for (let q = 0; q < K.length; q++) for (let y = 0; y < 5; y++) s += K[q] * Math.min(SX, 1 - LN[q * 5 + y]); return s / (5 * BT); };
+  const avg = o => o.st.reduce((a, v) => a + v, 0) / 5, tot = C => ({ seedlings: C.reduce((a, o) => a + o.n0, 0), water: C.reduce((a, o) => a + o.water, 0), cost: C.reduce((a, o) => a + o.cost, 0), dune: C.reduce((a, o, i) => a + avg(o) * B[i].drift, 0) / Dsum, dune5: C.reduce((a, o, i) => a + o.st[4] * B[i].drift, 0) / Dsum, fences: C.filter((o, i) => o.fence || B[i].steep).length });
+  fill(ref); const R0 = tot(ref); R0.road = road(); const lim = { road: keep.ROAD_KEEP * R0.road, dune: keep.DUNE_KEEP * R0.dune, dune5: keep.Y5_KEEP * R0.dune5 };
+  const J = o => (o.n0 / R0.seedlings + o.water / R0.water + o.cost / R0.cost) / 3;   // equal weight: seedlings, water, cost
+  let C = ref.slice(), best = { C: ref, T: R0, j: 1 }, lr = 1, ld = 1, l5 = 1;
+  for (let it = 0; it < 60; it++) {   // Lagrangian: choose the best option belt by belt, then raise the price of whichever limit is broken
+    fill(C); for (let pass = 0; pass < 2; pass++) B.forEach((b, i) => { let bo = C[i], bj = Infinity; const old = C[i], fo = FX[i].get(old), w0 = W[i], m = w0.length;
+      for (const o of OPT[b.rep]) { let s = 0; const fn = FX[i].get(o); for (let x = 0; x < m; x++) { const q = w0[x][0]; for (let y = 0; y < 5; y++) s += K[q] * Math.min(SX, 1 - LN[q * 5 + y] * fn[x * 5 + y] / fo[x * 5 + y]); }
+        const v = J(o) - ld * avg(o) * b.drift / Dsum - l5 * o.st[4] * b.drift / Dsum - (BT ? lr * s / (5 * BT) : 0); if (v < bj - 1e-12) { bj = v; bo = o; } }
+      if (bo !== old) { const fn = FX[i].get(bo); for (let x = 0; x < m; x++) { const q = w0[x][0]; for (let y = 0; y < 5; y++) LN[q * 5 + y] *= fn[x * 5 + y] / fo[x * 5 + y]; } C[i] = bo; } });
+    const t = tot(C); t.road = road(); const bad = [t.road < lim.road - 1e-9, t.dune < lim.dune - 1e-9, t.dune5 < lim.dune5 - 1e-9], j = C.reduce((a, o) => a + J(o), 0);
+    if (!bad.some(Boolean) && j < best.j) best = { C: C.slice(), T: t, j };
+    lr *= bad[0] ? 1.3 : 0.93; ld *= bad[1] ? 1.3 : 0.93; l5 *= bad[2] ? 1.3 : 0.93; }
+  return { belts: B, chosen: best.C, ref: R0, lean: best.T, limits: lim, covered: K.length };
+}
+function leanScreen(geo, cfg, ks) { const scs = stratified(24).filter((_, i) => i % Math.round(24 / LEAN.SCREEN) === 0), O = {};
+  for (const i of ks) { const e = mkEnv([geo.sites[i]], [geo.plots[i]]); O[geo.plots[i].belt_id] = LEAN.MULS.flatMap(m => (geo.plots[i].crest_fence ? [1] : [0, 1]).map(f => leanRun(e, cfg, m, f, scs))).filter(Boolean); }
+  return O; }
+function leanZone(req, geo, cfg) {   // screens the options on both threads, optimises, and rebuilds the zone with one simulated representative per (stratum, option)
+  const all = geo.sites.map((s, i) => i), [a, b] = callHelper({ op: 'lean', zreq: zreqOf(req), cfg, ks: all.filter(i => i % 2) }, () => leanScreen(geo, cfg, all.filter(i => i % 2 === 0))), OPT = Object.assign({}, a, b || leanScreen(geo, cfg, all.filter(i => i % 2)));
+  if (!Object.values(OPT).some(o => o.length)) return null; const z = leanOptimise(geo, OPT, LEAN), G = new Map();
+  z.belts.forEach((x, i) => { const o = z.chosen[i], k = x.rep + '|' + o.mul + '|' + o.fence; (G.get(k) || G.set(k, { o, rep: x.rep, m: [] }).get(k)).m.push(x); });
+  const groups = [...G.values()].map(g => { const md = g.m.map(x => x.drift).sort((p, q) => p - q)[g.m.length >> 1]; g.c = g.m.slice().sort((p, q) => (q.id === g.rep) - (p.id === g.rep) || Math.abs(p.drift - md) - Math.abs(q.drift - md)); g.k = 0; return g; });
+  // a stand-in belt must itself be plantable and planted by the network in most verification scenarios; a group with none left is not planted
+  let live = groups; const scs = stratified(24), tested = new Map();
+  for (let t = 0; t < 8 && live.length; t++) {
+    const zone = Object.assign({}, req.zone, { lean: live.map(g => ({ id: g.c[g.k].id, mul: g.o.mul, fence: g.o.fence, m: g.m.map(x => x.id) })) }), r2 = Object.assign({}, req, { zone }), g2 = geoFor(r2), at = new Map(g2.plots.map((p, i) => [p.belt_id, i]));
+    const bad = live.filter(g => { const id = g.c[g.k].id, i = at.get(id); if (i == null) return true; const k = id + '|' + g.o.mul + '|' + g.o.fence; if (!tested.has(k)) { const e = mkEnv([g2.sites[i]], [g2.plots[i]]); tested.set(k, scs.filter(sc => { leanSite(e, cfg, g.o.mul, g.o.fence); return run(e, sc, 400).plantedSites; }).length * 2 > scs.length); } return !tested.get(k); });
+    if (!bad.length) { const on = new Set(live.flatMap(g => g.m)), off = z.belts.filter(x => !on.has(x)).length; return { req: r2, geo: g2, z, dropped: off }; }
+    bad.forEach(g => g.k++); live = live.filter(g => g.k < g.c.length); }
+  return null;
+}
+function soloRun(env, sc, days) {   // belts are far apart, so each representative runs alone; totals are weighted by the number of belts it stands for
+  const R = env.solo.map(e => run(e, sc, days)), w = env.sites.map(st => st.lean.count), sum = f => R.reduce((a, r, i) => a + w[i] * f(r, i), 0), P = r => (r.plotsOut || [])[0], n0 = sum(r => P(r) ? P(r).n0 : 0), W = sum((r, i) => env.sites[i].site.drift), at = (a, i) => (a || []).map(x => Object.assign({}, x, { idx: i })), causes = {};
+  R.forEach((r, i) => { for (const [c, v] of Object.entries(r.causes || {})) causes[c] = (causes[c] || 0) + w[i] * v; }); const m = f => R.reduce((a, r) => a + f(r), 0) / R.length;
+  return { fitness: m(r => r.fitness), wue: m(r => r.wue), plantedSites: R.filter(r => r.plantedSites).length, surv: n0 ? sum(r => P(r) ? P(r).n : 0) / n0 : 0, water: sum(r => r.water), costs: sum(r => r.costs), dunesStab: sum((r, i) => env.sites[i].site.drift * (r.dunesStab || 0)) / W, driftRed: sum((r, i) => env.sites[i].site.drift * (r.driftRed || 0)) / W,
+    valid: R.every(r => r.valid), plotsOut: R.flatMap((r, i) => at(r.plotsOut, i)), _plots: R.flatMap((r, i) => at(r._plots, i)), _go: Object.fromEntries(R.flatMap((r, i) => 0 in r._go ? [[i, r._go[0]]] : [])), _stY: [0, 1, 2, 3, 4].map(y => R.flatMap((r, i) => ((r._stY || [])[y] || []).map(([, s]) => [i, s]))), _days: days, causes,
+    chaos: { floods: m(r => (r.chaos && r.chaos.floods) || 0), scour: m(r => (r.chaos && r.chaos.scour) || 0) }, bankrupt: Math.max(...R.map(r => r.bankrupt || 0)), violated: [...new Set(R.flatMap(r => r.violated || []))] };
+}
+const duneOf = (env, runs) => { let s = 0, s5 = 0, n = 0; const D = env.sites.reduce((a, st) => a + st.site.drift, 0) || 1; for (const r of runs) { const Y = (r._stY || []).map(sn => sn.reduce((a, [i, v]) => a + v * env.sites[i].site.drift, 0) / D); if (!Y.length) continue; n++; s += Y.reduce((a, v) => a + v, 0) / Y.length; s5 += Y[Y.length - 1]; } return n ? [s / n, s5 / n] : [0, 0]; };   // drift-weighted plot stability: five-year mean and year 5
 // -- Job: configuration sweep by successive halving, then a stress test of the winner over thousands of scenarios --
 
 // -- Parallel verification on the two server cores: a helper thread runs half of each batch with the same code and environment (runs are independent: genome and soil are rebuilt on every run) --
@@ -594,8 +661,8 @@ function stratified(n) {
     return { i: 'S' + i, window: Y0 + Math.floor((i * nY) / n) % nY, seed: 900000 + i * 7919, gwecMul: 0.8 + q(pa, i) * 0.45, gwdMul: 0.85 + q(pb, i) * 0.3, ecMul: 0.85 + q(pc, i) * 0.35,
       stress: stressed ? { type: CR_K[cr++ % CR_K.length], day: 60 + Math.floor(r() * 1400), mag: 1 + r() } : null }; });
 }
-const ENVC = new Map();
-function envFor(zreq) { const k = JSON.stringify(zreq); if (!ENVC.has(k)) { if (ENVC.size > 4) ENVC.clear(); const geo = zonePoints(zreq.zone || autoZone(zreq.terrain, zreq.n)); ENVC.set(k, mkEnv(geo.sites, geo.plots)); } return ENVC.get(k); }
+const ENVC = new Map(), zoneEnv = geo => { const e = mkEnv(geo.sites, geo.plots); if (geo.plots && geo.plots.length && geo.plots[0].lean) e.solo = geo.sites.map((s, i) => mkEnv([s], [geo.plots[i]])); return e; };
+function envFor(zreq) { const k = JSON.stringify(zreq); if (!ENVC.has(k)) { if (ENVC.size > 4) ENVC.clear(); const geo = zonePoints(zreq.zone || autoZone(zreq.terrain, zreq.n)); ENVC.set(k, zoneEnv(geo)); } return ENVC.get(k); }
 const zreqOf = req => ({ zone: req.zone || null, terrain: req.terrain || null, n: req.n || null });
 function vruns(env, cfgs, scs, days, tick) { return cfgs.map(cfg => { applyConfig(env, cfg); return scs.map(sc => { const r = run(env, Object.assign({}, sc, { trackWater: true }), days); r._stress = !!sc.stress; tick && tick(); return pack(r); }); }); }
 function verifyPar(env, req, cfgs, scs, days, tick) {   // Returns each configuration's runs in scenario order
@@ -629,9 +696,9 @@ function devLabel(d, pv, ms) {   // Stamp with actual timings: GPU time (stages 
 function job(req, progress) {
   const t0 = Date.now();
   const locked = Array.isArray(req.species) && req.species.length ? req.species.filter(k => SPI[k] != null) : null;
-  const geo = geoFor(req);   // memoised: the same zone was already built for the GPU payload
+  let geo = geoFor(req);   // memoised: the same zone was already built for the GPU payload
   if (!geo.sites.length) return { error: 'no_valid_points', geo };
-  const env = mkEnv(geo.sites, geo.plots), nS = env.sites.length, base = baseline();
+  let env = zoneEnv(geo), nS = env.sites.length; const base = baseline();
   const AES = !!(geo.mode && geo.mode.mode === 'aesthetic'), cfgs = configs(locked, AES, geo.corridor ? COR_SHADE : AES_SHADE, (geo.mode && geo.mode.flower && geo.mode.flower.key) || 'ward', !!(geo.mode && geo.mode.mode === 'mixed')), PV = req.mode === 'preview', LG = !PV && !geo.corridor && (geo.area_km2 || 0) * 1e6 > LARGE_M2, FS = !PV && !!(req.gpu && req.gpu.s2 && Array.isArray(req.gpu.s2.idx) && req.gpu.s2.idx.length), MC = FS && !!(geo.corridor && geo.corridor.multi), VN = PV ? BUDGET.preview : MC ? MULTI_BUDGET.verify : FS ? ZONE_BUDGET.verify : LG ? LARGE_BUDGET.verify : BUDGET.verify, FCN = PV ? BUDGET.previewForecast : MC ? MULTI_BUDGET.forecast : FS ? ZONE_BUDGET.forecast : LG ? LARGE_BUDGET.forecast : BUDGET.forecast, SCS = stratified(VN), RN = PV || FS ? VN : LG ? LARGE_BUDGET.rank : BUDGET.rank, SCR = PV ? SCS : stratified(RN), TN = PV ? VN : MC ? MULTI_BUDGET.prepN : FS ? ZONE_BUDGET.prepN : LG ? LARGE_BUDGET.prepN : BUDGET.prepN, TSTEP = Math.max(1, Math.round(VN / TN)); let finalN = VN; const tV = Date.now(), PH = {}, ph = k => { PH[k] = Date.now() - tV; };
   const fc = req.forecast && req.forecast.time && req.forecast.time.length ? req.forecast : null;
   const G = req.gpu && Array.isArray(req.gpu.scores) && req.gpu.scores.length === cfgs.length ? req.gpu : null;
@@ -674,9 +741,14 @@ function job(req, progress) {
   const topP = FS ? S3[0] : S3.reduce((a, x) => x.s3.perf > a.s3.perf ? x : a, S3[0]), EFF = { tolerance_pct: EFF_TOL * 100, hard_caps: false,
     rule_ar: 'ترشيد معتدل للمياه والكلفة: تُختار التركيبة الأعلى أداءً (البقاء والتغطية والتثبيت)، وإذا تقاربت تركيبات ضمن 3٪ من أفضل أداء تُفضَّل الأقل ماءً وكلفة. لا سقف للماء أو الميزانية يحجب قطعة أو يؤجل زراعتها.',
     efficient_pick: topP !== S3[0], vs_top: topP !== S3[0] ? { name: cfgName(topP.cfg), perf: topP.s3.perf, water_m3: topP.s3.water_m3, cost_aed: topP.s3.cost_aed } : null };
-  const win = S3[0];
+  const win = S3[0]; let LEANR = null;
+  // Lean belts (large zones): spacing and fences chosen belt by belt; every later step, including verification, runs on that plan
+  if (LEAN.ON && req.lean !== false && geo.belts && !AES && !PV) { const L = leanZone(req, geo, win.cfg); ph('lean');
+    if (L) { req = L.req; geo = L.geo; env = zoneEnv(geo); nS = env.sites.length; win.cfg = Object.assign({}, win.cfg, { spacing: 1, amend: 'none', lean: true });
+      const c = x => ({ seedlings: x.seedlings, water_m3: Math.round(x.water), cost_aed: Math.round(x.cost), road_pct: r1(100 * x.road), dune_stability_pct: r1(100 * x.dune), dune_stability_y5_pct: r1(100 * x.dune5), fenced_belts: x.fences }), H = {}; L.z.chosen.forEach(o => { const k = o.n0 + (o.fence ? '+fence' : ''); H[k] = (H[k] || 0) + 1; });
+      LEANR = { scope: 'belts', rule: 'fewest seedlings, then water and cost, with at least ' + 100 * LEAN.ROAD_KEEP + '% of the dense plan road protection and ' + 100 * LEAN.DUNE_KEEP + '% of its dune stability', dense_reference: c(L.z.ref), optimised: c(L.z.lean), belts_by_seedlings: H, simulated_representatives: nS, belts_dropped: L.dropped }; } }
   // Ground preparation: the winner x 4 options (direct planting, bio-binder spray, frond/mesh windbreaks, combined) on the same stratified scenarios, then the least intervention that passes all three thresholds is chosen
-  const SCT = SCS.filter((_, i) => i % TSTEP === 0), PRS = AES ? ['direct'] : PREPS, PV4 = PRS.map(p => Object.assign({}, win.cfg, { prep: p }));
+  const SCT = SCS.filter((_, i) => i % TSTEP === 0), PRS = AES || LEANR ? ['direct'] : PREPS, PV4 = PRS.map(p => Object.assign({}, win.cfg, { prep: p }));
   const TRr = verifyPar(env, req, PV4, SCT, 1825, () => tick(4, `مقارنة تجهيز الأرض: 4 خيارات × ${SCT.length} سيناريو`)); done += TRr.remote; ph('prep');
   const zDrift = r3(env.sites.reduce((a, st) => a + st.site.drift * (1 - (st.extShelter || 0)), 0) / Math.max(1, nS)), sandApplies = zDrift >= E.STAB_T;   // Active sand in the zone? (mean drift after existing protection versus the engine threshold)
   const RDo = PRS.map((p, q) => roadDrift(env, geo, TRr.runs[q])), roadApplies = !!(RDo[0] && RDo[0].applies), roadBest = roadApplies ? Math.max(...RDo.map(x => x.reduction_pct)) : 0, roadMin = r1(0.9 * roadBest);
@@ -687,6 +759,13 @@ function job(req, progress) {
   const bestBy = (ok, f) => { let b = -1; prepOpts.forEach((o, q) => { if (ok(o) && (b < 0 || f(o) > f(prepOpts[b]) + 2)) b = q; }); return b; };
   const qW = ROADW ? bestBy(o => o.passes_survival, o => o.road_drift_red_pct || 0) : nonePass && sandApplies ? bestBy(o => o.passes_survival, o => o.drift_red_pct) : -1;
   if (qW >= 0) ci = qW; else if (ci < 0) ci = prepOpts.reduce((b, o, q) => o.perf > prepOpts[b].perf ? q : b, 0);
+  if (LEAN.ON && req.lean !== false && !LEANR && !geo.belts && !geo.corridor && !AES && !PV && nS) {
+    const mulsU = LEAN.SMALL_MULS.map(m => r3(win.cfg.spacing * m)), CU = mulsU.map(m => Object.assign({}, PV4[ci], { spacing: m })), VU = verifyPar(env, req, CU, SCT, 1825, () => tick(4, 'مقارنة تباعد أوسع للشتلات')); done += VU.remote;
+    const M = runs => { const s = summarize(runs, nS), rd = roadApplies ? roadDrift(env, geo, runs) : null, [d, d5] = duneOf(env, runs); return { seedlings: Math.round(mean(runs, r => (r.plotsOut || []).reduce((a, p) => a + p.n0, 0))), water_m3: s.water_m3, cost_aed: s.cost_aed, survival_pct: s.survival_pct, road_pct: rd ? rd.reduction_pct : null, dune_stability_pct: r1(100 * d), dune_stability_y5_pct: r1(100 * d5) }; };
+    const r0 = M(TRr.runs[ci]), c = VU.runs.map(M), ok = c.map(x => x.seedlings > 0 && x.survival_pct >= Math.max(BUDGET.survT, r0.survival_pct - LEAN.SURV_DROP) && (!roadApplies || x.road_pct >= LEAN.ROAD_KEEP * r0.road_pct) && x.dune_stability_pct >= LEAN.DUNE_KEEP * r0.dune_stability_pct && x.dune_stability_y5_pct >= LEAN.Y5_KEEP * r0.dune_stability_y5_pct), J = x => x.seedlings / Math.max(1, r0.seedlings) + x.water_m3 / Math.max(1, r0.water_m3) + x.cost_aed / Math.max(1, r0.cost_aed);
+    let b = -1; c.forEach((x, q) => { if (ok[q] && J(x) < (b < 0 ? 3 : J(c[b]))) b = q; });
+    LEANR = { scope: 'zone', dense_reference: r0, optimised: b < 0 ? r0 : c[b], spacing_factor: b < 0 ? win.cfg.spacing : mulsU[b], candidates: c.map((x, q) => Object.assign({ spacing_factor: mulsU[q], accepted: ok[q] }, x)) };
+    if (b >= 0) { PV4[ci] = CU[b]; TRr.runs[ci] = VU.runs[b]; } ph('lean'); }
   const restSc = SCS.filter((_, i) => i % TSTEP !== 0), RRr = restSc.length ? verifyPar(env, req, [PV4[ci]], restSc, 1825, () => tick(4, `استكمال تحقق الخيار المختار: ${restSc.length} سيناريو`)) : { runs: [[]], remote: 0 };
   done += RRr.remote; win.cfg = PV4[ci]; win._runs = TRr.runs[ci].concat(RRr.runs[0]); if (FS) win.s3 = summarize(win._runs, nS); ph('final');
   // Per-site aggregation from the winner's own runs in the stratified verification
@@ -720,7 +799,7 @@ function job(req, progress) {
         existing_shelter_pct: r1(100 * (st.extShelter || 0)), gw_reduction_pct: geo.plots && geo.plots[i] && geo.plots[i].gw_factor != null ? r1(100 * (1 - geo.plots[i].gw_factor)) : 0,
         network_go: r3(z.go), gwd_m: Math.round(st._soil.gwd0 != null ? st._soil.gwd0 : st._soil.gwd), gwec_ds_m: r1(st._soil.gwec0 != null ? st._soil.gwec0 : st._soil.gwec), drift: r3(site.drift),
         rationale: `${grid.classes[grid.cls[st.cell]]}${st._up ? '، في الجهة المواجهة للريح' : '، في اللب المحمي'}، زحف الرمل ${r3(site.drift)}${st.extShelter >= 0.05 ? `، حماية من أشجار قائمة أعلى الريح ${r1(100 * st.extShelter)}٪` : ''}؛ اختارت الشبكة ${SP_AR[sp]} في ${z.sp[sp]} من ${finalN} سيناريو، والبقاء ${surv}٪` });
-    } else rejected.push({ cell: st.cell, lat, lon, reason: z.go <= .5 ? 'الشبكة العصبية قررت عدم الزراعة هنا' : 'الشبكة أرادت الزراعة لكن سقف التنوع (25٪ للنوع) منعها في أغلب السيناريوهات', network_go: r3(z.go), planted_in_scenarios: z.plantedIn });
+    } else rejected.push({ cell: st.cell, lat, lon, reason: z.go >= 0 && z.go <= .5 ? 'الشبكة العصبية قررت عدم الزراعة هنا' : env.solo ? 'زرعتها الشبكة في أقل من نصف السيناريوهات' : 'الشبكة أرادت الزراعة لكن سقف التنوع (25٪ للنوع) منعها في أغلب السيناريوهات', network_go: r3(z.go), planted_in_scenarios: z.plantedIn });
   });
   // -- Crest belts: every unsimulated strip takes the result of its stratum's representative plot; coverage is measured on the actual active-dune landmarks --
   let RIDGE_OUT = null;
@@ -729,8 +808,8 @@ function job(req, progress) {
     const nRep = tree_placements.length; let nRepl = 0;
     for (const b of BL.belts) { if (repIds.has(b.id)) continue;
       let P = byBelt.get(b.rep) || null;
-      if (!P) { const a = BL.reps.find(r => r.group === b.group && byBelt.has(r.id)); P = a ? byBelt.get(a.id) : null; }
-      if (!P) { const a = BL.reps.find(r => r.kind === b.kind && byBelt.has(r.id)); P = a ? byBelt.get(a.id) : null; }
+      if (!P && !env.solo) { const a = BL.reps.find(r => r.group === b.group && byBelt.has(r.id)); P = a ? byBelt.get(a.id) : null; }
+      if (!P && !env.solo) { const a = BL.reps.find(r => r.kind === b.kind && byBelt.has(r.id)); P = a ? byBelt.get(a.id) : null; }
       if (!P) { rejected.push({ cell: b.cell, lat: b.lat, lon: b.lon, reason: `شريط على ${KIND_AR[b.kind]}: القطعة الممثلة لطبقته لم تُزرع في أغلب السيناريوهات` }); continue; }
       tree_placements.push(Object.assign({}, P, { id: 'T' + (tree_placements.length + 1), cell: b.cell, lat: b.lat, lon: b.lon, drift: b.drift, terrain: grid.classes[grid.cls[b.cell]], replica_of: P.id,
         belt: { kind: b.kind, kind_ar: KIND_AR[b.kind], slope_deg: b.slope_deg, steep: b.steep },
@@ -739,7 +818,7 @@ function job(req, progress) {
     const RC = RIDGE.RC, HB = new Map(), hk = (a, b) => a + ':' + b; for (const b of planted) { const k = hk(Math.floor(b.X / RC), Math.floor(b.Y / RC)); (HB.get(k) || HB.set(k, []).get(k)).push(b); }
     const nearP = (X, Y) => { const a = Math.floor(X / RC), c = Math.floor(Y / RC); for (let i = a - 1; i <= a + 1; i++) for (let j = c - 1; j <= c + 1; j++) for (const q of HB.get(hk(i, j)) || []) if ((q.X - X) ** 2 + (q.Y - Y) ** 2 <= RC * RC) return true; return false; };
     let cov = 0, nC = 0, covC = 0; for (const f of BL.F) { const ok = nearP(f[0], f[1]); if (ok) cov++; if (f[2]) { nC++; if (ok) covC++; } }
-    const covPct = r1(100 * cov / BL.F.length), mul = (nRep + nRepl) / Math.max(1, nRep);
+    const covPct = r1(100 * cov / BL.F.length), mul = env.solo ? 1 : (nRep + nRepl) / Math.max(1, nRep);   // lean belts: totals already count every belt
     RIDGE_OUT = Object.assign({}, BL.stats, { belts_planted: planted.length, simulated_plots: nRep, replicated_plots: nRepl, coverage_pct: covPct, crest_coverage_pct: nC ? r1(100 * covC / nC) : null, target_pct: RIDGE.TARGET_PCT, meets_target: covPct >= RIDGE.TARGET_PCT,
       stab_engine_pct: F.dunes_stab_pct, drift_red_engine_pct: F.drift_red_pct, dem: DEM30.source, dem_pixel_m: DEM30.pixel_m,
       method_ar: `كشف الأعراف (ارتفاع نسبي ≥ ${RIDGE.TPI_CREST} م عن محيط ~330 م) والسفوح المواجهة للريح (ميل ≥ ${RIDGE.SLOPE_MIN}° باتجاه قدوم الرمل) على كل خلية ~30 م داخل المضلع حيث الانجراف ≥ ${E.STAB_T}؛ أشرطة 50 م تُوزع على الأعراف أولًا حتى يقع كل معلم ضمن ${RC} م من شريط؛ المحرك يحاكي قطعة ممثلة لكل طبقة (نوع المعلم، الانحدار، الانجراف، التضاريس) وتُنقل نتيجتها لبقية أشرطة الطبقة؛ نسبة التثبيت والحد من الزحف المعروضة = نتيجة المحرك × نسبة تغطية الأعراف` });
@@ -850,7 +929,7 @@ function job(req, progress) {
       note: G2 && MC ? 'المرحلتان 1 و2 على العامل للترتيب فقط (كل الممرات في دفعة واحدة)؛ الفائزة وحدها تحققت بالمحرك الدقيق على الخادم على ' + VN + ' سيناريو طبقي، وكل أرقام التقرير منه' : G2 && FS ? 'المرحلتان 1 و2 على العامل للترتيب فقط؛ الفائزة وحدها تحققت بالمحرك الدقيق على الخادم على ' + VN + ' سيناريو طبقي، وكل أرقام التقرير منه' : G2 ? 'المرحلتان 1 و2 على العامل للترتيب فقط؛ أفضل 3 والفائزة تحققت بالمحرك الدقيق على الخادم وكل أرقام التقرير منه' : 'ترتيب الغربلة فقط؛ كل الأرقام النهائية من المحرك الدقيق على الخادم' } : null,
     stages: [G ? { stage: 1, device: 'gpu', configs: cfgs.length, scenarios_each: G.scenarios, horizon_days: G.days } : { stage: 1, configs: cfgs.length, scenarios_each: BUDGET.s1, horizon_days: BUDGET.s1Days }, (G2 ? { stage: 2, device: 'gpu', configs: S2.length, scenarios_each: G2.scenarios, horizon_days: G2.days } : { stage: 2, configs: S2.length, scenarios_each: BUDGET.s2, horizon_days: 1825 }), { stage: 3, device: 'server_parallel', configs: FS ? 1 : S3.length, scenarios_each: RN, skipped_finalist_loop: FS, stratified: true, horizon_days: 1825, threads: HELP ? 2 : 1 }, { stage: 4, device: 'server_parallel', task: 'ground_prep', configs: PREPS.length, scenarios_each: SCT.length, horizon_days: 1825 }, { stage: 5, device: 'server_parallel', task: 'chosen_full_verification', configs: 1, scenarios_each: VN, horizon_days: 1825, reuses_stage4_runs: SCT.length }],
     scenario_model: { climate_windows: `${Y0}–${Y1 + 4}`, soil_multipliers: { gwec: [0.8, 1.25], gwd: [0.85, 1.15], ec0: [0.85, 1.2] }, forced_crisis_share: 0.15, crisis_types: CR_K, engine_chaos: 'random etMul/dpMul + random crises per seed' },
-    efficiency: EFF, winner: { name: cfgName(win.cfg), config: win.cfg, stage3: win.s3 }, runner_ups: S3.slice(1).map(x => ({ name: cfgName(x.cfg), config: x.cfg, stage3: x.s3 })), leaderboard: lb,
+    efficiency: EFF, lean_plan: LEANR, winner: { name: cfgName(win.cfg), config: win.cfg, stage3: win.s3 }, runner_ups: S3.slice(1).map(x => ({ name: cfgName(x.cfg), config: x.cfg, stage3: x.s3 })), leaderboard: lb,
     rows: rowsOut, totals, wind_dir_deg: geo.wind_dir_deg || null, model_limits: ['سعة البئر الهيدروليكية غير ممثلة صراحة في محرك ليوا: الطلب اليومي لكل صف معروض لمقارنته بسعة البئر الفعلية', 'كل قطعة في المحرك 50×50 م (2500 م²) وعدد الشتلات فيها يحدده المحرك من تباعد النوع'],
     existing_canopy: geo.existing ? Object.assign({}, geo.existing, { engine_integration: {
       exclude: `قطع تتقاطع مع الغطاء القائم أو ضمن ${CAN_ROOT_BUFFER_M} م منه تُستبعد قبل المحاكاة`,
@@ -1009,6 +1088,7 @@ if (require('worker_threads').isMainThread) {
     try { const env = envFor(m.zreq);
       if (m.op === 'vruns') out = { ok: vruns(env, m.cfgs, m.scs, m.days) };
       else if (m.op === 'fruns') out = { ok: fpart(env, m.cfg, m.fc, m.ks, m.CAL) };
+      else if (m.op === 'lean') out = { ok: leanScreen(geoFor({ zone: m.zreq.zone }), m.cfg, m.ks) };
       else if (m.op === 'lab') out = { ok: m.ks.map(k => labRun(env, m.cfg, m.fc, k, m.pulse)) };
       else if (m.op === 'probe') { const o = {}; for (const c of m.keys) { applyConfig(env, { mix: c.mix, layout: c.layout, spacing: 1, amend: 'none' }); const r = run(env, scenario(60000), 730); let n0 = 0, n = 0; for (const t of r.plotsOut || []) { n0 += t.n0; n += t.n; } o[mixKey(c) + '|' + c.layout] = n0 ? Math.round(1000 * n / n0) / 1000 : 0; } out = { ok: o }; }
       else out = { err: 'bad op' };

@@ -180,6 +180,7 @@ After the verified answer is delivered, an additive background layer (`advisor.j
   - the alternative layout (rows or free);
   - pulse irrigation every 3 days and weekly, delivering the same water as the daily drip. Pulse irrigation is a lab-only option and is off on every verified run.
 - **Fitness:** 40% sand stabilisation (mean of drift reduction and dune stabilisation), 40% five-year seedling survival and 20% water efficiency (living seedlings per m3). Each criterion is taken as a ratio to the standard layout, capped at 2, so no single unit dominates.
+- **Lean plan selection:** after the winner is chosen, large zones get a plant spacing and fence decision per stabilisation belt. The plan uses the fewest seedlings, then the least water and cost, while keeping at least 95% of the dense plan's road protection and 90% of its dune stability. Every representative belt is simulated on its own, so the 25% species cap no longer hides belts from the result. Small zones test wider spacing under the same limits. The comparison is stored in the receipt as `lean_plan`.
 - **Output:**
   - the best 2-3 techniques, each with its effectiveness versus the standard layout, the change in each criterion, and whether it beats the verified plan;
   - the least suitable technique;
