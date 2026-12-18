@@ -21,45 +21,9 @@
 
   <!-- Info panel -->
   <aside id="panel" class="glass">
-    <h1>التجول الافتراضي <small>3D Virtual Walk · Liwa</small></h1>
+    <h1>التجول الافتراضي <small>3D Drone Tour · Liwa</small></h1>
 
-    <!-- Real site picker -->
-    <div class="site">
-      <label class="site-label" for="site-select">الموقع</label>
-      <div class="row">
-        <select id="site-select"></select>
-        <button id="btn-draw" class="pill small" type="button" title="M">ارسم منطقة</button>
-      </div>
-      <form id="custom-form" class="hidden">
-        <label>خط العرض <input id="in-lat" type="number" step="0.0001" min="-85" max="85" dir="ltr" /></label>
-        <label>خط الطول <input id="in-lon" type="number" step="0.0001" min="-180" max="180" dir="ltr" /></label>
-        <label>النطاق
-          <select id="in-size"><option value="1000">1 × 1 كم</option><option value="2000" selected>2 × 2 كم</option><option value="3000">3 × 3 كم</option><option value="4000">4 × 4 كم</option></select>
-        </label>
-        <button class="pill small" type="submit">تحميل</button>
-      </form>
-      <p class="site-title"><b id="site-title">–</b><span id="site-coords" dir="ltr"></span></p>
-      <div class="row">
-        <div class="seg" role="group" aria-label="الإكساء">
-          <button id="tex-sat" type="button" title="T">صور</button>
-          <button id="tex-sand" type="button" title="T">رمال</button>
-          <button id="tex-ana" type="button" title="T">تحليل</button>
-        </div>
-      </div>
-      <div class="row opts">
-        <label title="مصدر صور الأقمار الصناعية">الصور
-          <select id="in-imagery"><option value="esri">Esri ~1 م</option><option value="s2">Sentinel-2 10 م</option></select>
-        </label>
-        <label title="تفاصيل Shape-from-Shading فوق الرمال">SfS
-          <select id="in-sfs"><option value="0">إيقاف</option><option value="1" selected>×1</option><option value="1.8">×1.8</option></select>
-        </label>
-        <label class="exag" title="مبالغة رأسية">↕
-          <select id="in-exag"><option value="1">×1</option><option value="1.5">×1.5</option><option value="2">×2</option></select>
-        </label>
-      </div>
-      <div id="legend-box" class="hidden"><p class="legend-title">طبقات البيئة المصنّفة</p><ul id="legend"></ul></div>
-      <p class="geo"><span><span id="geo-pos" dir="ltr">–</span></span><span id="geo-elev"></span></p>
-    </div>
+    <p class="site-title"><b id="site-title">–</b></p>
 
     <p class="group-title">خطة «رمث» المقترحة</p>
     <div class="stats">
@@ -80,17 +44,6 @@
       <div class="sand-head"><span>تغطية الرمال لسطح الطريق</span><b id="stat-sand">–</b></div>
       <div class="bar"><i id="stat-sand-bar"></i></div>
     </div>
-    <details open>
-      <summary>مصادر البيانات</summary>
-      <ul id="sources"></ul>
-      <button id="btn-export" class="pill small" type="button">⬇ تصدير العناصر (lat/lon) ‹ scene.json</button>
-    </details>
-    <details>
-      <summary>نماذج Blender</summary>
-      <ul id="model-status"></ul>
-      <p class="hint">ضع الملفات في المجلد <code>models/</code> وأعد تحميل الصفحة.</p>
-    </details>
-    <p class="meta" id="fps"></p>
   </aside>
 
   <!-- Timeline and buttons -->
@@ -105,8 +58,7 @@
     </div>
     <div class="actions">
       <button id="btn-time" class="pill" title="وقت الإضاءة: نهار / غروب / ليل (L)">غروب</button>
-      <button id="btn-view" class="pill" title="تبديل الكاميرا (V)">عرض علوي</button>
-      <button id="btn-road" class="pill" type="button" title="الكاميرا على الطريق المحمي بمستوى السائق أو المشاة، باتجاه الكثبان المثبتة">زاوية الطريق</button>
+      <button id="btn-road" class="pill" type="button" title="الدرون فوق الطريق المحمي باتجاه الكثبان المثبتة: منخفض 12 م أو مرتفع 40 م">زاوية الطريق</button>
       <button id="btn-wind" class="pill" type="button" aria-pressed="false" title="خطوط هواء متحركة تُبطئ خلف المصدات والشجيرات">ظل الريح</button>
       <button id="btn-help" class="pill ghost" title="التعليمات">؟</button>
     </div>
@@ -148,23 +100,20 @@
   <div id="intro" class="overlay hidden">
     <div class="card glass">
       <h2>بيئة ليوا مُعاد بناؤها من القمر الصناعي</h2>
-      <p>التضاريس والطرق والنخيل والمباني هنا مستخرجة من صور الأقمار الصناعية والارتفاعات الحقيقية وOpenStreetMap. تمشَّ بينها، وحرّك الخط الزمني لترى نمو خطة «رمث» (الغاف والسمر والأرطى) وانحسار الرمال عن الطريق. اختر موقعاً أو ارسم منطقة جديدة.</p>
+      <p>التضاريس والطرق والنخيل والمباني هنا مستخرجة من صور الأقمار الصناعية والارتفاعات الحقيقية وOpenStreetMap. حلّق فوقها بالدرون، وحرّك الخط الزمني لترى نمو خطة «رمث» وانحسار الرمال عن الطريق.</p>
       <div class="keys">
-        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / الأسهم<span>المشي</span></div>
-        <div><kbd>Shift</kbd><span>الركض</span></div>
-        <div><kbd>الفأرة</kbd><span>الالتفات (انقر على المشهد)</span></div>
-        <div><kbd>V</kbd><span>تبديل العرض العلوي</span></div>
-        <div><kbd>T</kbd><span>صور ⇄ رمال ⇄ طبقات التحليل</span></div>
-        <div><kbd>M</kbd><span>ارسم منطقة جديدة على الخريطة</span></div>
+        <div><kbd>الفأرة</kbd><span>اسحب للدوران حول المنطقة · العجلة للتقريب · الزر الأيمن للإزاحة</span></div>
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / الأسهم<span>طيران الدرون فوق المنطقة</span></div>
+        <div><kbd>Q</kbd><kbd>E</kbd><span>خفض وارتفاع</span></div>
+        <div><kbd>Shift</kbd><span>طيران أسرع</span></div>
         <div><kbd>L</kbd><span>نهار ⇄ غروب ⇄ ليل</span></div>
         <div><kbd>1</kbd>–<kbd>5</kbd> · <kbd>P</kbd><span>السنوات · تشغيل النمو</span></div>
-        <div><kbd>Esc</kbd><span>تحرير المؤشر</span></div>
       </div>
-      <p class="touch-hint">على اللمس: اسحب في يسار الشاشة للمشي، وفي يمينها للالتفات.</p>
+      <p class="touch-hint">على اللمس: اسحب بإصبع للدوران، وبإصبعين للتقريب والإزاحة.</p>
       <button id="btn-start" class="pill big">ابدأ الجولة</button>
     </div>
   </div>
 
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/main.js?v=drone1"></script>
 </body>
 </html>

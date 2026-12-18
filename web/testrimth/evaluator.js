@@ -230,7 +230,7 @@ function ridgeBelts(inside, toXY, bb, tx, ty) {
   const RC = RIDGE.RC, HB = new Map(), hk = (a, b) => a + ':' + b, belts = [];
   const near = (X, Y) => { const a = Math.floor(X / RC), b = Math.floor(Y / RC); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const q of HB.get(hk(i, j)) || []) if ((q.X - X) ** 2 + (q.Y - Y) ** 2 <= RC * RC) return true; return false; };
   const order = F.map((f, i) => i).sort((a, b) => (F[b].kind === 'crest') - (F[a].kind === 'crest') || F[b].tpi - F[a].tpi || F[b].sl - F[a].sl);
-  for (const i of order) { const f = F[i]; if (near(f.X, f.Y)) continue; if (!OSM.clearance(f.la, f.lo).ok || canFrac(f.la, f.lo, 25 + CAN_ROOT_BUFFER_M) > CAN_MAX_FRAC) continue;   // Same existing-canopy safety band as the verification gate
+  for (const i of order) { const f = F[i]; if (near(f.X, f.Y)) continue; const la6 = +f.la.toFixed(6), lo6 = +f.lo.toFixed(6); if (!OSM.clearance(la6, lo6).ok || canFrac(la6, lo6, 25 + CAN_ROOT_BUFFER_M) > CAN_MAX_FRAC) continue;   // Same existing-canopy safety band as the verification gate, checked at the rounded position stored in the receipt: rounding can move a 10 m sample into the next canopy cell
     const b = { id: belts.length, lat: +f.la.toFixed(6), lon: +f.lo.toFixed(6), X: f.X, Y: f.Y, cell: f.cell, kind: f.kind, slope_deg: r1(f.sl), tpi_m: r1(f.tpi), drift: r3(f.drift), steep: f.kind === 'crest' && f.sl >= RIDGE.STEEP };
     belts.push(b); const k = hk(Math.floor(f.X / RC), Math.floor(f.Y / RC)); (HB.get(k) || HB.set(k, []).get(k)).push(b); if (belts.length >= RIDGE.MAX_BELTS) break; }
   // gaps only: belts already protected or occupied by existing trees are left out and not replaced
@@ -654,7 +654,9 @@ function leanOptimise(geo, OPT0, keep, sel = selOf(null)) {
   const wN = 1, wW = sel.prio === 'water' ? 2 : 1, wC = sel.prio === 'cost' ? 2 : 1, wS = wN + wW + wC;
   const J = o => (wN * o.n0 / R0.seedlings + wW * o.water / R0.water + wC * o.cost / R0.cost) / wS;   // equal weight (seedlings, water, cost) unless a priority doubles one
   const coefD = sel.prio === 'diversity' ? Math.max(sel.coef, 0.5) : sel.coef, SEL = Object.assign({}, sel, { coef: coefD }), spT = {}; let spN = 0;
-  const pen = () => monoPen(sharesOf(spT), SEL), setC = A => { for (const k in spT) delete spT[k]; spN = 0; A.forEach(o => { spT[o.sp] = (spT[o.sp] || 0) + o.n0; spN += o.n0; }); };
+  // monoculture penalty of the plan in spT; without species targets it is coef x max(0, top share - threshold), computed in one pass
+  // (same sum order and the same division as sharesOf + monoPen, so the value is bit-identical; this runs for every option of every belt)
+  const pen = () => { if (SEL.targets) return monoPen(sharesOf(spT), SEL); let tot = 0, top = -Infinity, n = 0; for (const k in spT) { const v = spT[k]; tot += v; if (v > top) top = v; n++; } return n && tot > 0 ? SEL.coef * Math.max(0, top / tot - MONO.T) : 0; }, setC = A => { for (const k in spT) delete spT[k]; spN = 0; A.forEach(o => { spT[o.sp] = (spT[o.sp] || 0) + o.n0; spN += o.n0; }); };
   let C = ref.slice(), best = { C: ref, T: R0, j: (setC(ref), 1 + pen()) }, lr = 1, ld = 1, l5 = 1;
   for (let it = 0; it < 60; it++) {   // Lagrangian: choose the best option belt by belt, then raise the price of whichever limit is broken
     fill(C); setC(C); for (let pass = 0; pass < 2; pass++) B.forEach((b, i) => { let bo = C[i], bj = Infinity; const old = C[i], fo = FX[i].get(old), w0 = WI[i], m = w0.length;
@@ -704,24 +706,32 @@ function leanOptimise(geo, OPT0, keep, sel = selOf(null)) {
 // vary: besides the network's own choice, each belt is also tried with each other species of the winning mix at three spacings, so the
 // selection can weigh species balance (monoculture penalty) against seedlings, water, cost, road protection and dune stability
 const VARY_MULS = [1, 1.5, 2];
+let LEAN_PG = null;   // progress callback of the running study while the lean screen runs on this thread
+// forced-species belt runs (one species, own spacing and fence) do not depend on the winning mix, so they are kept per zone and belt:
+// the run for the guessed plan, the run for the GPU winner and later studies of the same zone reuse them
+const LRUN = new Map(), LRUN_MAX = 60000;
 // native species tried on every belt when a share cap is set (ornamental and planted-palm species are left out)
 const NATIVE_ALT = SPECIES.filter(s => !ORN.has(s.key) && s.key !== 'nakhl' && s.category !== 'flower' && SPM.RAINFED.has(s.key)).map(s => s.key);
-function leanScreen(geo, cfg, ks, vary, wide, fl) {
+function leanScreen(geo, cfg, ks, vary, wide, fl, zk = '') { let nb = 0;
+  const ck = (i, k, m, f) => zk + '|' + JSON.stringify([geo.plots[i].belt_id, geo.sites[i].cell, geo.plots[i].ll || null, k, m, f, cfg.prep || null, cfg.amend || null, !!cfg.mixed, LEAN.SCREEN]);
+  const runK = (i, e, m, f, k) => { const key = ck(i, k, m, f), cp = x => x && structuredClone(x); if (LRUN.has(key)) return cp(LRUN.get(key)); const r = leanRun(e, cfg, m, f, scs, k); if (LRUN.size >= LRUN_MAX) LRUN.delete(LRUN.keys().next().value); LRUN.set(key, cp(r)); return r; };
   const dOf = s => grid.drift[s.cell] || 0, dr = geo.sites.map(dOf).sort((a, b) => a - b), shelT = dr[Math.floor(0.4 * (dr.length - 1))] || 0;   // sheltered = drift in the lowest 40% of the zone's belts
   const scs = stratified(24).filter((_, i) => i % Math.round(24 / LEAN.SCREEN) === 0), O = {};
   for (const i of ks) { const e = mkEnv([geo.sites[i]], [geo.plots[i]]), fs = geo.plots[i].crest_fence ? [1] : [0, 1], o = LEAN.MULS.flatMap(m => fs.map(f => leanRun(e, cfg, m, f, scs))).filter(Boolean);
     if (vary) { const seen = new Set(o.map(x => x.sp)), alt = [...new Set((wide ? cfg.mix.concat(NATIVE_ALT) : cfg.mix).concat(fl && !geo.plots[i].crest_fence && dOf(geo.sites[i]) <= shelT ? FLOWER_SP : []))].filter(k => !seen.has(k) && !ORN.has(k) && (k !== 'nakhl' || palmOk(e.sites[0])));
       const s0 = Math.max(0, ...o.map(x => x.surv));   // a species option must survive about as well as the belt's best option (within LEAN.SURV_DROP points)
       const fit = r => r && r.sp === k0 && r.surv >= s0 - LEAN.SURV_DROP / 100; let k0 = null;
-      for (const k of alt) { k0 = k; const first = leanRun(e, cfg, VARY_MULS[0], fs[0], scs, k); if (!fit(first)) continue; o.push(first);   // one trial first: a species that does not survive here is not tried at other spacings
-        for (const m of VARY_MULS) for (const f of fs) { if (m === VARY_MULS[0] && f === fs[0]) continue; const r = leanRun(e, cfg, m, f, scs, k); if (fit(r)) o.push(r); } } }
-    O[geo.plots[i].belt_id] = o; }
+      for (const k of alt) { k0 = k; const first = runK(i, e, VARY_MULS[0], fs[0], k); if (!fit(first)) continue; o.push(first);   // one trial first: a species that does not survive here is not tried at other spacings
+        for (const m of VARY_MULS) for (const f of fs) { if (m === VARY_MULS[0] && f === fs[0]) continue; const r = runK(i, e, m, f, k); if (fit(r)) o.push(r); } } }
+    O[geo.plots[i].belt_id] = o; if (LEAN_PG) LEAN_PG(2 * ++nb, 2 * ks.length, 'screen'); }
   return O; }
 const leanCfg = c => Object.assign({}, c, { spacing: 1, amend: 'none', lean: true }), LZC = new Map();   // LZC: chosen belts per zone and winner
 function leanZone(req, geo, cfg) { const k = JSON.stringify([zreqOf(req), cfg, selOf(req)]); if (!LZC.has(k)) { if (LZC.size >= 6) LZC.delete(LZC.keys().next().value); LZC.set(k, leanZone1(req, geo, cfg)); } const L = LZC.get(k); return L && Object.assign({}, L, { req: Object.assign({}, req, { zone: L.req.zone }) }); }
 function leanZone1(req, geo, cfg) {   // screens the options on both threads, optimises, and rebuilds the zone with one simulated representative per (stratum, option)
-  const all = geo.sites.map((s, i) => i), SV = selOf(req), vary = SV.coef > 0 || !!SV.targets || SV.prio === 'diversity' || SV.maxShare < 1 || SV.flowers, fl = SV.flowers, wide = SV.maxShare < 1 || SV.prio === 'diversity', [a, b] = callHelper({ op: 'lean', zreq: zreqOf(req), cfg, vary, wide, fl, ks: all.filter(i => i % 2) }, () => leanScreen(geo, cfg, all.filter(i => i % 2 === 0), vary, wide, fl)), OPT = Object.assign({}, a, b || leanScreen(geo, cfg, all.filter(i => i % 2), vary, wide, fl));
-  if (!Object.values(OPT).some(o => o.length)) return null; const z = leanOptimise(geo, OPT, LEAN, selOf(req)), G = new Map();
+  const LT0 = Date.now();
+  const zk = JSON.stringify(zreqOf(req)), all = geo.sites.map((s, i) => i), SV = selOf(req), vary = SV.coef > 0 || !!SV.targets || SV.prio === 'diversity' || SV.maxShare < 1 || SV.flowers, fl = SV.flowers, wide = SV.maxShare < 1 || SV.prio === 'diversity', [a, b] = callHelper({ op: 'lean', zreq: zreqOf(req), cfg, vary, wide, fl, ks: all.filter(i => i % 2) }, () => leanScreen(geo, cfg, all.filter(i => i % 2 === 0), vary, wide, fl, zk)), OPT = Object.assign({}, a, b || leanScreen(geo, cfg, all.filter(i => i % 2), vary, wide, fl, zk));
+  const LT = { screen_ms: Date.now() - LT0 }; let lt = Date.now(); if (LEAN_PG) LEAN_PG(0, 1, 'optimise');
+  if (!Object.values(OPT).some(o => o.length)) return null; const z = leanOptimise(geo, OPT, LEAN, selOf(req)), G = new Map(); LT.optimise_ms = Date.now() - lt; lt = Date.now();
   z.belts.forEach((x, i) => { const o = z.chosen[i], k = x.rep + '|' + o.mul + '|' + o.fence + '|' + (o.only || ''); (G.get(k) || G.set(k, { o, rep: x.rep, m: [] }).get(k)).m.push(x); });
   const groups = [...G.values()].map(g => { const md = g.m.map(x => x.drift).sort((p, q) => p - q)[g.m.length >> 1]; g.c = g.m.slice().sort((p, q) => (q.id === g.rep) - (p.id === g.rep) || Math.abs(p.drift - md) - Math.abs(q.drift - md)); g.k = 0; return g; });
   // a stand-in belt must itself be plantable and planted by the network in most verification scenarios; a group with none left is not planted
@@ -730,10 +740,10 @@ function leanZone1(req, geo, cfg) {   // screens the options on both threads, op
     const zone = Object.assign({}, req.zone, { lean: live.map(g => ({ id: g.c[g.k].id, mul: g.o.mul, fence: g.o.fence, ...(g.o.only ? { sp: g.o.only } : {}), m: g.m.map(x => x.id) })) }), r2 = Object.assign({}, req, { zone }), g2 = geoFor(r2), at = new Map(g2.plots.map((p, i) => [p.belt_id, i]));
     // first round: the runs that answer this question are the same five-year runs the final verification needs, so they are made once (on both threads) and reused there;
     // a belt's first planting does not depend on what happens after day 400
-    if (t === 0 && memoOn && cfg.amend !== 'soil' && g2.sites.length) { const V = verifyPar(envFor(zreqOf(r2)), r2, [leanCfg(cfg)], scs, 1825, null).runs[0];
+    if (t === 0 && memoOn && cfg.amend !== 'soil' && g2.sites.length) { let nv = 0; const V = verifyPar(envFor(zreqOf(r2)), r2, [leanCfg(cfg)], scs, 1825, () => { if (LEAN_PG) LEAN_PG(Math.min(scs.length, 2 * ++nv), scs.length, 'standin'); }).runs[0];
       for (const g of live) { const i = at.get(g.c[g.k].id); if (i != null) tested.set(g.c[g.k].id + '|' + k0(g), V.filter(r => r._plots.some(p => p.idx === i && p.day < 400)).length * 2 > scs.length); } }
     const bad = live.filter(g => { const id = g.c[g.k].id, i = at.get(id); if (i == null) return true; const k = id + '|' + k0(g); if (!tested.has(k)) { const e = mkEnv([g2.sites[i]], [g2.plots[i]]); tested.set(k, scs.filter(sc => { leanSite(e, cfg, g.o.mul, g.o.fence, g.o.only); return run(e, sc, 400).plantedSites; }).length * 2 > scs.length); } return !tested.get(k); });
-    if (!bad.length) { const on = new Set(live.flatMap(g => g.m)), off = z.belts.filter(x => !on.has(x)).length; return { req: r2, geo: g2, z, dropped: off }; }
+    if (!bad.length) { const on = new Set(live.flatMap(g => g.m)), off = z.belts.filter(x => !on.has(x)).length; LT.standin_ms = Date.now() - lt; LT.rounds = t + 1; console.log('lean timing', JSON.stringify(LT)); return { req: r2, geo: g2, z, dropped: off }; }
     bad.forEach(g => g.k++); live = live.filter(g => g.k < g.c.length); }
   return null;
 }
@@ -844,7 +854,7 @@ function warm(req, guess, progress) {
   const AES = !!(geo.mode && geo.mode.mode === 'aesthetic'), cfgs = configs(locked, AES, geo.corridor ? COR_SHADE : AES_SHADE, (geo.mode && geo.mode.flower && geo.mode.flower.key) || 'ward', !!(geo.mode && geo.mode.mode === 'mixed'));
   for (const g of guess || []) { const k = cfgs.findIndex(c => mixKey(c) === mixKey(g) && c.layout === g.layout && c.spacing === g.spacing && c.amend === g.amend); if (k < 0) continue;
     const n = Math.min(GPU_S2_TOP, cfgs.length), idx = [k, ...cfgs.map((_, i) => i).filter(i => i !== k)].slice(0, n), one = idx.map((_, i) => i ? 0 : 1), scores = cfgs.map((_, i) => i === k ? 1 : 0);
-    job(Object.assign({}, req, { mode: 'full', warm: true, device: null, gpu: { scores, s2: { idx, scores: one, surv: one, p10: one, scenarios: 0, days: 0 } } }), () => { }); progress({ warmed: planOf(cfgs[k]) }); }
+    job(Object.assign({}, req, { mode: 'full', warm: true, device: null, gpu: { scores, s2: { idx, scores: one, surv: one, p10: one, scenarios: 0, days: 0 } } }), p => { if (p && p.stage != null) progress(Object.assign({}, p, { warm_of: planOf(cfgs[k]) })); }); progress({ warmed: planOf(cfgs[k]) }); }
   return { done: true };
 }
 function job(req, progress) {
@@ -897,7 +907,8 @@ function job(req, progress) {
     efficient_pick: topP !== S3[0], vs_top: topP !== S3[0] ? { name: cfgName(topP.cfg), perf: topP.s3.perf, water_m3: topP.s3.water_m3, cost_aed: topP.s3.cost_aed } : null };
   const win = S3[0]; let LEANR = null; const pick = { mix: win.cfg.mix, layout: win.cfg.layout, spacing: win.cfg.spacing, amend: win.cfg.amend };   // the GPU's choice, before belt or spacing changes
   // Lean belts (large zones): spacing and fences chosen belt by belt; every later step, including verification, runs on that plan
-  if (LEAN.ON && req.lean !== false && geo.belts && !AES && !PV) { const L = leanZone(req, geo, win.cfg); ph('lean');
+  if (LEAN.ON && req.lean !== false && geo.belts && !AES && !PV) { LEAN_PG = (d, n, part) => { const now = Date.now(); if (now - lastP > 700 || d === n || d === 0) { lastP = now; const label = part === 'screen' ? `خطة الحد الأدنى: موازنة الأنواع والتباعد لكل شريط (${d} من ${n})` : part === 'optimise' ? 'خطة الحد الأدنى: اختيار أقل خطة تحقق حدود الطريق والكثبان وسقف الأنواع' : `خطة الحد الأدنى: تحقق خمس سنوات من الأشرطة الممثلة (${d} من ${n} سيناريو)`; progress({ stage: 3, phase: 'lean', label, done: d, total: n, elapsed_s: Math.round((now - t0) / 1000) }); } };
+    let L; try { L = leanZone(req, geo, win.cfg); } finally { LEAN_PG = null; } ph('lean');
     if (L) { req = L.req; geo = L.geo; env = envFor(zreqOf(req)); nS = env.sites.length; win.cfg = leanCfg(win.cfg);
       const c = x => ({ seedlings: x.seedlings, water_m3: Math.round(x.water), cost_aed: Math.round(x.cost), road_pct: r1(100 * x.road), dune_stability_pct: r1(100 * x.dune), dune_stability_y5_pct: r1(100 * x.dune5), fenced_belts: x.fences }), H = {}; L.z.chosen.forEach(o => { const k = o.n0 + (o.fence ? '+fence' : ''); H[k] = (H[k] || 0) + 1; });
       LEANR = { scope: 'belts', rule: 'fewest seedlings, then water and cost, with at least ' + 100 * LEAN.ROAD_KEEP + '% of the dense plan road protection and ' + 100 * LEAN.DUNE_KEEP + '% of its dune stability', dense_reference: c(L.z.ref), optimised: c(L.z.lean), belts_by_seedlings: H, simulated_representatives: nS, belts_dropped: L.dropped, species_balance: L.z.balance, dense_species_balance: L.z.dense_balance , species_cap: L.z.species_cap || null, flowers: L.z.flowers || null}; } }
@@ -1253,7 +1264,7 @@ if (require('worker_threads').isMainThread) {
     try { const env = envFor(m.zreq);
       if (m.op === 'vruns') out = { ok: vruns(env, m.cfgs, m.scs, m.days) };
       else if (m.op === 'fruns') out = { ok: fpart(env, m.cfg, m.fc, m.ks, m.CAL) };
-      else if (m.op === 'lean') out = { ok: leanScreen(geoFor({ zone: m.zreq.zone }), m.cfg, m.ks, !!m.vary, !!m.wide, !!m.fl) };
+      else if (m.op === 'lean') out = { ok: leanScreen(geoFor({ zone: m.zreq.zone }), m.cfg, m.ks, !!m.vary, !!m.wide, !!m.fl, JSON.stringify(m.zreq)) };
       else if (m.op === 'lab') out = { ok: m.ks.map(k => labRun(env, m.cfg, m.fc, k, m.pulse)) };
       else if (m.op === 'probe') { const o = {}; for (const c of m.keys) { applyConfig(env, { mix: c.mix, layout: c.layout, spacing: 1, amend: 'none' }); const r = run(env, scenario(60000), 730); let n0 = 0, n = 0; for (const t of r.plotsOut || []) { n0 += t.n0; n += t.n; } o[mixKey(c) + '|' + c.layout] = n0 ? Math.round(1000 * n / n0) / 1000 : 0; } out = { ok: o }; }
       else out = { err: 'bad op' };

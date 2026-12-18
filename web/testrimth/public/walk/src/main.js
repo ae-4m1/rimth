@@ -18,7 +18,7 @@ import { openPicker } from './picker.js';
 import { makeSandMap, makeRippleNormal, makeDriftAlpha } from './textures.js';
 import { hash2, mulberry32 } from './noise.js';
 import { setLampGlow } from './vegetation.js';
-import { createWindShadow } from './windshadow.js';
+import { createWindShadow } from './windshadow.js?v=drone1';
 
 // ---------- Growth and sand-drift settings (Rimth plan) ----------
 const GROWTH = {
@@ -193,11 +193,11 @@ let sites = [];
 let site = null;
 let heightAt = () => 0;
 let walk, orbit;
-let mode = 'walk';
+let mode = 'orbit';   // the tour is always the free-flying drone (orbit + keyboard flight); ground walking was removed
 let year = 1;
 let playing = false;
-let textureMode = localStorage.getItem('liwa-texture') || 'satellite';
-let imagerySource = localStorage.getItem('liwa-imagery') || 'esri';
+let textureMode = 'satellite';   // fixed: satellite imagery (the sand and analysis textures are not offered)
+let imagerySource = 'esri';
 let loadToken = 0;
 // Embedded in the Rimth dashboard (?from=rimth): the plan, its zone and the existing trees come from the open receipt, nothing is fetched from the engine
 const EMBED = (() => { try { if (new URLSearchParams(location.search).get('from') !== 'rimth') return null; const d = JSON.parse(sessionStorage.getItem('rimth.walk') || 'null'); return d && Number.isFinite(d.lat) && Number.isFinite(d.lon) ? d : null; } catch { return null; } })();
@@ -221,8 +221,8 @@ window.liwa = {
   classAt: (lat, lon) => { const { x, z } = site.geo.toLocal(lat, lon); const c = site.classAt?.(x, z); return c >= 0 ? CLASS_INFO[c].id : null; },
   get site() { return site; },
   get windShadow() { return windShadow; },
-  // Move the walker to a local point (for display and debugging)
-  teleport: (x, z, yawDeg = 0) => { if (mode !== 'walk') setMode('walk'); walk.placeAt(x, z, THREE.MathUtils.degToRad(yawDeg)); },
+  get view() { return { mode, cam: camera.position.toArray().map((v) => +v.toFixed(1)), target: orbit.target.toArray().map((v) => +v.toFixed(1)), walking: walk.enabled }; },
+  teleport: (x, z) => { const d = camera.position.clone().sub(orbit.target); orbit.target.set(x, heightAt(x, z), z); camera.position.copy(orbit.target).add(d); orbit.update(); },   // moves the drone over a local point, same height and heading
 };
 
 init().catch((err) => { console.error(err); stage('error', 'خطأ: ' + err.message); });
@@ -239,6 +239,10 @@ async function init() {
   renderModelStatus();
 
   walk = new WalkControls(camera, renderer.domElement, (x, z) => heightAt(x, z), { joyBase: $('joy'), joyKnob: $('joy-knob') });
+
+  walk.enabled = false;   // ground walking is off: the drone (orbit) is the only camera
+
+  document.body.dataset.mode = 'orbit';
   orbit = new OrbitControls(camera, renderer.domElement);
   orbit.enabled = false;
   orbit.enableDamping = true;
@@ -307,8 +311,8 @@ const inside = (pts, half) => pts.some(([x, z]) => Math.abs(x) < half && Math.ab
 // ---------- Building a site (the full pipeline) ----------
 async function loadSite(s, opts = {}) {
   const token = ++loadToken;
-  const exaggeration = opts.exaggeration ?? +$('in-exag').value;
-  const sfsStrength = opts.sfs ?? +$('in-sfs').value;
+  const exaggeration = opts.exaggeration ?? 1;
+  const sfsStrength = opts.sfs ?? 1;
   const source = opts.imagery ?? imagerySource;
   $('loader').classList.remove('hidden');
   resetStages();
@@ -582,15 +586,16 @@ function roadView() {
   if (!best) return;
   const near = P.filter((q) => Math.hypot(q.x - best.r.pts[best.i][0], q.z - best.r.pts[best.i][1]) < best.d + 120);
   const cx = near.reduce((a, i) => a + i.x, 0) / near.length, cz = near.reduce((a, i) => a + i.z, 0) / near.length;
-  roadViewMode = roadViewMode === 'car' ? 'walker' : 'car';
+  roadViewMode = roadViewMode === 'low' ? 'high' : 'low';
   const { r, i } = best, a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)];
   const tx = b[0] - a[0], tz = b[1] - a[1]; let nx = -tz, nz = tx; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
   if (nx * (cx - r.pts[i][0]) + nz * (cz - r.pts[i][1]) < 0) { nx = -nx; nz = -nz; }   // the side facing the plan
-  const off = roadViewMode === 'car' ? (r.width || 8) / 4 : (r.width || 8) / 2 + 1.2, x = r.pts[i][0] + nx * off, z = r.pts[i][1] + nz * off;
-  if (mode !== 'walk') setMode('walk');
-  walk.eyeHeight = roadViewMode === 'car' ? 1.2 : 1.7;
-  walk.placeAt(x, z, Math.atan2(-(cx - x), -(cz - z)));
-  $('btn-road').textContent = roadViewMode === 'car' ? 'زاوية الطريق: سائق 1.2 م' : 'زاوية الطريق: مشاة 1.7 م';
+  // the drone hovers over the road edge facing the plan: low (12 m) or high (40 m) shot, the target on the planted belts
+  const alt = roadViewMode === 'low' ? 12 : 40, back = roadViewMode === 'low' ? 10 : 45, x = r.pts[i][0] - nx * back, z = r.pts[i][1] - nz * back;
+  orbit.target.set(cx, heightAt(cx, cz), cz);
+  camera.position.set(x, heightAt(x, z) + alt, z);
+  orbit.update();
+  $('btn-road').textContent = roadViewMode === 'low' ? 'زاوية الطريق: درون 12 م' : 'زاوية الطريق: درون 40 م';
 }
 function placeOnRoad(roads) {
   const tiers = [roads.filter((r) => r.rank >= 3 && !r.highway.endsWith('_link')), roads.filter((r) => MAIN_ROADS.has(r.highway)), roads];
@@ -802,34 +807,43 @@ function setYear(y) {
 }
 
 // ---------- Camera ----------
-function setMode(m) {
-  mode = m;
-  if (m === 'orbit') {
-    walk.enabled = false;
-    walk.unlock();
-    const target = new THREE.Vector3(walk.pos.x, heightAt(walk.pos.x, walk.pos.z), walk.pos.z);
-    const back = new THREE.Vector3(Math.sin(walk.yaw), 0, Math.cos(walk.yaw)).multiplyScalar(140);
-    camera.position.copy(target).add(back).add(new THREE.Vector3(0, 120, 0));
-    orbit.target.copy(target);
-    orbit.enabled = true;
-    orbit.update();
-    setShadowBox(180);
-    scene.fog.density = FOG.orbit * TIMES[timeMode].fog;
-  } else {
-    orbit.enabled = false;
-    const t = orbit.target, dir = t.clone().sub(camera.position);
-    walk.placeAt(t.x, t.z, Math.atan2(-dir.x, -dir.z));
-    walk.enabled = true;
-    setShadowBox(70);
-    scene.fog.density = FOG.walk * TIMES[timeMode].fog;
-  }
-  document.body.dataset.mode = m;
-  $('btn-view').textContent = m === 'walk' ? 'عرض علوي' : 'تجوّل';
+// The camera is always a free-flying drone: orbit (drag), zoom (wheel / pinch), pan (right drag) and keyboard flight
+// (W A S D or arrows move over the ground, Q / E lower and raise, Shift faster). setMode keeps its name for the callers.
+function setMode() {
+  mode = 'orbit';
+  walk.enabled = false;
+  walk.unlock();
+  // first view: the whole planted zone in frame (centre and size of the plan), otherwise the start point on the road
+  const P = site ? site.plan : [];
+  let cx = walk.pos.x, cz = walk.pos.z, far = Math.min(900, Math.max(220, (site ? site.size : 2000) * 0.22));
+  if (P.length) { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const i of P) { if (i.x < x0) x0 = i.x; if (i.x > x1) x1 = i.x; if (i.z < z0) z0 = i.z; if (i.z > z1) z1 = i.z; }
+    cx = (x0 + x1) / 2; cz = (z0 + z1) / 2; far = Math.min(1800, Math.max(160, 0.62 * Math.hypot(x1 - x0, z1 - z0))); }
+  const target = new THREE.Vector3(cx, heightAt(cx, cz), cz);
+  const back = new THREE.Vector3(Math.sin(walk.yaw), 0, Math.cos(walk.yaw)).multiplyScalar(far);
+  camera.position.copy(target).add(back).add(new THREE.Vector3(0, far * 0.75, 0));
+  orbit.target.copy(target);
+  orbit.enabled = true;
+  orbit.update();
+  setShadowBox(180);
+  scene.fog.density = FOG.orbit * TIMES[timeMode].fog;
+  document.body.dataset.mode = 'orbit';
+}
+const flyKeys = new Set();
+function droneFly(dt) {
+  if (!flyKeys.size) return;
+  const k = (c) => flyKeys.has(c), f = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0), r = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0), u = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0);
+  const fw = orbit.target.clone().sub(camera.position); fw.y = 0; if (fw.lengthSq() < 1e-6) fw.set(0, 0, -1); fw.normalize();
+  const rt = new THREE.Vector3(-fw.z, 0, fw.x), dist = camera.position.distanceTo(orbit.target), v = Math.min(400, Math.max(25, dist * 0.9)) * (k('ShiftLeft') || k('ShiftRight') ? 2.5 : 1) * dt;
+  const mv = fw.multiplyScalar(f * v).add(rt.multiplyScalar(r * v)), lim = site ? site.size / 2 - 20 : 1e9;
+  const nx = Math.max(-lim, Math.min(lim, orbit.target.x + mv.x)), nz = Math.max(-lim, Math.min(lim, orbit.target.z + mv.z));
+  mv.set(nx - orbit.target.x, 0, nz - orbit.target.z); orbit.target.add(mv); camera.position.add(mv);
+  orbit.target.y = heightAt(orbit.target.x, orbit.target.z);
+  if (u) camera.position.y += u * v * 0.8;
 }
 
 // ---------- Interface ----------
 function renderModelStatus() {
-  const ul = $('model-status');
+  const ul = $('model-status'); if (!ul) return;
   ul.innerHTML = '';
   for (const t of MODEL_TYPES) {
     const ok = models[t].source === 'blender';
@@ -853,11 +867,11 @@ function renderSiteInfo() {
   $('d-struct-src').textContent = `(OSM ${s.counts.structOsm} · صورة ${s.counts.structDet})`;
   $('d-lamps').textContent = s.counts.lamps;
   $('site-title').textContent = s.def.name || 'موقع مخصص';
-  $('site-coords').textContent = `${formatLatLon(s.def.lat, s.def.lon)} · ${(s.size / 1000).toFixed(1)}×${(s.size / 1000).toFixed(1)} كم`;
+  if ($('site-coords')) $('site-coords').textContent = `${formatLatLon(s.def.lat, s.def.lon)} · ${(s.size / 1000).toFixed(1)}×${(s.size / 1000).toFixed(1)} كم`;
 
   // Analysis layers
   const a = s.analysis;
-  $('legend').innerHTML = a
+  if ($('legend')) $('legend').innerHTML = a
     ? CLASS_INFO.map((c, i) => `<li><i style="background:rgb(${c.color})"></i><span>${c.name}</span><b>${(a.stats.fractions[i] * 100).toFixed(1)}٪</b></li>`).join('') +
       (a.stats.slipAzimuth != null ? `<li class="note">اتجاه أوجه الانهيار الغالب: ${Math.round(a.stats.slipAzimuth)}° (${compass(a.stats.slipAzimuth)})</li>` : '')
     : '<li class="note">تنبيه: لا توجد صورة قمر صناعي — لم يُجرَ التحليل</li>';
@@ -866,7 +880,7 @@ function renderSiteInfo() {
   const rows = [
     ['الارتفاعات', s.dem ? `DEM حقيقي · z${s.dem.zoom} (~${Math.round(s.dem.resolution)} م/بكسل) · ${Math.round(s.terrain.minElevation)}–${Math.round(s.terrain.minElevation + s.terrain.maxHeight / s.terrain.exaggeration)} م` : 'تنبيه: تعذّر — تضاريس إجرائية', !!s.dem],
     ['الصور', s.img ? `${IMAGERY[s.img.source].name} · z${s.img.zoom} (~${s.img.resolution.toFixed(1)} م/بكسل)` : 'تنبيه: تعذّر — خامة رمال فقط', !!s.img],
-    ['الشبكة', `${s.segments}×${s.segments} (${(s.size / s.segments).toFixed(1)} م) ${a && s.img.source === 'esri' && +$('in-sfs').value ? '+ تفاصيل SfS' : ''}`, true],
+    ['الشبكة', `${s.segments}×${s.segments} (${(s.size / s.segments).toFixed(1)} م) ${a && s.img.source === 'esri' && 1 ? '+ تفاصيل SfS' : ''}`, true],
     ['OSM', s.syntheticRoad ? `تنبيه: ${s.osm.error ? 'Overpass غير متاح' : 'لا طرق في النطاق'} — طريق افتراضي` : `${s.roads.length} مقطع طريق (${roadKm.toFixed(1)} كم) · ${s.osm.f.buildings.length} مبنى · ${s.osm.f.barriers.length} سياج · ${s.osm.f.lamps.length} إنارة${s.osm.f.legacy ? ' (طرق فقط)' : ''} — ${s.osm.source}`, !s.syntheticRoad],
     ['مسافة الأمان', `${s.counts.rejected} شجرة/شجيرة استُبعدت (أقرب من 3.5 م للإسفلت، أو داخل جزيرة وسطى، أو في ${s.counts.islands.islands} جزيرة/مثلث محصور بين الطرق)`, true],
     ['المباني والسياجات', `${s.counts.clearance.moved} مبنى أُزيح و${s.counts.clearance.removed} حُذف (أقرب من 5 م لطريق معبّد)، ${s.counts.clearance.fences} لوح سياج أُزيل`, true],
@@ -874,68 +888,17 @@ function renderSiteInfo() {
     ['خطة «رمث»', EMBED ? `الخطة المفتوحة في رمث${EMBED.receipt ? ' · الإيصال ' + EMBED.receipt : ''} (${s.plan.length} عنصر)${EMBED.note ? ' · ' + EMBED.note : ''}` : s.auto ? `حزام تلقائي على الرمال المفتوحة (${s.plan.length} عنصر)` : `data/scene.json (${s.plan.length} عنصر)`, true],
     ['زمن البناء', `${(s.totalMs / 1000).toFixed(1)} ث — ` + STAGES.map(([id]) => stageLog[id] != null ? `${(stageLog[id] / 1000).toFixed(1)}` : '–').join(' / '), true],
   ];
-  $('sources').innerHTML = rows.map(([k, v, ok]) => `<li class="${ok ? '' : 'warn'}"><b>${k}</b><span>${v}</span></li>`).join('');
-  for (const [id, m] of [['tex-sat', 'satellite'], ['tex-sand', 'sand'], ['tex-ana', 'analysis']]) $(id).disabled = !s.terrain.modes.includes(m);
-  syncTextureButtons();
+  if ($('sources')) $('sources').innerHTML = rows.map(([k, v, ok]) => `<li class="${ok ? '' : 'warn'}"><b>${k}</b><span>${v}</span></li>`).join('');
   $('attrib').textContent = [s.img && ATTRIBUTION[s.img.source], s.dem && ATTRIBUTION.dem, !s.syntheticRoad && ATTRIBUTION.osm].filter(Boolean).join(' · ');
-  const sel = $('site-select');
-  sel.value = s.def.id || 'custom';
-  $('custom-form').classList.toggle('hidden', !!s.def.id);
-  $('in-lat').value = s.def.lat.toFixed(5); $('in-lon').value = s.def.lon.toFixed(5); $('in-size').value = String(s.size);
 }
 
 const compass = (deg) => ['الشمال', 'الشمال الشرقي', 'الشرق', 'الجنوب الشرقي', 'الجنوب', 'الجنوب الغربي', 'الغرب', 'الشمال الغربي'][Math.round(deg / 45) % 8];
 
-function syncTextureButtons() {
-  const eff = site?.terrain.modes.includes(textureMode) ? textureMode : site?.terrain.modes[0];
-  $('tex-sat').classList.toggle('on', eff === 'satellite');
-  $('tex-sand').classList.toggle('on', eff === 'sand');
-  $('tex-ana').classList.toggle('on', eff === 'analysis');
-  $('legend-box').classList.toggle('hidden', eff !== 'analysis');
-}
-function setTexture(m) {
-  textureMode = m;
-  localStorage.setItem('liwa-texture', m);
-  site?.terrain.setTexture(m);
-  syncTextureButtons();
-}
-
-function reloadWith(opts = {}) { if (site) loadSite(site.def, opts); }
-
 function setupUI() {
-  const sel = $('site-select');
-  sel.innerHTML = sites.map((s) => `<option value="${s.id}">${s.name}</option>`).join('') + '<option value="custom">إحداثيات مخصصة…</option>';
-  sel.addEventListener('change', () => {
-    if (sel.value === 'custom') { $('custom-form').classList.remove('hidden'); return; }
-    const s = sites.find((x) => x.id === sel.value);
-    history.replaceState(null, '', `?site=${s.id}`);
-    loadSite(s);
-  });
-  $('custom-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const lat = +$('in-lat').value, lon = +$('in-lon').value, size = +$('in-size').value;
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85) return;
-    goTo({ lat, lon, size });
-  });
-  $('btn-draw').addEventListener('click', async () => {
-    walk.unlock();
-    const r = await openPicker({ sites, current: site && { lat: site.def.lat, lon: site.def.lon, size: site.size } });
-    if (r) goTo(r);
-  });
-  $('in-imagery').value = imagerySource;
-  $('in-imagery').addEventListener('change', () => { imagerySource = $('in-imagery').value; localStorage.setItem('liwa-imagery', imagerySource); reloadWith(); });
-  $('in-exag').addEventListener('change', () => reloadWith());
-  $('in-sfs').addEventListener('change', () => reloadWith());
-  $('tex-sat').addEventListener('click', () => setTexture('satellite'));
-  $('tex-sand').addEventListener('click', () => setTexture('sand'));
-  $('tex-ana').addEventListener('click', () => setTexture('analysis'));
-  $('btn-export').addEventListener('click', exportScene);
-
   const slider = $('year-slider');
   slider.addEventListener('input', () => { playing = false; updatePlay(); setYear(parseFloat(slider.value)); });
   $('btn-play').addEventListener('click', () => { playing = !playing; if (playing && year >= 5) setYear(1); updatePlay(); });
   document.querySelectorAll('[data-year]').forEach((b) => b.addEventListener('click', () => { playing = false; updatePlay(); setYear(+b.dataset.year); }));
-  $('btn-view').addEventListener('click', () => setMode(mode === 'walk' ? 'orbit' : 'walk'));
   $('btn-road').addEventListener('click', () => roadView());
   $('btn-wind').addEventListener('click', () => { const on = !windShadow.visible; windShadow.setVisible(on); $('btn-wind').classList.toggle('on', on); $('btn-wind').setAttribute('aria-pressed', on); $('wind-key').hidden = !on; });
   $('btn-time').addEventListener('click', () => applyTime(TIME_ORDER[(TIME_ORDER.indexOf(timeMode) + 1) % TIME_ORDER.length]));
@@ -944,17 +907,16 @@ function setupUI() {
   $('btn-start').addEventListener('click', (e) => {
     e.stopPropagation();
     $('intro').classList.add('hidden');
-    if (mode === 'walk' && !isTouch) walk.lock();
   });
   window.addEventListener('keydown', (e) => {
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || !$('picker').classList.contains('hidden')) return;
-    if (e.code === 'KeyV') setMode(mode === 'walk' ? 'orbit' : 'walk');
+    if (/^(Key[WASDQE]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) { flyKeys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }
     if (e.code === 'KeyP') $('btn-play').click();
     if (e.code === 'KeyL') $('btn-time').click();
-    if (e.code === 'KeyT') { const ms = site?.terrain.modes || []; setTexture(ms[(ms.indexOf(textureMode) + 1) % ms.length]); }
-    if (e.code === 'KeyM' && !EMBED) $('btn-draw').click();
     if (e.code.startsWith('Digit')) { const d = +e.code.slice(5); if (d >= 1 && d <= 5) { playing = false; updatePlay(); setYear(d); } }
   });
+  window.addEventListener('keyup', (e) => flyKeys.delete(e.code));
+  window.addEventListener('blur', () => flyKeys.clear());
   document.addEventListener('pointerlockchange', () => document.body.classList.toggle('locked', walk.isLocked));
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -1003,8 +965,8 @@ function tick() {
     setYear(y);
   }
   let focus;
-  if (mode === 'walk') { walk.update(dt); focus = walk.pos; }
-  else {
+  {
+    droneFly(dt);
     orbit.update();
     const minY = heightAt(camera.position.x, camera.position.z) + 3;
     if (camera.position.y < minY) camera.position.y = minY;
@@ -1027,7 +989,7 @@ function tick() {
     }
   }
   updateParticles(dt, focus.x, focus.z);
-  windShadow.update(dt, focus.x, focus.z, year, mode === 'walk' ? 45 : 110);
+  windShadow.update(dt, year, camera.position.distanceTo(orbit.target));
   renderer.render(scene, camera);
 
   fpsAcc += dt; fpsFrames++; geoAcc += dt;
@@ -1041,11 +1003,11 @@ function tick() {
     const g = site.geo.toLatLon(focus.x, focus.z);
     const asl = site.terrain.minElevation + heightAt(focus.x, focus.z) / site.terrain.exaggeration;
     const c = site.classAt?.(focus.x, focus.z);
-    $('geo-pos').textContent = formatLatLon(g.lat, g.lon);
-    $('geo-elev').textContent = (site.dem ? `${Math.round(asl)} م ف.س.ب` : '') + (c >= 0 ? ` · ${CLASS_INFO[c].name}` : '');
+    if ($('geo-pos')) $('geo-pos').textContent = formatLatLon(g.lat, g.lon);
+    if ($('geo-elev')) $('geo-elev').textContent = (site.dem ? `${Math.round(asl)} م ف.س.ب` : '') + (c >= 0 ? ` · ${CLASS_INFO[c].name}` : '');
   }
   if (fpsAcc > 0.5) {
-    $('fps').textContent = `${Math.round(fpsFrames / fpsAcc)} FPS · ${renderer.info.render.calls} draw calls · ${(renderer.info.render.triangles / 1e6).toFixed(2)}M مثلث`;
+    if ($('fps')) $('fps').textContent = `${Math.round(fpsFrames / fpsAcc)} FPS · ${renderer.info.render.calls} draw calls · ${(renderer.info.render.triangles / 1e6).toFixed(2)}M مثلث`;
     fpsAcc = 0; fpsFrames = 0;
   }
 }
