@@ -26,6 +26,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stat b { font-variant-numeric: tabular-nums; }
 .stat em { font-style: normal; font-size: 12px; color: var(--muted); text-align: left; direction: ltr; }
 .dot { width: 10px; height: 10px; border-radius: 50%; }
+.dot.flower { background: conic-gradient(#e63946, #ffd60a, #9d4edd, #ff70a6, #e63946); }
 .dot.ghaf { background: #6c7c43; } .dot.samr { background: #9aa84f; } .dot.arta { background: #c2b07a; } .dot.fence { background: #b38f57; border-radius: 2px; }
 .sand { margin-top: 14px; }
 .sand-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
@@ -179,3 +180,11 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 6px; margin: 0 1px; b
 /* Embedded in the Rimth dashboard: the zone comes from the plan, so the site picker and the model folder notes are hidden; room is left for the dashboard's return button */
 body.embed #site-select, body.embed #btn-draw, body.embed #custom-form, body.embed .site-label, body.embed #panel details:last-of-type { display: none !important; }
 @media (max-width: 720px) { body.embed #panel { top: 60px; max-height: calc(100vh - 230px); } }
+
+/* wind shadow toggle and key */
+#btn-wind.on { background: rgba(120, 190, 235, .28); border-color: rgba(160, 215, 245, .7); }
+.wind-key { position: fixed; left: 16px; bottom: 96px; z-index: 30; max-width: 300px; padding: 10px 12px; border-radius: 12px; background: rgba(20, 16, 10, .72); color: #f3ead8; font-size: 12px; line-height: 1.55; display: flex; flex-direction: column; gap: 3px; backdrop-filter: blur(6px); }
+.wind-key[hidden] { display: none; }
+.wind-key small { opacity: .7; font-size: 10.5px; }
+.wind-key .wk { display: inline-block; width: 22px; height: 3px; border-radius: 2px; margin-inline-end: 7px; vertical-align: middle; }
+.wind-key .wk.fast { background: #dfeeff; } .wind-key .wk.calm { background: #ffb347; width: 8px; }

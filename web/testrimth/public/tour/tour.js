@@ -126,7 +126,8 @@ const SAMPLE = [[23.116049,53.758507],[23.119522,53.75267],[23.112418,53.749752]
     const b = el('button', 'rt-info', esc(T.info)); b.type = 'button'; b.title = T.info; b.setAttribute('aria-label', T.info); b.onclick = start; brand.insertBefore(b, brand.firstChild);
     // The tour opens by itself on every visit (once per browser tab, so switching the language does not restart it);
     // clicking outside the card or pressing Esc closes it
-    if (!sessionStorage.getItem(AUTO)) setTimeout(() => { if (ui) return; sessionStorage.setItem(AUTO, '1'); localStorage.setItem(SEEN, '1'); start(); }, 900);
+    if (!sessionStorage.getItem(AUTO)) { const auto = () => setTimeout(() => { if (ui) return; sessionStorage.setItem(AUTO, '1'); localStorage.setItem(SEEN, '1'); start(); }, 900);   // waits for the opening orb screen
+      const ov = document.getElementById('rIntro'); if (ov && !ov.hidden) addEventListener('rimth:introdone', auto, { once: true }); else auto(); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

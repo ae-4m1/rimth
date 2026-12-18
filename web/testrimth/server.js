@@ -15,7 +15,7 @@ const GROQ_KEY = process.env.GROQ_API_KEY || '';
 const MODEL = process.env.TR_MODEL || 'openai/gpt-oss-120b';
 fs.mkdirSync(RCPT, { recursive: true });
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8' };
-const SP4 = { ghaf: 'الغاف', samr: 'السمر', rimth: 'الرمث', thumam: 'الثمام', arta: 'الأرطى', nakhl: 'النخيل', dafla: 'الدفلة', plumeria: 'الياسمين الهندي', sidr: 'السدر', ward: 'الجهنمية' };
+const SP4 = { ghaf: 'الغاف', samr: 'السمر', rimth: 'الرمث', thumam: 'الثمام', arta: 'الأرطى', nakhl: 'النخيل', plumeria: 'الياسمين الهندي', sidr: 'السدر', ward: 'الجهنمية', ghada: 'الغضا', markh: 'المرخ', awsaj: 'العوسج', harmal: 'الحرمل', athl: 'الأثل', arak: 'الأراك', salam: 'السلم', qataf: 'القطف', sabat: 'الصبط', shnan: 'الشنان' };
 const CAUSE_AR = { thirst: 'العطش', heat: 'الحرارة', salt: 'الملوحة', burial: 'الدفن بالرمل', deflation: 'تعرية الجذور', other: 'أخرى', flood: 'السيول' };
 const EMOJI = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}\u2713\u2714\u2705\u274C\u2B50\u25C9]/gu;
 const noEmoji = s => String(s == null ? '' : s).replace(EMOJI, '').replace(/[ \t]{2,}/g, ' ').trim();
@@ -279,7 +279,7 @@ function verifyGate(resp, rc) {
   if (rc.historical_scenarios + rc.forecast_scenarios !== rc.scenarios_tested) return 'scenario split mismatch';
   if (rc.device && rc.device.kind === 'pc_gpu' && !(rc.gpu_screening && rc.gpu_screening.cuda && rc.gpu_screening.task === rc.device.task)) return 'gpu stamp without gpu task';
   if (CANOPY && rc.existing_canopy) { const C = CANOPY, at = (la, lo) => { const r = Math.floor((C.lat1 - la) / C.dlat), c = Math.floor((lo - C.lon0) / C.dlon); return r < 0 || c < 0 || r >= C.rows || c >= C.cols ? 0 : C.mask[r * C.cols + c]; };
-    for (const t of rc.tree_placements) { const kx = 111320 * Math.cos(t.lat * Math.PI / 180); let n = 0, k = 0; for (let y = -40; y <= 40; y += 10) for (let x = -40; x <= 40; x += 10) { n++; k += at(t.lat + y / 111320, t.lon + x / kx); } if (k / n > 0.02) return 'plot on existing canopy: ' + t.id; } }
+    for (const t of rc.tree_placements) { const kx = 111320 * Math.cos(t.lat * Math.PI / 180); let n = 0, k = 0; const h = t.can_window_m === 10 ? 10 : 40; for (let y = -h; y <= h; y += 10) for (let x = -h; x <= h; x += 10) { n++; k += at(t.lat + y / 111320, t.lon + x / kx); } if (k / n > 0.02) return 'plot on existing canopy: ' + t.id; } }   // 10 m round roadside-corridor plot centres (their 10 m samples are root-buffer checked in the evaluator), 40 m for standard 50 m plots (half plot + 15 m root buffer)
   if (rc.device && /Stage 2/.test(rc.device.label || '') && !(rc.gpu_screening && rc.gpu_screening.stage2)) return 'stage 2 stamp without gpu stage 2';
   if (rc.totals && rc.totals.seedlings !== rc.tree_placements.reduce((a, t) => a + t.seedlings, 0)) return 'total seedlings mismatch';
   if (rc.ground_prep) { const G = rc.ground_prep, first = G.options.findIndex(o => o.passes), ci = G.options.findIndex(o => o.prep === G.chosen);
@@ -733,10 +733,10 @@ function smallTalk(kind, q, rc, L) {
   };
   return { status: 'ok', kind: 'chat', route: 'chat_smalltalk', intent: kind, in_model: true, grounded: true, reply: pick(T[kind]) + (kind === 'greet' || kind === 'how' ? plan : '') };
 }
-const CHAT_SP = ['ghaf', 'samr', 'arta', 'rimth', 'thumam', 'sidr', 'nakhl'];
+const CHAT_SP = ['ghaf', 'samr', 'arta', 'rimth', 'thumam', 'sidr', 'nakhl', 'ghada', 'markh', 'awsaj', 'harmal', 'athl', 'arak', 'salam', 'qataf', 'sabat', 'shnan'];   // the research extension species are marked as such in the species facts
 function chatFacts() {
   const b = (META && META.budget) || {};
-  const sp = SPX.filter(s => CHAT_SP.includes(s.key)).map(s => `- ${s.key} (${s.ar}, ${s.sci}): ${s.form}; height up to ${s.hMax} m; roots to ${s.rootMax} m; soil salinity tolerance ${s.salTol} dS/m; heat tolerance ${s.heatTol} C; drought tolerance ${s.drought} (0-1); sand binding ${s.binder} (0-1); establishment ${s.estDays} days; ${RAINFED_KEYS.has(s.key) ? 'lives without irrigation once established (about two years of establishment watering)' : 'needs permanent drip irrigation'}${s.toxic ? '; toxic if eaten' : ''}.`).join('\n');
+  const sp = SPX.filter(s => CHAT_SP.includes(s.key)).map(s => `- ${s.key} (${s.ar}, ${s.sci}): ${s.form}; height up to ${s.hMax} m; roots to ${s.rootMax} m; soil salinity tolerance ${s.salTol} dS/m; heat tolerance ${s.heatTol} C; drought tolerance ${s.drought} (0-1); sand binding ${s.binder} (0-1); establishment ${s.estDays} days; ${RAINFED_KEYS.has(s.key) ? 'drought hardy' : 'needs permanent drip irrigation'}; in the plan every seedling gets at least 100% of its daily water need for all five years, by network or tanker${s.toxic ? '; toxic if eaten' : ''}${s.research_extension ? '; RESEARCH EXTENSION: estimated values, not calibrated in Liwa and not trained in the network' : ''}.`).join('\n');
   return `[Rimth platform]
 - A digital twin of the Mzaira'a sector of Liwa (Abu Dhabi, UAE): Copernicus 30 m terrain, a Sentinel-2 mask of existing tree cover, OpenStreetMap roads and buildings.
 - A frozen NEAT neural network (champion of generation ${META ? META.gen : 8093}) decides how each plot and seedling responds to sand, heat, water and salt stress.
@@ -784,19 +784,22 @@ async function chatLLM(msgs, rc, L) {
 // ── Plan editing from the chat: the language model only turns the request into settings (species, shares, priority, fences,
 // density, monoculture penalty); they are checked against fixed lists and ranges, and the engine reruns the same zone and
 // computes every number. The model never writes a result number.
-const EDIT_SP = ['ghaf', 'samr', 'rimth', 'thumam', 'arta', 'nakhl', 'sidr'], EDIT_PRIO = ['diversity', 'road', 'water', 'cost'];
-const EDIT_NAMES = { ghaf: /غاف|ghaf|prosopis/i, samr: /سمر|samr|acacia/i, rimth: /رمث|rimth|haloxylon/i, thumam: /ثمام|thumam|panicum/i, arta: /ارطى|أرطى|ارطي|أرطي|arta|calligonum/i, nakhl: /نخل|نخيل|palm/i, sidr: /سدر|sidr|ziziphus/i };
-const EDIT_Q = /(نوع|نوّع|تنويع|ضيف|اضف|أضف|زد|زيد|ارفع|قلل|قلّل|خفف|خفّف|نقص|انقص|ركز|ركّز|بدل|بدّل|غير|غيّر|استبدل|شيل|احذف|بدون|بلا|اجعل|خل |خلي|كثف|كثّف|عدل|عدّل|وفر|وفّر|diversif|add |more |less |reduce|lower|increase|raise|focus|prioriti|replace|remove|without|swap|switch|cheaper|denser|sparser|spacing|budget)/i;
+const EDIT_SP = ['ghaf', 'samr', 'rimth', 'thumam', 'arta', 'nakhl', 'sidr', 'ghada', 'markh', 'awsaj', 'harmal', 'athl', 'arak', 'salam', 'qataf', 'sabat', 'shnan'], EDIT_PRIO = ['diversity', 'road', 'water', 'cost'];
+const EDIT_NAMES = { ghaf: /غاف|ghaf|prosopis/i, samr: /سمر|samr|acacia/i, rimth: /رمث|rimth|haloxylon/i, thumam: /ثمام|thumam|panicum/i, arta: /ارطى|أرطى|ارطي|أرطي|arta|calligonum/i, nakhl: /نخل|نخيل|palm/i, sidr: /سدر|sidr|ziziphus/i, ghada: /غضا|ghada|haloxylon persicum/i, markh: /مرخ|markh|leptadenia/i, awsaj: /عوسج|awsaj|lycium/i, harmal: /حرمل|harmal|rhazya/i, athl: /اثل|أثل|طرفاء|طرفا|athel|athl|tamarix|tamarisk/i, arak: /اراك|أراك|arak|salvadora/i, salam: /سلم|salam|ehrenbergiana/i, qataf: /قطف|خنصير|qataf|atriplex|saltbush/i, sabat: /صبط|ثيل|sabat|stipagrostis/i, shnan: /شنان|اشنان|أشنان|حرض|shnan|seidlitzia|anabasis/i };
+const EDIT_Q = /(زهور|زهر|ازهار|أزهار|ورود|الوان|ألوان|flower|نوع|نوّع|تنويع|ضيف|اضف|أضف|زد|زيد|ارفع|قلل|قلّل|خفف|خفّف|نقص|انقص|ركز|ركّز|بدل|بدّل|غير|غيّر|استبدل|شيل|احذف|بدون|بلا|اجعل|خل |خلي|كثف|كثّف|عدل|عدّل|وفر|وفّر|diversif|add |more |less |reduce|lower|increase|raise|focus|prioriti|replace|remove|without|swap|switch|cheaper|denser|sparser|spacing|budget)/i;
+const FLOWER_ASK = /(زهور|زهر|ازهار|أزهار|مزهر|ورود|الوان|ألوان|ملقح|ملقّح|flower|bloom|pollinator)/i;
 const WHY_Q = /^\s*(ليش|لماذا|ليه|لم |كيف|كم|ما |ماذا|هل|شو|وش|why|how|what|which|is |are |does |do |can you explain|explain)/i;
 const SYS_EDIT = `You read one message from a user of Rimth, a dune-greening planner for Liwa (Mzaira'a). An active plan is shown to them.
 Decide whether the message asks to CHANGE the plan ("edit") or only asks something about it ("question"). Questions such as "why did you choose arta?" or "how much water?" are "question".
 For an edit, translate the wish into settings only. Never write survival, cost, water, road or seedling numbers: the physics engine computes them.
-Species keys: ghaf, samr, rimth, thumam, arta, nakhl, sidr. Priorities: diversity, road, water, cost.
+Species keys: ghaf, samr, rimth, thumam, arta, nakhl, sidr, ghada, markh, awsaj, harmal, athl, arak, salam, qataf, sabat, shnan (the last ten are a research extension). Priorities: diversity, road, water, cost.
 Return JSON only:
 {"kind":"edit"|"question",
  "species_pct": {key: percent} or null  (only when the user asks for shares or more/less of a species; use the current shares below as the starting point; percents sum to 100),
  "add_species": [keys] , "remove_species": [keys],
  "monoculture_penalty": number between 0 and 1 or null (raise it, for example 0.5, when the user asks for more variety),
+ "max_species_share": number between 0.2 and 1 or null (cap on the share of any one species, for example 0.4 for "no species above 40%"),
+ "flowers": true or null (true when the user asks for flowers, colour, flowering plants, pollinators or beautification; native flowers then go only in sheltered back rows near the road, never on the dune front),
  "priority": one of the priorities or null,
  "fences": "on" | "off" | null, "density": "lower" | "higher" | null,
  "summary_ar": "one short Arabic sentence describing the requested change, without numbers other than the user's", "summary_en": "the same in English"}`;
@@ -812,9 +815,11 @@ function editFrom(o, rc) {
     if (e.length && s > 0) targets = Object.fromEntries(e.map(([k, v]) => [k, Math.round(1000 * v / s) / 1000])); }
   if (targets) sel.targets = targets;
   if (o.monoculture_penalty != null && isFinite(+o.monoculture_penalty)) sel.mono = Math.round(100 * clamp01(o.monoculture_penalty)) / 100;
+  if (o.max_species_share != null && isFinite(+o.max_species_share) && +o.max_species_share > 0) { const v = +o.max_species_share > 1 ? +o.max_species_share / 100 : +o.max_species_share; sel.max_share = Math.round(100 * Math.min(1, Math.max(0.2, v))) / 100; }
   if (EDIT_PRIO.includes(o.priority)) sel.prio = o.priority;
   if (o.fences === 'on' || o.fences === 'off') sel.fences = o.fences;
   if (o.density === 'lower' || o.density === 'higher') sel.density = o.density;
+  if (o.flowers === true || o.flowers === 'on') sel.flowers = true;   // native flower layer: placed by the evaluator on sheltered back belts only
   if (sel.prio === 'diversity' && sel.mono == null) sel.mono = 0.5;
   let species = null;
   if (targets) species = Object.keys(targets);
@@ -835,6 +840,7 @@ function editRules(q, rc) {
   if (has(/(مياه|ماء|الري|water|irrigation)/i) && (has(less) || has(/(وفر|وفّر|save)/i))) o.priority = 'water';
   if (has(/(ميزاني|تكلف|كلف|budget|cost|cheaper)/i) && (has(less) || has(/cheaper/i))) o.priority = 'cost';
   if (has(/(كثاف|كثافه|كثيف|density|dense|spacing|تباعد)/i)) o.density = has(more) || has(/(كثف|كثّف|denser)/i) ? 'higher' : 'lower';
+  if (has(/(زهور|زهر|ازهار|أزهار|مزهر|ورود|الوان|ألوان|ملقح|ملقّح|نحل|عرفج|خزامى|حماض|قحويان|نوير|رقيب|flower|bloom|pollinator|colou?r)/i)) o.flowers = true;
   if (has(/(مصد|سياج|سعف|fence|windbreak)/i)) o.fences = has(neg) || has(/(الغ|ألغ|اوقف|أوقف|off)/i) ? 'off' : 'on';
   const e = editFrom(o, rc); if (e) { e.summary_ar = ''; e.summary_en = ''; e.source = 'rules'; } return e;
 }
@@ -857,14 +863,35 @@ function editJob(e, rc, msgs, lang) {
   j.lang = lang; j.edit = { from: planSnap(rc), settings: sel, species: e.species, summary: lang === 'en' ? e.summary_en || e.summary_ar : e.summary_ar || e.summary_en, source: e.source, request: msgs[msgs.length - 1].content.slice(0, 300) };
   return jobView(j); }
 const EN_L = l => l === 'en';
+// Banned and invasive species (snap/liwa/banned_species.js): a chat message that names one is answered with the reason and native
+// alternatives, and nothing is planned or edited. The AI is never asked: this check runs before any model call.
+const BAN = (() => { try { return require('./snap/liwa/banned_species.js'); } catch { return { BANNED: [], bannedIn: () => [] }; } })();
+const ALT_WHY = { ghaf: ['الغاف', 'شجرة محلية أصيلة تتحمل الجفاف والحر والملوحة، وجذورها العميقة لا تطرد ما حولها', 'native tree, hardy to drought, heat and salt; its deep roots do not crowd out other plants'],
+  samr: ['السمر', 'شجرة محلية للظل بجذور لا تهدد الأنابيب والأساسات', 'native shade tree whose roots do not threaten pipes or foundations'],
+  ghada: ['الغضا', 'شجيرة محلية تثبت الرمل وتتحمل الجفاف', 'native sand-binding shrub, drought hardy'],
+  arta: ['الأرطى', 'شجيرة محلية تثبت الكثبان، وأزهارها غير سامة', 'native dune-binding shrub, non-toxic flowers'],
+  rimth: ['الرمث', 'شجيرة رعوية محلية تتحمل الملوحة', 'native grazing shrub, salt tolerant'] };
+function bannedReply(hit, L, q) { const en = L === 'en', alts = [...new Set(hit.flatMap(b => b.alt))].slice(0, 4), ask = /[؟?]|ليش|لماذا|ليه|شو |ما هو|ما هي|why|what/i.test(q || '');
+  const head = ask ? (en ? 'This species is on the banned and invasive species list and never enters a plan:' : 'هذا النوع في قائمة الأنواع الغازية والمحظورة، ولا يدخل أي خطة:') : en ? 'I cannot add this to any plan. It is on the banned and invasive species list:' : 'لا أستطيع إضافة هذا النوع إلى أي خطة، فهو في قائمة الأنواع الغازية والمحظورة:';
+  const body = hit.map(b => en ? `- ${b.en} (${b.sci}): ${b.reason_en}` : `- ${b.ar} (${b.sci}): ${b.reason_ar}`).join('\n');
+  const alt = (en ? 'Safe native alternatives:\n' : 'بدائل محلية آمنة:\n') + alts.map(k => ALT_WHY[k] ? (en ? `- ${SPEN_K[k] || k}: ${ALT_WHY[k][2]}` : `- ${ALT_WHY[k][0]}: ${ALT_WHY[k][1]}`) : '').filter(Boolean).join('\n');
+  const tail = en ? 'The current plan was not changed. You can ask, for example, "add ghaf instead".' : 'لم تتغير الخطة الحالية. يمكنك أن تطلب مثلًا «أضف الغاف بدلًا منه».';
+  return { status: 'ok', kind: 'chat', route: 'banned_species', in_model: true, grounded: true, plan_changed: false, banned: hit.map(b => ({ key: b.key, sci: b.sci })), reply: noEmoji([head, body, alt, tail].join('\n')) }; }
+const SPEN_K = { ghaf: 'Ghaf', samr: 'Samr', ghada: 'Ghada', arta: 'Arta', rimth: 'Rimth' };
 async function chat(msgs, receiptId, lang) {
   const q = msgs[msgs.length - 1].content, nq = OSM.norm(q), inDomain = DOMAIN.test(q), rc = loadReceipt(receiptId), L = replyLang(q, lang);
   // 0) conversation: greetings and small talk are answered at once; nothing is framed or simulated
+  { const hit = BAN.bannedIn(q); if (hit.length) return bannedReply(hit, L, q); }   // banned species: refuse before anything else
   const sk = chatKind(q); if (sk) return smallTalk(sk, q, rc, L);
   let pl = PLACES.resolve(q); { const LT = localityTarget(q); if (LT && !LT.ok) pl = LT; }
   if (pl && !pl.ok) return { status: 'ok', in_model: false, grounded: true, route: pl.kind === 'outside' ? 'place_outside_sector' : 'place_not_found',
     reply: noEmoji(pl.kind === 'outside' ? `«${pl.name}» خارج القطاع الذي يحاكيه المحرك. محرك الفيزياء وبطل الجيل ${META ? META.gen : 8093} مقيدان بليوا — قطاع مزيرعة فقط، فلا أستطيع إعطاء أرقام لذلك المكان. ${placeList()} يمكنك أيضًا رسم منطقة على الخريطة.`
       : pl.kind === 'outside_part' ? `${pl.name} لا يمر داخل حدود القطاع المحاكى. ${placeList()}` : `لم أجد «${pl.name}» في معجم الشوارع والطرق لقطاع مزيرعة (مستخرج OpenStreetMap المحفوظ). ${placeList()}`) };
+  // 0b) flowers asked for while a plan is open and no other place is named: the open plan gets the native flower layer (an edit),
+  // instead of a new roadside-beautification study elsewhere
+  const flowerStreet = pl && pl.ok && pl.kind === 'road' && /زهور|زهر/.test(OSM.norm(pl.name_ar || '')) && !/شارع|street/i.test(q);   // "flowers" alone is not Al Zuhoor Street
+  if (flowerStreet) pl = null;
+  if (rc && FLOWER_ASK.test(q) && !(pl && pl.ok) && !WHY_Q.test(q)) { await ready; const ed = await editIntent(msgs, rc); if (ed) { const v = editJob(ed, rc, msgs, L); if (v) return Object.assign(v, { route: 'plan_edit' }); } }
   // 1) Explicit apply command, or a request to beautify roads: framing plus full simulation
   if (!mapIntent(q)) {
     const ST = spatialTarget(q, pl);
@@ -1011,7 +1038,9 @@ http.createServer(async (req, res) => {
       const b = await readBody(req);
       if (p === '/api/zone') {
         const z = validZone(b.zone); if (!z) return J(res, { status: 'bad_zone', error: 'شكل المنطقة غير صالح' }, 400);
-        const species = (Array.isArray(b.species) ? b.species : []).filter(k => SP4[k]);
+        const sp0 = Array.isArray(b.species) ? b.species.map(String) : [], bad = sp0.filter(k => BAN.BANNED.some(x => x.key === k || BAN.bannedIn(k).length));
+        if (bad.length) return J(res, { status: 'banned_species', error: 'نوع محظور أو غازي لا يدخل أي خطة: ' + bad.join(', '), banned: bad }, 400);
+        const species = sp0.filter(k => SP4[k]);
         const j = newJob({ source: 'zone', zone: z, species }, noEmoji(b.title || '')); j.lang = b.lang === 'en' ? 'en' : 'ar'; j.ip = ip; return J(res, jobView(j), 202);
       }
       const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 2000) })).filter(m => m.content);

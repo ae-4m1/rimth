@@ -214,7 +214,24 @@ export function shrub(seed = 41) {
   return finish(L);
 }
 
-// ---------- Scattered pebbles and small stones ----------
+// ---------- Native flowering patch (stand-in for the flower layer: hommaid, nuwair, qahwiyan, khuzama, raqib, arfaj) ----------
+// a low leafy cushion with small blossoms in mixed colours (red, orange-yellow, pink, violet, white), about 0.6 m tall
+export function flower(seed = 53) {
+  const rnd = mulberry32(seed), m = mats(), L = [];
+  const leaf = col(0x7d8f4e), dry = col(0x9c9a6a), BL = [0xe63946, 0xffd60a, 0xff70a6, 0x9d4edd, 0xffffff, 0xff9f1c].map(col);
+  for (let k = 0; k < 14; k++) {
+    const s = 0.45 + rnd() * 0.3;
+    L.push({ geometry: card(s * 1.2, s, UV_TWIG, [(rnd() - 0.5) * 0.35, -0.03, (rnd() - 0.5) * 0.35], new THREE.Euler((rnd() - 0.5) * 1.1, rnd() * Math.PI * 2, 0, 'YXZ'), jitter(k % 4 ? leaf : dry, rnd, 0.2, 0.1), [0, 0.28, 0], 0.5, true), material: m.foliage });
+  }
+  L.push({ geometry: blob(0.28, [0, 0.16, 0], [1.4, 0.55, 1.4], leaf.clone().multiplyScalar(0.6), rnd), material: m.volume });
+  for (let k = 0; k < 34; k++) {   // blossoms on the top and outer surface of the cushion
+    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 0.42, y = 0.32 + (0.42 - r) * 0.5 + rnd() * 0.08;
+    L.push({ geometry: blob(0.045 + rnd() * 0.03, [Math.cos(a) * r, y, Math.sin(a) * r], [1, 0.7, 1], BL[k % BL.length].clone(), rnd), material: m.volume });
+  }
+  return finish(L);
+}
+
+// ---------- Scattered gravel and small stones ----------
 export function pebbles(seed = 43) {
   const rnd = mulberry32(seed), m = mats(), L = [];
   const tones = [0x9c8a74, 0x80705f, 0xb5a189, 0x6f655b, 0xa38763];

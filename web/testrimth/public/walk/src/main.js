@@ -18,6 +18,7 @@ import { openPicker } from './picker.js';
 import { makeSandMap, makeRippleNormal, makeDriftAlpha } from './textures.js';
 import { hash2, mulberry32 } from './noise.js';
 import { setLampGlow } from './vegetation.js';
+import { createWindShadow } from './windshadow.js';
 
 // ---------- Growth and sand-drift settings (Rimth plan) ----------
 const GROWTH = {
@@ -25,8 +26,9 @@ const GROWTH = {
   ghaf: [0.07, 0.22, 0.45, 0.72, 1.0],
   samr: [0.09, 0.27, 0.5, 0.76, 1.0],
   arta: [0.2, 0.45, 0.7, 0.88, 1.0],
+  flower: [0.6, 0.9, 1.0, 1.0, 1.0],   // flowering patches fill in within the first two years
 };
-const MATURE_HEIGHT = { ghaf: REAL_HEIGHT.ghaf, samr: REAL_HEIGHT.samr, arta: REAL_HEIGHT.arta };   // metres at year 5, the same values the models are fitted to
+const MATURE_HEIGHT = { ghaf: REAL_HEIGHT.ghaf, samr: REAL_HEIGHT.samr, arta: REAL_HEIGHT.arta, flower: REAL_HEIGHT.flower };   // metres at year 5, the same values the models are fitted to
 const TREE_TYPES = new Set(Object.keys(GROWTH));
 const SAND_COVER = { start: 0.85, end: 0 }; // Year 5: fully clean asphalt
 const FOG = { walk: 0.0021, orbit: 0.00035 };
@@ -204,6 +206,7 @@ const sandTexShared = makeSandMap();
 const rippleShared = makeRippleNormal();
 const driftAlpha = makeDriftAlpha();
 const particles = makeParticles();
+const windShadow = createWindShadow(scene, { heightAt: (x, z) => heightAt(x, z), windFrom: WIND_FROM });
 
 // ---------- Public API (for linking with the Rimth platform or debugging) ----------
 export function getTerrainHeight(x, z) { return heightAt(x, z); }
@@ -217,6 +220,7 @@ window.liwa = {
   loadSite: (s, o) => loadSite(s, o),
   classAt: (lat, lon) => { const { x, z } = site.geo.toLocal(lat, lon); const c = site.classAt?.(x, z); return c >= 0 ? CLASS_INFO[c].id : null; },
   get site() { return site; },
+  get windShadow() { return windShadow; },
   // Move the walker to a local point (for display and debugging)
   teleport: (x, z, yawDeg = 0) => { if (mode !== 'walk') setMode('walk'); walk.placeAt(x, z, THREE.MathUtils.degToRad(yawDeg)); },
 };
@@ -542,6 +546,10 @@ async function loadSite(s, opts = {}) {
   };
 
   walk.bounds = half - 15;
+  // wind shadow: current height of each sheltering item (plan plants grow with the year; fences and detected plants are full size)
+  const H0 = { palm_fence: 1.45, palm: 6, shrub: 0.8 };
+  windShadow.setSite(items, half, (it, yr) => (REAL_HEIGHT[it.type] || H0[it.type] || 0) * (it.type === 'palm_fence' ? 1 : it.scale || 1) * (it.source === 'rmth' && TREE_TYPES.has(it.type) ? growthAt(it.type, yr) : 1));
+  roadViewMode = null; $('btn-road').textContent = 'زاوية الطريق';
   orbit.maxDistance = size * 1.1;
   if (!(EMBED && placeNearPlan(plan))) placeOnRoad(roads);
   if (mode === 'orbit') setMode('orbit');
@@ -560,6 +568,30 @@ function placeNearPlan(plan) {
   let dx = -p.x, dz = -p.z; const l = Math.hypot(dx, dz); if (l < 1) { dx = 0; dz = 1; } else { dx /= l; dz /= l; }
   const x = p.x + dx * 18, z = p.z + dz * 18; walk.placeAt(x, z, Math.atan2(-(p.x - x), -(p.z - z))); return true;
 }
+// Road view: the camera goes to the protected road nearest the planted area, at a driver's eye height (1.2 m, in the lane) or a
+// pedestrian's (1.7 m, on the shoulder), looking across the road towards the stabilised dunes. Each press switches driver / pedestrian.
+let roadViewMode = null;
+function roadView() {
+  if (!site) return;
+  const roads = site.roads || [], P = site.plan.filter((i) => TREE_TYPES.has(i.type) || i.type === 'palm_fence'); if (!P.length) return;
+  const tiers = [roads.filter((r) => r.rank >= 3 && !r.highway.endsWith('_link')), roads.filter((r) => MAIN_ROADS.has(r.highway)), roads];
+  // the road point closest to any planted belt (sampled), then the belt items within 120 m of it give the view target
+  const SP = P.filter((_, k) => k % Math.max(1, Math.floor(P.length / 1500)) === 0);
+  let best = null;
+  for (const list of tiers) { for (const r of list) for (let i = 0; i < r.pts.length; i += 2) { const p = r.pts[i]; for (const q of SP) { const d = Math.hypot(p[0] - q.x, p[1] - q.z); if (!best || d < best.d) best = { d, r, i }; } } if (best) break; }
+  if (!best) return;
+  const near = P.filter((q) => Math.hypot(q.x - best.r.pts[best.i][0], q.z - best.r.pts[best.i][1]) < best.d + 120);
+  const cx = near.reduce((a, i) => a + i.x, 0) / near.length, cz = near.reduce((a, i) => a + i.z, 0) / near.length;
+  roadViewMode = roadViewMode === 'car' ? 'walker' : 'car';
+  const { r, i } = best, a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)];
+  const tx = b[0] - a[0], tz = b[1] - a[1]; let nx = -tz, nz = tx; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+  if (nx * (cx - r.pts[i][0]) + nz * (cz - r.pts[i][1]) < 0) { nx = -nx; nz = -nz; }   // the side facing the plan
+  const off = roadViewMode === 'car' ? (r.width || 8) / 4 : (r.width || 8) / 2 + 1.2, x = r.pts[i][0] + nx * off, z = r.pts[i][1] + nz * off;
+  if (mode !== 'walk') setMode('walk');
+  walk.eyeHeight = roadViewMode === 'car' ? 1.2 : 1.7;
+  walk.placeAt(x, z, Math.atan2(-(cx - x), -(cz - z)));
+  $('btn-road').textContent = roadViewMode === 'car' ? 'زاوية الطريق: سائق 1.2 م' : 'زاوية الطريق: مشاة 1.7 م';
+}
 function placeOnRoad(roads) {
   const tiers = [roads.filter((r) => r.rank >= 3 && !r.highway.endsWith('_link')), roads.filter((r) => MAIN_ROADS.has(r.highway)), roads];
   const list = tiers.find((t) => t.length) || [];
@@ -576,6 +608,7 @@ function placeOnRoad(roads) {
 
 function clearSite() {
   if (!site) return;
+  windShadow.clear();
   scene.remove(site.terrain.mesh); site.terrain.dispose();
   scene.remove(site.roadObj.group); site.roadObj.dispose();
   for (const g of site.groups) for (const m of g.meshes) { scene.remove(m); m.dispose(); }
@@ -640,9 +673,9 @@ function buildGroups(items) {
 }
 
 // Deterministic random variation per instance: size (small for the plan species, see SIZE_VAR), rotation, slight tilt and colour tone, so trees do not look cloned
-const VARIED = { ghaf: 0.07, samr: 0.06, arta: 0.12, palm: 0.05, shrub: 0.15 };
+const VARIED = { ghaf: 0.07, samr: 0.06, arta: 0.12, flower: 0.1, palm: 0.05, shrub: 0.15 };
 // size spread per instance (plus or minus): small for the plan species so heights stay true to the real sizes
-const SIZE_VAR = { ghaf: 0.08, samr: 0.08, arta: 0.1, palm: 0.25, shrub: 0.3 };
+const SIZE_VAR = { ghaf: 0.08, samr: 0.08, arta: 0.1, flower: 0.25, palm: 0.25, shrub: 0.3 };
 const NO_SHADOW = new Set(['pebbles', 'road_segment']);
 function buildInstances(type, grows, parts, list) {
   const meshes = parts.map(({ geometry, material }) => {
@@ -765,7 +798,7 @@ function setYear(y) {
   $('year-frac').textContent = Math.abs(year - Math.round(year)) < 0.02 ? '' : `(${year.toFixed(1)})`;
   $('stat-sand').textContent = `${Math.round(cover * 100)}٪`;
   $('stat-sand-bar').style.width = `${cover * 100}%`;
-  for (const t of Object.keys(MATURE_HEIGHT)) $(`h-${t}`).textContent = `${(MATURE_HEIGHT[t] * growthAt(t, year)).toFixed(1)} م`;
+  for (const t of Object.keys(MATURE_HEIGHT)) if ($(`h-${t}`)) $(`h-${t}`).textContent = `${(MATURE_HEIGHT[t] * growthAt(t, year)).toFixed(1)} م`;
 }
 
 // ---------- Camera ----------
@@ -812,6 +845,7 @@ function renderSiteInfo() {
   $('c-ghaf').textContent = planN('ghaf');
   $('c-samr').textContent = planN('samr');
   $('c-arta').textContent = planN('arta');
+  if ($('c-flower')) { $('c-flower').textContent = planN('flower'); $('c-flower').closest('.stat').hidden = !planN('flower'); }
   $('c-fence').textContent = `${planN('palm_fence') * 4} م`;
   $('d-palm').textContent = s.counts.palm;
   $('d-wild').textContent = s.counts.wild;
@@ -902,6 +936,8 @@ function setupUI() {
   $('btn-play').addEventListener('click', () => { playing = !playing; if (playing && year >= 5) setYear(1); updatePlay(); });
   document.querySelectorAll('[data-year]').forEach((b) => b.addEventListener('click', () => { playing = false; updatePlay(); setYear(+b.dataset.year); }));
   $('btn-view').addEventListener('click', () => setMode(mode === 'walk' ? 'orbit' : 'walk'));
+  $('btn-road').addEventListener('click', () => roadView());
+  $('btn-wind').addEventListener('click', () => { const on = !windShadow.visible; windShadow.setVisible(on); $('btn-wind').classList.toggle('on', on); $('btn-wind').setAttribute('aria-pressed', on); $('wind-key').hidden = !on; });
   $('btn-time').addEventListener('click', () => applyTime(TIME_ORDER[(TIME_ORDER.indexOf(timeMode) + 1) % TIME_ORDER.length]));
   $('btn-time').textContent = TIMES[timeMode].label;
   $('btn-help').addEventListener('click', () => { walk.unlock(); $('intro').classList.remove('hidden'); });
@@ -991,6 +1027,7 @@ function tick() {
     }
   }
   updateParticles(dt, focus.x, focus.z);
+  windShadow.update(dt, focus.x, focus.z, year, mode === 'walk' ? 45 : 110);
   renderer.render(scene, camera);
 
   fpsAcc += dt; fpsFrames++; geoAcc += dt;

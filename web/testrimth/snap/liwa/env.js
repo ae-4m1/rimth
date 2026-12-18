@@ -15,6 +15,10 @@ const { SPECIES, RAINFED, SPECIES_CAP, capAllows, capLimit } = require('./specie
 const PL = require('./plants');
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const CLS = { interdune: 0, lowFlank: 1, upFlank: 2, crest: 3, farm: 4, built: 5 };
+// [testrimth] Water floor: every living seedling gets at least 100% of its daily need (needOf) every day, by network or by tanker,
+// for the whole plan period. Savings must come from species, layout and spacing, never from under-watering. Only the stress tests
+// (water outage crisis, pipe failures) may cut water below the need. TR_NEED_FLOOR=0 restores the old behaviour for comparison.
+const NEED_FLOOR = process.env.TR_NEED_FLOOR !== '0';
 const NO_HARD_CAPS = process.env.TR_HARD_CAPS !== '1';   // [sandbox testrimth] Moderate rationing instead of hard water and budget caps
 const ECW = 1.2, ECW_SUB = 0.5, SUB_AED_MUL = 2, PIT_AWC = 1.5, PIT_AED = 6;   // Pit mix: 60% sand + 25% silt/clay + 15% compost ~ water capacity x 1.5, cost 6 AED/pit (assumption) // [sandbox testrimth] Sub-line: desalinated water 0.5 dS/m at twice the water price // Irrigation water salinity (desalinated/treated blend) dS/m
 // [sandbox testrimth] Field establishment regime: a drip floor for the first 150 days (0.8-1.5 L/seedling/day by growth form and season), ramped linearly to zero by day 180; after year 2, a gradual taper by root depth (deepRoot) until the end of year 5. Declared field assumptions not learned by the champion; salinity leaching is unaffected
@@ -345,6 +349,7 @@ class LiwaEnv {
         if (t.S.mind === 'ornamental' && t.st.acc.irrigable) { const fl = Math.max(t.age < 120 ? 10 : 4, 0.9 * need); if (sL + dL < fl) { const add = fl - sL - dL; sL += add / 2; dL += add / 2; } }   // [sandbox testrimth] Default aesthetic drip for flowering shrubs: 90% of the water demand computed by the engine (needOf), minimum 10 L during establishment and 4 L after
         if (EST_REGIME && t.S.mind !== 'palm' && t.S.mind !== 'ornamental') { const fl = estFloorL(t.S, t.age, w.month); if (fl > sL + dL) sL += fl - sL - dL; else if (t.age > TAPER_FROM_D) { const k = taperK(t.S, t.age); sL *= k; dL *= k; } }   // [sandbox testrimth] establishment floor, then root-depth taper
         if (!t.st.acc.irrigable) { const cap = t.age < TANKER_YEARS * 365 ? TANKER_MAX_L : 0, tot = sL + dL; if (tot > cap) { const k = cap / Math.max(1e-9, tot); sL *= k; dL *= k; } }
+        if (NEED_FLOOR && sL + dL < need) sL += need - sL - dL;   // water floor (tanker sites included, all plan years)
         if (t.st.wbk && t.age < WBK_DAYS && t.fence < 0.5) { t.fence = 1; R.budget -= FENCE_COST; res.costs += FENCE_COST; res.refences++; res.wbkRenew = (res.wbkRenew || 0) + 1; }   // [sandbox testrimth] porous sand fence on the windward row of road-protection corridors: renewed until the end of year 2, then left to decay
         // Frond fence during care (renew or add), a possible response to a burial alarm
         let fenced = false;
@@ -362,8 +367,12 @@ class LiwaEnv {
       if (R.chaos && t.fail <= 0 && rng() < 0.002) { t.fail = 3 + Math.floor(rng() * 8); res.chaos.pipe++; }
       const off = t.fail > 0 ? (t.fail--, true) : (bankrupt && !t.subLine);   // [sandbox testrimth] The sub-line has a separate operating budget
       const capF = cr && cr.type === 'outage' && t.st.acc.irrigable ? 0.3 : 1;
+      const nd = needOf(t.S, t.canopy, w.et0);
+      if (NEED_FLOOR && !off && capF === 1 && t.irr + t.deep < nd) t.irr += nd - t.irr - t.deep;   // daily water floor against today's demand
       const sL = off ? 0 : t.irr * capF, dL = off ? 0 : t.deep * capF, leachL = !off && t.leachNow ? 0.35 * ((t.capS || 30) + (t.capD || 120)) * capF : 0; t.leachNow = false;
       const vol = (sL + dL + leachL) * t.n / 1000;
+      // water-floor audit, in seedling-days: all days, days in a stress test (outage or pipe failure), and days watered below the need
+      const C = res.causes; C._wf_days = (C._wf_days || 0) + t.n; if (off || capF < 1) C._wf_stress = (C._wf_stress || 0) + t.n; else if (sL + dL < nd * (1 - 1e-9)) C._wf_short = (C._wf_short || 0) + t.n;
       res.water += vol; dayW += vol; res.surfW += sL * t.n / 1000; res.deepW += dL * t.n / 1000; if (!t.st.acc.irrigable) res.tankerW += vol;
       if (t.subLine) { res.subLineW = (res.subLineW || 0) + vol; res.subLineCost = (res.subLineCost || 0) + vol * WATER_AED * SUB_AED_MUL; } else dayCost += vol * WATER_AED * (t.st.acc.irrigable ? 1 : TANKER_MUL);
       this.stepTree(t, w, R.dry, rng, { cr, sL, dL, leachL, nbr: this.nbrSig(R, i), shelter: R.shelter[i], pl: this.plugins }, res, R.ev);

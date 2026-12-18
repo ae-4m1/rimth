@@ -7,11 +7,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from './noise.js';
 import * as VEG from './vegetation.js';
 
-export const MODEL_TYPES = ['ghaf', 'samr', 'arta', 'palm_fence', 'road_segment', 'palm', 'lamp_post', 'lamp_double', 'shrub', 'pebbles'];
+export const MODEL_TYPES = ['ghaf', 'samr', 'arta', 'flower', 'palm_fence', 'road_segment', 'palm', 'lamp_post', 'lamp_double', 'shrub', 'pebbles'];
 export const MODEL_LABELS = {
   ghaf: 'شجرة الغاف',
   samr: 'شجرة السمر',
   arta: 'شجيرة الأرطى',
+  flower: 'بقعة نباتات مزهرة محلية',
   palm_fence: 'مصدّ سعف النخيل',
   road_segment: 'مقطع الطريق',
   palm: 'نخلة (مكتشفة من الصورة)',
@@ -32,7 +33,7 @@ export function createLoader(decoderPath = 'https://www.gstatic.com/draco/versio
 // Tries to load models/<type>.glb; if missing, falls back to the procedural model.
 // Real sizes in metres (1:1 with the 1.7 m eye height): height at year 5 for the plan species, panel height above the sand for the
 // palm-frond windbreak. Every model, procedural or loaded from a .glb file, is fitted to these heights so the scene is to scale.
-export const REAL_HEIGHT = { ghaf: 7.0, samr: 4.5, arta: 1.6, palm_fence: 1.45 };
+export const REAL_HEIGHT = { ghaf: 7.0, samr: 4.5, arta: 1.6, flower: 0.6, palm_fence: 1.45 };
 const Y_ONLY = new Set(['palm_fence']);   // a windbreak panel keeps its 4 m plan width; only its height is fitted
 function fitHeight(type, parts) {
   const H = REAL_HEIGHT[type]; if (!H || !parts.length) return parts;
@@ -273,6 +274,6 @@ const real = (fn) => () => mergeByMaterial(fn());
 export const LOW_POLY = { ghaf, samr, arta, palm, lamp_post: lampPost };
 export const FALLBACKS = {
   ghaf: real(VEG.ghaf), samr: real(VEG.samr), arta: real(VEG.arta), palm: real(VEG.palm),
-  lamp_post: real(VEG.lampPost), lamp_double: real(VEG.lampDouble), shrub: real(VEG.shrub), pebbles: real(VEG.pebbles),
+  lamp_post: real(VEG.lampPost), lamp_double: real(VEG.lampDouble), shrub: real(VEG.shrub), pebbles: real(VEG.pebbles), flower: real(VEG.flower),
   palm_fence: palmFence, road_segment: roadSegment,
 };

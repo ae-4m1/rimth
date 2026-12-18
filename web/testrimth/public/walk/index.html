@@ -66,6 +66,7 @@
       <div class="stat"><span class="dot ghaf"></span>الغاف <b id="c-ghaf">–</b><em id="h-ghaf"></em></div>
       <div class="stat"><span class="dot samr"></span>السمر <b id="c-samr">–</b><em id="h-samr"></em></div>
       <div class="stat"><span class="dot arta"></span>الأرطى <b id="c-arta">–</b><em id="h-arta"></em></div>
+      <div class="stat" hidden><span class="dot flower"></span>نباتات مزهرة <b id="c-flower">–</b><em id="h-flower"></em></div>
       <div class="stat"><span class="dot fence"></span>مصدّات السعف <b id="c-fence">–</b><em></em></div>
     </div>
     <p class="group-title">مكتشف من الصورة وOSM</p>
@@ -105,6 +106,8 @@
     <div class="actions">
       <button id="btn-time" class="pill" title="وقت الإضاءة: نهار / غروب / ليل (L)">غروب</button>
       <button id="btn-view" class="pill" title="تبديل الكاميرا (V)">عرض علوي</button>
+      <button id="btn-road" class="pill" type="button" title="الكاميرا على الطريق المحمي بمستوى السائق أو المشاة، باتجاه الكثبان المثبتة">زاوية الطريق</button>
+      <button id="btn-wind" class="pill" type="button" aria-pressed="false" title="خطوط هواء متحركة تُبطئ خلف المصدات والشجيرات">ظل الريح</button>
       <button id="btn-help" class="pill ghost" title="التعليمات">؟</button>
     </div>
   </footer>
@@ -115,7 +118,8 @@
   <div id="joy"><div id="joy-knob"></div></div>
 
   <!-- Loading screen -->
-  <div id="loader" class="overlay">
+  <div id="wind-key" class="wind-key" hidden><b>ظل الريح</b><span><i class="wk fast"></i>هواء مفتوح: خطوط طويلة سريعة</span><span><i class="wk calm"></i>هواء منكسر خلف المصدات والشجيرات: خطوط قصيرة بطيئة</span><small>توضيح بصري بملف حماية المصدات المسامية (أقصى انخفاض بعد بضعة أضعاف الارتفاع، ويتعافى نحو 12 ضعفًا)، وليس حساب نقل الرمل في المحرك</small></div>
+<div id="loader" class="overlay">
     <div class="spinner"></div>
     <h3>إعادة بناء البيئة من صور الأقمار الصناعية</h3>
     <ol id="stages"></ol>

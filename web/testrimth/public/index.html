@@ -235,6 +235,8 @@ body.light .audit b{color:#00798a}
 .audit a{color:var(--cyan);margin-inline-start:auto;text-decoration:none}
 
 .rej{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(200,210,215,.8);background:rgba(20,24,28,.35)}
+.eco{margin:8px 0 2px;padding:6px 10px;border-radius:10px;font-size:11.5px;line-height:1.5;color:#bfe8c9;background:rgba(74,124,89,.18);border:1px solid rgba(108,197,138,.35)}
+.spd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:5px;vertical-align:middle;box-shadow:0 0 0 1px rgba(40,24,8,.45)}
 .edc{border-radius:16px;padding:10px 14px;margin:6px 0 8px;background:rgba(95,242,166,.07);border:1px solid rgba(95,242,166,.28);font-size:13px}.edc b.h{display:block;margin-bottom:4px}.edc p{margin:2px 0 6px}.edc table{width:100%;border-collapse:collapse;font-size:12.5px}.edc td{padding:3px 4px;border-top:1px solid rgba(255,255,255,.07);vertical-align:top}.edc td:first-child{color:var(--faint);white-space:nowrap}.edc .ar{opacity:.6;padding:0 4px}.edc .lim{margin:6px 0 0}.edc .undo{margin-top:8px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;cursor:pointer;font:inherit}.edc .undo:disabled{opacity:.45;cursor:default}.edc.off{opacity:.7}
 .errc{border-radius:16px;padding:10px 14px;background:rgba(214,64,92,.12);border:1px solid var(--crimson-edge);display:flex;flex-direction:column;gap:2px}
 .errc b{color:#ffb4c0}.errc small{color:var(--faint);font:11px ui-monospace,monospace;direction:ltr;text-align:right}
@@ -296,7 +298,7 @@ body.light .audit b{color:#00798a}
 .study .lim{font-size:11.5px;color:var(--mute);margin-top:6px}
 
 /* -- Mobile: map on top, assistant as a bottom sheet -- */
-@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
+@media (max-width:1023px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
   :root{--hdr:42px;--gap:10px}
   #brand{height:42px;padding:0 14px 0 8px}#brand img{width:28px;height:28px}#brand b{font-size:14px}
   #side{left:var(--gap);right:var(--gap);width:auto;top:auto;height:56vh;height:56dvh;border-radius:26px}
@@ -352,19 +354,19 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 
 /* -- Fit every screen -- */
 @media (min-width:1600px){:root{--side:440px}}
-@media (min-width:821px) and (max-width:1180px) and (min-height:501px){
+@media (min-width:1024px) and (max-width:1180px) and (min-height:501px){
   :root{--side:340px;--gap:12px}
   #legend{flex-wrap:wrap;row-gap:4px;max-width:calc(100vw - var(--side) - 150px);border-radius:18px;font-size:11.5px;gap:8px}
   #zones{left:calc(var(--side) + var(--gap)*2);right:calc(var(--gap)*2 + 60px);max-width:none;bottom:auto;top:calc(var(--hdr) + var(--gap)*2);justify-content:center}
   
   #hud{display:none}
 }
-@media (min-width:821px) and (max-height:620px) and (min-height:501px){
+@media (min-width:1024px) and (max-height:620px) and (min-height:501px){
   #side{top:calc(var(--hdr) + var(--gap)*2);bottom:var(--gap)}
   .view{padding:12px}.bar{margin:-12px -12px 0;padding:12px 12px 8px}
   
 }
-@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
+@media (max-width:1023px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
   .title{min-height:40px;padding:4px 12px}.ib{width:40px;height:40px}
   .view{padding:12px}.bar{margin:-12px -12px 0;padding:12px 12px 8px}
   .rpill.side{font-size:10.5px;padding:2px 7px}.rpill.side span:nth-child(4){display:none}
@@ -396,7 +398,7 @@ body.light .bar{background:var(--og-sheen),var(--og-grain),rgba(244,248,246,.8)}
 .empty{display:flex;flex-direction:column;align-items:center;padding:14px 6px}
 .orbwrap{position:relative;width:200px;height:196px;margin:0 auto}
 .orbwrap canvas{position:absolute;left:50%;top:50%;width:240px;height:240px;margin:-120px 0 0 -120px;pointer-events:none}
-@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){.orbwrap{height:176px}.orbwrap canvas{width:200px;height:200px;margin:-98px 0 0 -100px}}
+@media (max-width:1023px),(max-width:960px) and (max-height:500px) and (orientation:landscape){.orbwrap{height:176px}.orbwrap canvas{width:200px;height:200px;margin:-98px 0 0 -100px}}
 @keyframes halo{0%,100%{transform:scale(.9);opacity:.6}50%{transform:scale(1.08);opacity:1}}
 .empty h3{font-size:21px;margin:14px 0 6px;letter-spacing:0}
 .empty .sub{margin:0 auto;max-width:330px;line-height:1.75;font-size:14px;color:rgba(232,245,240,.78)}
@@ -623,7 +625,7 @@ html[dir=rtl] #drawer.open{transform:none}
 .av{background:var(--grad);color:#2B1E0E}
 #recent button.on{background:var(--active);border-color:var(--active-edge);box-shadow:none}
 
-@media (min-width:821px) and (max-width:1180px) and (min-height:501px){
+@media (min-width:1024px) and (max-width:1180px) and (min-height:501px){
   :root{--side:360px}
   #brand .sec{display:none}
   #hud{display:flex}
@@ -633,10 +635,10 @@ html[dir=rtl] #drawer.open{transform:none}
   #legend{bottom:calc(var(--gap) + 76px);width:200px}
   .gl .mx{grid-template-columns:repeat(2,1fr)}
 }
-@media (min-width:821px) and (max-width:1000px) and (min-height:501px){#hud .wi:nth-child(3){display:none}}
+@media (min-width:1024px) and (max-width:1000px) and (min-height:501px){#hud .wi:nth-child(3){display:none}}
 
 /* mobile: compact top bar, floating buttons, draggable bottom sheet */
-@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
+@media (max-width:1023px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
   :root{--hdr:48px;--gap:10px;--sheet:46dvh}
   #brand{left:var(--gap);right:var(--gap);inset-inline-start:var(--gap);padding:0 6px;gap:8px;justify-content:space-between}
   #brand .mmenu{display:grid;width:38px;height:38px;order:0}
@@ -686,11 +688,11 @@ html[dir=rtl] #drawer.open{transform:none}
 #scale .sn{position:relative;height:17px;margin-top:3px}#scale .sn span{position:absolute;transform:translateX(-50%);white-space:nowrap}#scale .sn span:first-child{left:0}#scale .sn span:last-child{left:100%}
 #scale small{font-size:11px;font-weight:500;color:var(--mute);white-space:nowrap;line-height:1.5}#scale small b{color:var(--ink)}
 html[dir=rtl] #scale small{direction:rtl}
-@media (min-width:821px) and (min-height:501px){html[dir=rtl] #scale{left:calc((100vw - var(--side) - var(--gap)) / 2)}html[dir=ltr] #scale{left:calc((100vw + var(--side) + var(--gap)) / 2)}body.aihid #scale{left:50%!important}}
-@media (max-width:820px) and (min-height:501px){#scale{bottom:calc(var(--sheet-h,200px) + 12px)}body:has(#side[data-s=full]) #scale{display:none}}
+@media (min-width:1024px) and (min-height:501px){html[dir=rtl] #scale{left:calc((100vw - var(--side) - var(--gap)) / 2)}html[dir=ltr] #scale{left:calc((100vw + var(--side) + var(--gap)) / 2)}body.aihid #scale{left:50%!important}}
+@media (max-width:1023px) and (min-height:501px){#scale{bottom:calc(var(--sheet-h,200px) + 12px)}body:has(#side[data-s=full]) #scale{display:none}}
 @media (max-width:960px) and (max-height:500px) and (orientation:landscape){#scale{bottom:24px;left:auto;right:auto;transform:none;inset-inline-end:calc(var(--gap)*2 + 60px)}}
 /* phones: touch targets of 44 px or more, safe areas, folded map key */
-@media (max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
+@media (max-width:1023px),(max-width:960px) and (max-height:500px) and (orientation:landscape){
   :root{--hdr:54px;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--top:calc(var(--hdr) + var(--gap)*2 + var(--st))}
   html,body{overscroll-behavior:none}
   #brand{top:calc(var(--gap) + var(--st));height:var(--hdr);left:calc(var(--gap) + var(--sl));right:calc(var(--gap) + var(--sr));width:auto;padding:0 5px}
@@ -720,7 +722,7 @@ html[dir=rtl] #scale small{direction:rtl}
   #toast{bottom:auto;top:calc(var(--top) + 60px)}
 }
 /* portrait: one sheet, three stops (map, half, full) */
-@media (max-width:820px) and (min-height:501px){
+@media (max-width:1023px) and (min-height:501px){
   #side{--pk:150px;bottom:var(--kb,0px);padding-bottom:calc(10px + var(--sb));height:calc(var(--pk) + var(--sb));max-height:calc(100dvh - var(--top) - 6px - var(--kb,0px));transition:height .34s cubic-bezier(.22,.9,.24,1);will-change:height}
   #side.hasplan{--pk:184px}body.running #side{--pk:232px}
   #side[data-s=half]{height:clamp(330px,54dvh,480px)}
@@ -764,10 +766,84 @@ html[dir=rtl] #scale small{direction:rtl}
 }
 @media (prefers-reduced-motion:reduce){#actbar .ab-ok::after{animation:none}}
 #side .m.nr .v .nr{font-size:14px;font-weight:600;color:rgba(240,228,205,.78);line-height:1.25}#side .m.nr{border-color:rgba(235,200,130,.14)}
+
+/* ── Responsive layer (all screen sizes). Below 1024 px the assistant is the draggable bottom sheet (half height at first) so the
+   map stays clear; from 1024 px the side panel has a flexible width, the drawing toolbar is centred in the free map area between
+   the panel and the map key, the map key folds behind a button below 1280 px, and the top bar tightens below 1200 px. ── */
+@media (min-width:1024px) and (min-height:501px){
+  :root{--side:clamp(300px,28vw,390px);--kw:calc(220px + var(--gap)*2)}
+  #msgs{overflow-y:auto;overscroll-behavior:contain}
+  #zones,html[dir] #zones{right:auto;left:auto;max-width:calc(100vw - var(--side) - var(--kw) - var(--gap)*3);flex-wrap:nowrap}
+  html[dir=ltr] #zones{left:calc(var(--side) + var(--gap)*2 + (100vw - var(--side) - var(--kw) - var(--gap)*3) / 2);transform:translateX(-50%)}
+  html[dir=rtl] #zones{right:calc(var(--side) + var(--gap)*2 + (100vw - var(--side) - var(--kw) - var(--gap)*3) / 2);transform:translateX(50%)}
+  .zt{white-space:nowrap;font-size:clamp(11.5px,.95vw,13px);padding:0 clamp(8px,.9vw,14px)}
+  #actbar button{white-space:nowrap;font-size:clamp(12.5px,1.05vw,15px)}
+  #actbar .ab-xl{padding-inline:clamp(8px,.9vw,16px)}
+}
+@media (min-width:1024px) and (max-width:1279px) and (min-height:501px){
+  :root{--kw:0px}
+  #zones{gap:2px;padding:4px}
+  .zt{height:36px;gap:4px}
+  #mapctl .ib.lgb{display:grid}
+  #legend{display:none;top:calc(var(--hdr) + var(--gap)*2);bottom:auto;inset-inline-end:calc(var(--gap)*2 + 56px);width:230px;max-height:calc(100vh - var(--hdr) - 150px)}
+  body.legopen #legend{display:flex}
+}
+@media (min-width:1024px) and (max-width:1199px) and (min-height:501px){
+  #brand,#ctl,#hud{flex-wrap:wrap;row-gap:2px}
+  #hud{padding:0 6px 0 12px;font-size:clamp(11px,1.05vw,13px)}
+  #hud .n{font-size:clamp(13px,1.3vw,16px)}
+  #ctl .ib,#ctl button{padding-inline:clamp(8px,1vw,14px);font-size:clamp(12px,1.1vw,14px)}
+}
+
+/* opening orb screen */
+#rIntro{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2vh,20px);padding:24px;background:radial-gradient(closest-side,rgba(60,42,16,.35),rgba(14,10,4,.62));-webkit-backdrop-filter:blur(16px) saturate(130%);backdrop-filter:blur(16px) saturate(130%);transition:opacity .5s .12s ease}
+#rIntro[hidden]{display:none}
+#rIntro .ri-orb{position:relative;width:clamp(150px,34vmin,260px);aspect-ratio:1;transition:transform .62s cubic-bezier(.55,0,.25,1),opacity .62s ease;animation:riIn .7s cubic-bezier(.2,.8,.2,1) both}
+#rIntro .ri-orb canvas{position:absolute;inset:0;width:100%;height:100%}
+#rIntro .ri-glow{position:absolute;inset:14%;border-radius:50%;background:radial-gradient(closest-side,rgba(240,205,140,.55),rgba(201,154,74,.18) 60%,transparent);filter:blur(6px)}
+#rIntroT{margin:0;font:600 clamp(20px,3.4vmin,32px)/1.35 "IBM Plex Sans Arabic",Inter,system-ui,sans-serif;color:#f6e7c8;text-align:center;text-shadow:0 2px 18px rgba(0,0,0,.45);animation:riUp .6s .2s cubic-bezier(.2,.8,.2,1) both;transition:opacity .3s}
+#rIntroGo{border:0;border-radius:999px;padding:9px 26px;font:600 14px/1 "IBM Plex Sans Arabic",Inter,sans-serif;color:#2B1E0E;background:var(--grad,linear-gradient(135deg,#f0cf8a,#c99a4a));box-shadow:0 8px 22px rgba(201,154,74,.45);cursor:pointer;animation:riUp .6s .35s cubic-bezier(.2,.8,.2,1) both;transition:opacity .3s}
+#rIntroGo:focus-visible{outline:2px solid #f6e7c8;outline-offset:3px}
+#rIntro.out{opacity:0;pointer-events:none}
+#rIntro.out .ri-orb{transform:translate(var(--tx,0),var(--ty,0)) scale(.22);opacity:.15}
+#rIntro.out #rIntroT,#rIntro.out #rIntroGo{opacity:0}
+@keyframes riIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+@keyframes riUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#rIntro .ri-orb,#rIntroT,#rIntroGo{animation:none}#rIntro .ri-orb{transition:opacity .25s}#rIntro.out .ri-orb{transform:none}#rIntro{transition:opacity .25s}}
+
+/* ── Interface scale (desktop and laptop, from 1024 px): the overlays get the compact look of an 80% browser zoom while the map stays
+   at 1:1. Only the interface boxes are zoomed; the Leaflet map container, its panes and every map coordinate are untouched. The
+   assistant panel keeps its real box (position, width, height) and only its contents are scaled, so map padding stays exact. ── */
+@media (min-width:1024px) and (min-height:501px){
+  :root{--ui:.82;--side:clamp(256px,23vw,330px);--kw:calc(180px + var(--gap)*2)}
+  #side>*{zoom:var(--ui)}
+  #brand,#ctl,#hud,#mapctl,#legend,#zHint{zoom:var(--ui)}
+  #zones{padding:4px;gap:2px}
+  #zones>*{zoom:var(--ui)}
+  #walkBtn{font-size:12.5px;padding-block:7px;padding-inline:12px}
+}
+@media (min-width:1024px) and (max-width:1279px) and (min-height:501px){:root{--kw:0px}}   /* the map key is folded behind its button here */
 </style>
 <script src="i18n/i18n.js?v=27"></script>
 </head>
 <body>
+<!-- Opening screen: the Rimth orb greets the visitor once per browser session while the map and engine load behind it -->
+<div id="rIntro" role="dialog" aria-modal="true" aria-labelledby="rIntroT" hidden><div class="ri-orb"><i class="ri-glow"></i><canvas id="rIntroOrb" aria-hidden="true"></canvas></div><h2 id="rIntroT"></h2><button type="button" id="rIntroGo"></button></div>
+<script>(function () { try { var ov = document.getElementById('rIntro'); if (sessionStorage.getItem('rimth.intro.seen') || /[?&]nointro\b/.test(location.search)) { ov.remove(); return; }
+  var ar = localStorage.getItem('rimth.lang') === 'ar'; document.getElementById('rIntroT').textContent = ar ? 'مرحباً، أنا رمث' : "Hello, I'm Rimth"; document.getElementById('rIntroGo').textContent = ar ? 'ابدأ' : 'Start';
+  ov.dir = ar ? 'rtl' : 'ltr'; ov.hidden = false; sessionStorage.setItem('rimth.intro.seen', '1');
+  // leaves after 1.8 s (1.2 s with reduced motion), or on Start, Escape or a click outside: the orb glides towards the assistant panel and shrinks
+  var rm = matchMedia('(prefers-reduced-motion: reduce)').matches, done = false, tm;
+  function go() { if (done) return; done = true; clearTimeout(tm); removeEventListener('keydown', esc);
+    var orb = ov.querySelector('.ri-orb'), sd = document.getElementById('side');
+    if (!rm && orb && sd) { var o = orb.getBoundingClientRect(), s = sd.getBoundingClientRect(); if (s.width > 0 && s.height > 0) { var ty = Math.min(s.top + 120, s.top + s.height / 2);
+      ov.style.setProperty('--tx', Math.round(s.left + s.width / 2 - (o.left + o.width / 2)) + 'px'); ov.style.setProperty('--ty', Math.round(ty - (o.top + o.height / 2)) + 'px'); } }
+    ov.classList.add('out'); setTimeout(function () { ov.remove(); dispatchEvent(new Event('rimth:introdone')); }, rm ? 260 : 650); }
+  function esc(e) { if (e.key === 'Escape') go(); }
+  tm = setTimeout(go, rm ? 1200 : 1800); addEventListener('keydown', esc);
+  document.getElementById('rIntroGo').addEventListener('click', go); ov.addEventListener('click', function (e) { if (e.target === ov) go(); });
+  setTimeout(function () { if (!done) document.getElementById('rIntroGo').focus({ preventScroll: true }); }, 350);
+} catch (e) { var o = document.getElementById('rIntro'); if (o) o.remove(); } })();</script>
 <div id="map" role="application" aria-label="خريطة ليوا"></div>
 
 <div id="brand" class="glass"><button type="button" class="ib mmenu" id="mMenu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button><button type="button" class="lg" id="bLogo"><img id="logoImg" src="brand/rimth-logo-128.png?v=2" alt="" width="26" height="26"></button><b class="nm" id="bName">Rimth</b><span class="sec" id="bSec"></span><span class="mtemp n" id="bTemp"></span><button type="button" class="ib" id="mNet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M7 7l3.4 3.6M7 17l3.4-3.6M13.8 12H17"/><circle cx="5.5" cy="5.5" r="2"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
@@ -784,7 +860,6 @@ html[dir=rtl] #scale small{direction:rtl}
       <div class="title"><span class="tt" id="chatName">محادثة جديدة</span></div>
       <button class="ib" id="newBtn" aria-label="محادثة جديدة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
-    <div id="stages" aria-hidden="true"></div>
     <div id="msgs" aria-live="polite"></div>
     <a class="peek" id="peekMore" href="#"></a>
     <div id="actbar" hidden role="group"><button type="button" class="ab-ok" id="abOk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="abOkT"></span></button><button type="button" class="ab-xl" id="abXl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Excel</span></button><button type="button" class="ab-x" id="abX">&times;</button><button type="button" class="ab-c" id="abChat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg></button></div>
@@ -841,9 +916,9 @@ html[dir=rtl] #scale small{direction:rtl}
 'use strict';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SP = { ghaf: { ar: 'الغاف', c: '#5FF2A6' }, samr: { ar: 'السمر', c: '#2AA8FF' }, rimth: { ar: 'الرمث', c: '#B98CFF' }, thumam: { ar: 'الثمام', c: '#E9F59A' }, arta: { ar: 'الأرطى', c: '#FF8A65' }, nakhl: { ar: 'النخيل', c: '#FFD166' }, sidr: { ar: 'السدر', c: '#F1F5F9' }, ward: { ar: 'الجهنمية', c: '#F472B6' }, dafla: { ar: 'الدفلة', c: '#F472B6' }, plumeria: { ar: 'الياسمين الهندي', c: '#F472B6' } };
-const FLOWER_KEYS = ['ward', 'dafla', 'plumeria'];
-const mobile = () => matchMedia('(max-width:820px),(max-width:960px) and (max-height:500px) and (orientation:landscape)').matches, landscapePhone = () => matchMedia('(max-width:960px) and (max-height:500px) and (orientation:landscape)').matches;
+const SP = { ghaf: { ar: 'الغاف', c: '#4a7c59' }, samr: { ar: 'السمر', c: '#9c6644' }, rimth: { ar: 'الرمث', c: '#e9c46a' }, thumam: { ar: 'الثمام', c: '#a7c957' }, arta: { ar: 'الأرطى', c: '#e07b39' }, nakhl: { ar: 'النخيل', c: '#bc4749' }, sidr: { ar: 'السدر', c: '#6d597a' }, ward: { ar: 'الجهنمية', c: '#ff006e' }, dafla: { ar: 'الدفلة', c: '#fb6f92' }, plumeria: { ar: 'الياسمين الهندي', c: '#ffafcc' }, ghada: { ar: 'الغضا', c: '#2a9d8f', research: true }, markh: { ar: 'المرخ', c: '#8338ec', research: true }, awsaj: { ar: 'العوسج', c: '#d62828', research: true }, harmal: { ar: 'الحرمل', c: '#577590', research: true }, athl: { ar: 'الأثل', c: '#118ab2', research: true }, arak: { ar: 'الأراك', c: '#ef476f', research: true }, salam: { ar: 'السلم', c: '#3a0ca3', research: true }, qataf: { ar: 'القطف', c: '#495057', research: true }, sabat: { ar: 'الصبط', c: '#f15bb5', research: true }, shnan: { ar: 'الشنان', c: '#264653', research: true } , hommaid: { ar: 'الحماض', c: '#e63946', research: true, flower: true }, nuwair: { ar: 'النوير', c: '#ff9f1c', research: true, flower: true }, qahwiyan: { ar: 'القحويان', c: '#ff70a6', research: true, flower: true }, khuzama: { ar: 'الخزامى الصحراوية', c: '#9d4edd', research: true, flower: true }, raqib: { ar: 'الرقيب', c: '#ffffff', research: true, flower: true }, arfaj: { ar: 'العرفج', c: '#ffd60a', research: true, flower: true } };
+const FLOWER_KEYS = ['ward', 'plumeria'];   // oleander (dafla) is banned; its SP entry stays only so older receipts still render
+const mobile = () => matchMedia('(max-width:1023px),(max-width:960px) and (max-height:500px) and (orientation:landscape)').matches, landscapePhone = () => matchMedia('(max-width:960px) and (max-height:500px) and (orientation:landscape)').matches;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -969,6 +1044,8 @@ requestAnimationFrame(frame);
 
 /* ── One dot per plant at its own coordinates: no clustering, no merging, no outline. From zoom 19 a dot has its true ground size;
    further out it is drawn slightly larger so it can be seen, but never wider than 60% of the closest spacing ── */
+// each proposed species has its own colour (SP[k].c) on the map, in the key and in the tables; existing trees keep their green
+const spCol = k => (SP[k] || {}).c || '#FFA552', spDot = k => `<i class="spd" style="background:${spCol(k)}"></i>`, arKey = a => Object.keys(SP).find(k => SP[k].ar === a) || a;
 const SEED_DOT = { fill: '#FFA552', r: 0.4, gap: 3.2 }, TREE_DOT = { fill: '#6CC58A', r: 1, gap: 2.05, tree: true };   // ground radius and closest spacing, metres
 const groundPx = (z, la) => 40075016.7 * Math.cos(la * Math.PI / 180) / (256 * 2 ** z);   // metres per pixel
 const DotTiles = L.GridLayer.extend({
@@ -979,7 +1056,7 @@ const DotTiles = L.GridLayer.extend({
     const ox = c.x * S, oy = c.y * S, u = groundPx(c.z, 23.1), far = c.z < 17;
     this._at(c.z).forEach((P, k) => { const g = this._g[k], r = dotPx(g, c.z, u); x.beginPath();
       for (const p of P) { const X = p[0] - ox, Y = p[1] - oy; if (X < -r || Y < -r || X > S + r || Y > S + r) continue; x.moveTo(X + r, Y); x.arc(X, Y, r, 0, 6.2832); } x.fillStyle = g.fill; x.fill();
-      if (far) { x.lineWidth = .7; x.strokeStyle = 'rgba(40,24,8,.45)'; x.stroke(); } }); return e; } });   // zoomed out: a faint dark edge keeps the dots readable on sand
+      if (far && !g.flat) { x.lineWidth = .7; x.strokeStyle = 'rgba(40,24,8,.45)'; x.stroke(); } }); return e; } });   // zoomed out: a faint dark edge keeps the dots readable on sand
 // Dot radius in pixels. From zoom 17 the dot keeps its ground size (a seedling 0.4 m, a tree 1 m), only raised enough to be seen, so the real gaps show;
 // below 17 a minimum size grows as the map zooms out, so the plants stay visible over the sand (dots may then touch: the gaps are read from zoom 17)
 function dotPx(g, z, u) { const near = Math.max(g.r / u, Math.min(1.1, .3 * g.gap / u), .5); if (z >= 17) return near; return Math.max(near, Math.min(4.2, (g.tree ? 1.05 : 1.25) + .7 * (17 - z))); }
@@ -989,7 +1066,7 @@ let G = null, sugLayer = null, rejLayer = null, curLayer = null, curOn = false, 
 const map = L.map('map', { zoomControl: false, attributionControl: true, minZoom: 11, maxZoom: 22, maxBoundsViscosity: 1 }).setView([23.13, 53.77], 12);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 22, attribution: 'صور: Esri World Imagery' }).addTo(map);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 22, opacity: .7 }).addTo(map);
-const sideW = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side'));
+const sideW = () => { const w = $('#side') ? $('#side').getBoundingClientRect().width : 0; return w > 0 ? Math.round(w) : parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side')) || 380; };   // the panel's real width (--side may be a clamp() expression)
 function pad() { const hid = document.body.classList.contains('aihid'); if (landscapePhone()) { const s = hid ? 70 : Math.min(innerWidth * .44, 380) + 70, r = document.documentElement.dir !== 'ltr'; return { paddingTopLeft: [r ? 60 : s, 80], paddingBottomRight: [r ? s : 60, 20] }; }
   if (mobile()) return { paddingTopLeft: [24, 130], paddingBottomRight: [24, stopH($('#side').dataset.s) + 20] };
   const s = hid ? 60 : sideW() + 40, rtl = document.documentElement.dir !== 'ltr'; return rtl ? { paddingTopLeft: [80, 80], paddingBottomRight: [s, 90] } : { paddingTopLeft: [s, 80], paddingBottomRight: [80, 90] }; }
@@ -1001,7 +1078,7 @@ const LEG_TAIL = '' + '<span><i style="background:rgba(150,214,160,.55);border-r
 /* ── Virtual walk: a separate 3D page (walk/), loaded only when asked, inside a full-screen frame; the open plan is handed over through sessionStorage ── */
 let WALKD = null, WALKV = null;
 // walk models: rimth, thumam and the flowering shrubs use the shrub model, sidr the samr model, date palms the palm model (a visual stand-in; the plan's numbers are unchanged)
-const WALK_SP = { ghaf: ['ghaf', 1], samr: ['samr', 1], sidr: ['samr', .9], arta: ['arta', 1], rimth: ['arta', .7], thumam: ['arta', .5], nakhl: ['palm', .6], ward: ['arta', .6], dafla: ['arta', .6], plumeria: ['arta', .6] };
+const WALK_SP = { ghaf: ['ghaf', 1], samr: ['samr', 1], sidr: ['samr', .9], arta: ['arta', 1], rimth: ['arta', .7], thumam: ['arta', .5], nakhl: ['palm', .6], ward: ['arta', .6], dafla: ['arta', .6], plumeria: ['arta', .6], ghada: ['samr', 0.9], markh: ['arta', 1.5], awsaj: ['arta', 1.25], harmal: ['arta', 0.55], athl: ['ghaf', 1.15], arak: ['samr', 0.9], salam: ['samr', 0.8], qataf: ['arta', 1.25], sabat: ['arta', 0.38], shnan: ['arta', 0.5], hommaid: ['flower', 0.8], nuwair: ['flower', 0.5], qahwiyan: ['flower', 0.7], khuzama: ['flower', 0.8], raqib: ['flower', 1], arfaj: ['flower', 1.65] };
 function walkPlace() { const b = $('#walkBtn'); if (!b || b.hidden) return; const a = mobile() ? $('#drawFab') : $('#mapctl'), r = a && a.getBoundingClientRect(); if (!r || !r.width) return;
   const rtl = document.documentElement.dir !== 'ltr', w = b.offsetWidth; b.style.top = Math.round(r.bottom + 12) + 'px';
   b.style.left = Math.round(r.left + r.width / 2 < innerWidth / 2 ? r.left : r.right - w) + 'px'; b.dataset.rtl = rtl; }
@@ -1021,7 +1098,10 @@ function walkData() { const D = WALKD, en = EN(), items = [], pts = []; let lo =
   let lat = (lo[0] + hi[0]) / 2, lon = (lo[1] + hi[1]) / 2; if (big) { const c = map.getCenter(); lat = Math.min(hi[0], Math.max(lo[0], c.lat)); lon = Math.min(hi[1], Math.max(lo[1], c.lng)); }
   const size = Math.min(4000, Math.max(500, Math.ceil(ext / 100) * 100)), hl = size / 2 + 50, inSq = (la, ln) => Math.abs(la - lat) * M < hl && Math.abs(ln - lon) * kx(lat) < hl;
   const keep = items.filter(i => inSq(i.lat, i.lon)), existing = HIDE.has('trees') ? [] : D.trees.filter(t => inSq(t[0], t[1])).map(t => [t[0], t[1], t[2] || 3]);
-  const note = (big ? (en ? '4 x 4 km around the map centre' : 'نطاق 4 × 4 كم حول مركز الخريطة الحالي') + ' · ' : '') + (en ? 'rimth, thumam and flowering shrubs shown with the arta model' : 'الرمث والثمام والشجيرات المزهرة بمجسم الأرطى');
+  const note = (big ? (en ? '4 x 4 km around the map centre' : 'نطاق 4 × 4 كم حول مركز الخريطة الحالي') + ' · ' : '') + (() => {   // species without their own 3D model are drawn with a stand-in model scaled to their real height; the walk panel lists them
+    const MN = { ghaf: en ? 'ghaf' : 'الغاف', samr: en ? 'samr' : 'السمر', arta: en ? 'arta' : 'الأرطى', palm: en ? 'palm' : 'النخلة', flower: en ? 'flowering patch' : 'بقعة مزهرة' };
+    const sub = Object.keys(D.seedBy).filter(k => WALK_SP[k] && WALK_SP[k][0] !== k).map(k => `${en ? SPEN[k] || k : (SP[k] && SP[k].ar) || k} ${en ? 'as' : 'بمجسم'} ${MN[WALK_SP[k][0]]} ×${WALK_SP[k][1]}${SP[k] && SP[k].research ? (en ? ' (research)' : ' (توسعة بحثية)') : ''}`);
+    return sub.length ? (en ? 'Stand-in models: ' : 'مجسمات بديلة: ') + sub.join(en ? ', ' : '، ') : ''; })();
   const HW = { 'طريق رئيسي': 'primary', 'طريق فرعي': 'tertiary', 'شارع محلي': 'unclassified', 'شارع سكني': 'residential', 'طريق خدمة': 'service' }, I = D.infra;   // the plan's own OSM roads and buildings
   const osm = I ? { ways: (I.roads || []).filter(r => r.pts && r.pts.length > 1).map((r, k) => ({ id: k + 1, highway: HW[r.cls_ar] || (r.width_m >= 9 ? 'primary' : 'unclassified'), name: r.name_ar || '', oneway: false, geometry: r.pts })), buildings: (I.buildings || []).filter(b => b.length >= 4).map((b, k) => ({ id: 1e6 + k, geometry: b })), barriers: [], lamps: [] } : null;
   return { osm, name: plan && (plan.title || '').slice(0, 60) || (en ? 'Rimth plan' : 'خطة رمث'), lat, lon, size, items: keep, existing, receipt: D.receipt, note }; }
@@ -1035,7 +1115,7 @@ function walkClose() { const ov = $('#walkOv'); if (ov.hidden) return; const f =
 const HIDE = new Set();   // legend items switched off by the user ('sp:<species>', 'trees', 'fence'); display only, no new study
 let MAPL = null;          // map layers of the current plan, by legend item
 function applyFilter() { if (!MAPL || !sugLayer) return; const show = (L0, on) => { if (!L0) return; if (on) { if (!sugLayer.hasLayer(L0)) sugLayer.addLayer(L0); } else sugLayer.removeLayer(L0); };
-  for (const [k, L0] of Object.entries(MAPL.sp)) show(L0, !HIDE.has('sp:' + k)); show(MAPL.trees, !HIDE.has('trees')); show(MAPL.pills, !HIDE.has('fence')); MAPL.ringsOn(); renderLegend(); }
+  for (const [k, L0] of Object.entries(MAPL.sp)) show(L0, !HIDE.has('sp:' + k) && !((SP[k] || {}).flower && HIDE.has('flowers'))); show(MAPL.trees, !HIDE.has('trees')); show(MAPL.pills, !HIDE.has('fence')); MAPL.ringsOn(); renderLegend(); }
 const latlngOf = i => { const r = Math.floor(i / G.cols), c = i % G.cols; return [G.lat1 - (r + .5) * G.dlat, G.lon0 + (c + .5) * G.dlon]; };
 async function loadMeta() {
   try {
@@ -1137,7 +1217,7 @@ async function finishZone(z) {   // the user bubble is never auto-translated, so
 const ROLE_C = { windbreak: '#FFD27A', transition: '#A8FFEA', core: '#22E1FF' };
 function rowCard(r) {
   const sp = Object.entries(r.species_seedlings || {}).map(([k, n]) => `${esc((SP[k] || {}).ar || k)} ${n}`).join(' · ') || 'لا شتلات';
-  return `<b>الصف ${r.row} — ${esc(r.role_ar)}</b><span class="rc"><span>النوع</span><b>${esc((r.species_ar || []).join(' و') || '—')}</b><span>عدد الشتلات</span><b>${r.seedlings.toLocaleString('en')}</b><span>حسب النوع</span><b>${sp}</b><span>تباعد الشتلات</span><b>${(r.plant_spacing_m || []).join(' / ') || '—'} م</b><span>بين الصفوف</span><b>${r.row_spacing_m} م</b><span>بين القطع على الصف</span><b>${r.along_m} م</b><span>القطع</span><b>${r.plots} مزروعة${r.rejected ? ' · ' + r.rejected + ' مرفوضة' : ''}</b><span>الماء الجوفي</span><b>${r.gwd != null ? r.gwd + ' م · ' + r.gwec + ' dS/m' : '—'}</b><span>ماء يومي</span><b>${r.water_m3_day} م³</b><span>البقاء</span><b>${r.surv != null ? r.surv + '٪' : '—'}</b></span>`;
+  return `<b>الصف ${r.row} — ${esc(r.role_ar)}</b><span class="rc"><span>النوع</span><b>${(r.species_ar || []).map(a => spDot(arKey(a)) + esc(a)).join(' و') || '—'}</b><span>عدد الشتلات</span><b>${r.seedlings.toLocaleString('en')}</b><span>حسب النوع</span><b>${sp}</b><span>تباعد الشتلات</span><b>${(r.plant_spacing_m || []).join(' / ') || '—'} م</b><span>بين الصفوف</span><b>${r.row_spacing_m} م</b><span>بين القطع على الصف</span><b>${r.along_m} م</b><span>القطع</span><b>${r.plots} مزروعة${r.rejected ? ' · ' + r.rejected + ' مرفوضة' : ''}</b><span>الماء الجوفي</span><b>${r.gwd != null ? r.gwd + ' م · ' + r.gwec + ' dS/m' : '—'}</b><span>ماء يومي</span><b>${r.water_m3_day} م³</b><span>البقاء</span><b>${r.surv != null ? r.surv + '٪' : '—'}</b></span>`;
 }
 function showPlan(p, fly = true) {
   if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); MAPL = null; WALKD = null; walkShow(); plan = p; PLANTS = null; scaleBar(); actBar(); renderLegend(); if (p && p.markers) stages(5); else if (!p) stages(-1);
@@ -1176,7 +1256,7 @@ function showPlan(p, fly = true) {
     (spL[m.sp] = spL[m.sp] || L.layerGroup()).addLayer(fg); plots[m.id] = { fg, ll: L.latLng(m.lat, m.lon) }; ms.push({ getLatLng: () => L.latLng(m.lat, m.lon), openTooltip: () => fg.openTooltip(L.latLng(m.lat, m.lon)) });
   });
   const sp = map.getPane('seeds') || (map.createPane('seeds'), map.getPane('seeds')); sp.style.zIndex = 445; sp.style.pointerEvents = 'none'; const gap0 = Math.min(SEED_DOT.gap, ...Object.values(LY).map(q => q.pitch_m || SEED_DOT.gap));
-  for (const [k, pts] of Object.entries(seedBy)) spL[k].addLayer(new DotTiles([{ pts, ...SEED_DOT, gap: gap0 }], { pane: 'seeds' }));   // one dot layer per species, so the key can hide one without a new study
+  for (const [k, pts] of Object.entries(seedBy)) spL[k].addLayer(new DotTiles([{ pts, ...SEED_DOT, fill: spCol(k), flat: true, gap: gap0 }], { pane: 'seeds' }));   // one dot layer per species, so the key can hide one without a new study
   const ringsOn = () => { if (sugLayer && map.getZoom() < 17 && !HIDE.has('fence')) sugLayer.addLayer(rings); else if (sugLayer) sugLayer.removeLayer(rings); };   // close up, only the plants themselves
   if (map._dotZoom) map.off('zoomend', map._dotZoom); map._dotZoom = ringsOn; map.on('zoomend', ringsOn); ringsOn();
   PLANTS = { drawn: seeds.length, all: p.totals && p.totals.seedlings, sp: [...new Set(Object.values(LY).map(q => q.pitch_m).concat(rows.flatMap(r => r.plant_spacing_m || [])).filter(Boolean))].sort((a, b) => a - b) }; scaleBar();
@@ -1288,7 +1368,7 @@ function opsHTML(p) {
 }
 function boqHTML(p) {
   const rows = p.rows || []; if (!rows.length) return '';
-  const tr = rows.map(r => `<tr${r.plots ? '' : ' class="off"'}><td>${r.row}</td><td>${esc(r.role_ar)}</td><td>${esc((r.species_ar || []).join(' و') || '—')}</td><td>${r.seedlings.toLocaleString('en')}</td><td>${(r.plant_spacing_m || []).join(' / ') || '—'} م · ${r.row_spacing_m} م</td><td>${r.water_m3_day}</td></tr>`).join('');
+  const tr = rows.map(r => `<tr${r.plots ? '' : ' class="off"'}><td>${r.row}</td><td>${esc(r.role_ar)}</td><td>${(r.species_ar || []).map(a => spDot(arKey(a)) + esc(a)).join(' و') || '—'}</td><td>${r.seedlings.toLocaleString('en')}</td><td>${(r.plant_spacing_m || []).join(' / ') || '—'} م · ${r.row_spacing_m} م</td><td>${r.water_m3_day}</td></tr>`).join('');
   const t = p.totals || {};
   return `<h6>جدول الكميات وجدول الصفوف</h6><div class="boqw"><table class="boq"><thead><tr><th>الصف</th><th>الدور</th><th>النوع</th><th>الشتلات</th><th>التباعد (شتلات · صفوف)</th><th>ماء م³/يوم</th></tr></thead><tbody>${tr}</tbody><tfoot><tr><td colspan="3">الإجمالي (${t.plots} قطعة 50×50 م)</td><td>${(t.seedlings || 0).toLocaleString('en')}</td><td></td><td>${t.water_m3_day}</td></tr></tfoot></table></div>
     <p class="lim">الصفوف عمودية على اتجاه نقل الرمل (${p.wind_dir_deg != null ? Math.round(p.wind_dir_deg) + '°' : ''}) ومرقّمة من أعلى الريح. ${(p.model_limits || []).map(esc).join(' — ')}</p>`;
@@ -1303,7 +1383,7 @@ function studyHTML(p) {
   const MO = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], dt = (iso, y) => { const [Y, M_, D_] = iso.split('-'); return `<span class="d">${+D_} ${MO[+M_ - 1]}${y ? ' ' + Y : ''}</span>`; };
   const RP = D.road_protection, INF = D.infrastructure, MD = D.mode || null, GP = D.ground_prep, gq = GP && GP.quantities, FL = MD && MD.flower, SO = MD && MD.soil, AES = MD && MD.mode === 'aesthetic';
   const roadOnP = RP && (RP.applies != null ? RP.applies : RP.threatened_length_m > 0), roadMetP = roadOnP ? (RP.meets_target != null ? RP.meets_target : null) : null;
-  const ORN = new Set(['ward', 'dafla', 'plumeria']), spAr = k => (k === (FL && FL.key) ? FL.ar : ((SP[k] || {}).ar || k));
+  const ORN = new Set(['ward', 'plumeria']), spAr = k => (k === (FL && FL.key) ? FL.ar : ((SP[k] || {}).ar || k));
   // Grouped by species from the receipt
   const by = {}; for (const m of p.markers || []) { const o = by[m.sp] = by[m.sp] || { n: 0, w: 0, sp: [], rows: new Set() }; o.n += m.seedlings || 0; o.w += m.water_day || 0; if (m.spacing) o.sp.push(m.spacing); if (m.row) o.rows.add(m.row); }
   const spOrder = Object.keys(by).sort((a, b) => (ORN.has(b) - ORN.has(a)) || by[b].n - by[a].n);
@@ -1332,7 +1412,7 @@ function studyHTML(p) {
     const ex = [...new Set([...(w.hold_days || []), ...gust.filter(d => d >= w.start && d <= w.end)])].sort(); return (w.start === w.end ? dt(w.start, 1) : dt(w.start) + ' إلى ' + dt(w.end, 1)) + (ex.length ? `<small>عدا أيام الهبّات: ${ex.map(x => dt(x)).join('، ')}</small>` : ''); };
   const spc = a => !a.length ? '—' : Math.min(...a) === Math.max(...a) ? num(Math.min(...a)) + ' م' : '<span style="white-space:nowrap">' + num(Math.min(...a)) + '–' + num(Math.max(...a)) + ' م</span>';
   const XT = p.existing && p.existing.trees;
-  const s1 = `<b>الزراعة والتوزيع</b><div class="tw"><table class="t pl"><colgroup><col style="width:20%"><col style="width:20%"><col style="width:24%"><col style="width:36%"></colgroup><thead><tr><th>النوع</th><th>العدد</th><th>التباعد</th><th>موعد الغرس</th></tr></thead><tbody>${spOrder.map(k => `<tr><td>${esc(spAr(k))}${ORN.has(k) ? '<small>واجهة الطريق</small>' : AES ? '<small>خلف الحد الزهري</small>' : ''}</td><td class="nm">${num(by[k].n)}</td><td>${spc(by[k].sp)}</td><td>${winOf(k)}</td></tr>`).join('')}</tbody><tfoot><tr><td>المجموع</td><td class="nm">${num(E.seedlings)}</td><td colspan="2"></td></tr>${XT ? `<tr><td colspan="2">أشجار قائمة (عدد تقريبي)</td><td class="nm" colspan="2">نحو ${num(XT.count_approx)}</td></tr><tr><td colspan="2">شتلات وفّرتها الأشجار القائمة</td><td class="nm" colspan="2">نحو ${num(XT.seedlings_saved_approx)}</td></tr>` : ''}</tfoot></table></div>`;
+  const s1 = `<b>الزراعة والتوزيع</b><div class="tw"><table class="t pl"><colgroup><col style="width:20%"><col style="width:20%"><col style="width:24%"><col style="width:36%"></colgroup><thead><tr><th>النوع</th><th>العدد</th><th>التباعد</th><th>موعد الغرس</th></tr></thead><tbody>${spOrder.map(k => `<tr><td>${spDot(k)}${esc(spAr(k))}${ORN.has(k) ? '<small>واجهة الطريق</small>' : AES ? '<small>خلف الحد الزهري</small>' : ''}</td><td class="nm">${num(by[k].n)}</td><td>${spc(by[k].sp)}</td><td>${winOf(k)}</td></tr>`).join('')}</tbody><tfoot><tr><td>المجموع</td><td class="nm">${num(E.seedlings)}</td><td colspan="2"></td></tr>${XT ? `<tr><td colspan="2">أشجار قائمة (عدد تقريبي)</td><td class="nm" colspan="2">نحو ${num(XT.count_approx)}</td></tr><tr><td colspan="2">شتلات وفّرتها الأشجار القائمة</td><td class="nm" colspan="2">نحو ${num(XT.seedlings_saved_approx)}</td></tr>` : ''}</tfoot></table></div><div class="eco">الخطط متوافقة بيئيًا — مستبعدة منها الأنواع الغازية والمحظورة (الغويف، الداماس، الدفلة، البارثينيوم)</div>`;
   const anyPass = GP && GP.options ? GP.options.some(o => o.passes) : true, chO = GP && GP.options ? GP.options.find(o => o.prep === GP.chosen) : null;
   const why2 = !GP || GP.chosen === 'not_applicable' ? (AES ? 'المنطقة مستقرة والرمل غير نشط، فلا حاجة لمصدات أو رش' : '')
     : !anyPass ? `لم يبلغ أي خيار كل الأهداف، وهذا الخيار أعطى أفضل نتيجة بينها${chO ? ` (بقاء ${num(chO.survival_pct)}٪)` : ''}؛ التفاصيل في «تفاصيل إضافية»`
@@ -1419,7 +1499,7 @@ function editHTML(p, i) {
   const S = E.settings || {}, pr = { diversity: en ? 'diversity' : 'التنوع', road: en ? 'road protection' : 'حماية الطريق', water: en ? 'water saving' : 'توفير المياه', cost: en ? 'lower cost' : 'خفض التكلفة' };
   const set = [E.species && E.species.length ? (en ? 'species: ' : 'الأنواع: ') + E.species.map(spName).join(en ? ', ' : '، ') : '', S.targets ? (en ? 'target shares: ' : 'النسب المطلوبة: ') + Object.entries(S.targets).map(([k, v]) => spName(k) + ' ' + Math.round(100 * v) + (en ? '%' : '٪')).join(en ? ', ' : '، ') : '',
     S.prio ? (en ? 'priority: ' : 'الأولوية: ') + pr[S.prio] : '', S.density ? (en ? 'density: ' : 'الكثافة: ') + (S.density === 'lower' ? (en ? 'lower' : 'أخف') : (en ? 'higher' : 'أعلى')) : '', S.fences ? (en ? 'fences: ' : 'المصدات: ') + (S.fences === 'on' ? (en ? 'on' : 'مفعّلة') : (en ? 'off' : 'بدون')) : '',
-    S.mono != null ? (en ? 'monoculture penalty ' : 'معامل عقوبة التجانس ') + S.mono : ''].filter(Boolean).join(' · ');
+    S.mono != null ? (en ? 'monoculture penalty ' : 'معامل عقوبة التجانس ') + S.mono : '', S.max_share != null ? (en ? 'cap per species ' + Math.round(100 * S.max_share) + '%' : 'سقف النوع الواحد ' + Math.round(100 * S.max_share) + '٪') : '', S.flowers ? (en ? 'native flower layer in sheltered back rows' : 'طبقة زهور محلية في الصفوف الخلفية المحمية') : ''].filter(Boolean).join(' · ');
   const miss = (E.species || []).filter(k => !(B.shares_pct || {})[k]), same = JSON.stringify(A.shares_pct) === JSON.stringify(B.shares_pct) && A.seedlings === B.seedlings;
   const note = miss.length ? (en ? `The engine did not plant ${miss.map(spName).join(', ')}: on these belts it did not reach the survival, road-protection and dune-stability limits.` : `لم يزرع المحرك ${miss.map(spName).join(' و')}: لم يحقق في هذه الأحزمة حدود البقاء وحماية الطريق وتثبيت الكثبان.`) : same ? (en ? 'The engine kept the same plan: no other option met the limits better.' : 'أبقى المحرك الخطة نفسها: لم يجد خيارًا آخر يحقق الحدود أفضل منها.') : '';
   const last = cur.msgs.map((m, k) => m.plan && !m.plan.undone ? k : -1).filter(k => k >= 0).pop() === i;
@@ -1641,12 +1721,13 @@ function wxCap(d) { const en = EN(), i = Math.round((((d.dir_deg || 0) % 360) + 
     + `<span class="wi">${ic(` style="transform:rotate(${((d.dir_deg || 0) + 180) % 360}deg)"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`)}<b class="n">${Math.round(d.wind_kmh)}</b><small>${en ? 'km/h from ' + C[i] : 'كم/س من ' + C[i]}</small></span>`
     + `<span class="wi"><small>${en ? 'Gust' : 'هبّات'}</small><b class="n">${Math.round(d.gust_kmh)}</b><small>${en ? 'km/h' : 'كم/س'}</small></span>`;
   $('#hud').title = (en ? 'Liwa live forecast, ' : 'توقعات ليوا الحية، ') + d.date; $('#bTemp').textContent = Math.round(d.tmax) + '°'; }
-const SPEN = { ghaf: 'Ghaf', samr: 'Samr', rimth: 'Rimth', thumam: 'Thumam', arta: 'Arta', nakhl: 'Date palm', sidr: 'Sidr', ward: 'Bougainvillea', dafla: 'Oleander', plumeria: 'Plumeria' };
+const SPEN = { ghaf: 'Ghaf', samr: 'Samr', rimth: 'Rimth', thumam: 'Thumam', arta: 'Arta', nakhl: 'Date palm', sidr: 'Sidr', ward: 'Bougainvillea', dafla: 'Oleander', plumeria: 'Plumeria', ghada: 'Ghada', markh: 'Markh', awsaj: 'Awsaj', harmal: 'Harmal', athl: 'Athel', arak: 'Arak', salam: 'Salam', qataf: 'Qataf', sabat: 'Sabat', shnan: 'Shnan', hommaid: 'Bladder dock', nuwair: 'Arnebia', qahwiyan: 'Desert daisy', khuzama: 'Desert sage', raqib: 'Heliotrope', arfaj: 'Arfaj' };
 function renderLegend() { const el = $('#legend'); if (!el) return; const en = EN(), p = plan && plan.markers ? plan : null, nm = k => en ? SPEN[k] || k : (SP[k] || {}).ar || k;
   const fk = (p && p.decision && p.decision.mode && p.decision.mode.flower && p.decision.mode.flower.key) || 'ward', inPlan = p ? [...new Set(p.markers.map(m => m.sp))] : [];
   const it = (cls, bg, txt, key) => `<span${key ? ` class="tg${HIDE.has(key) ? ' off' : ''}" role="button" tabindex="0" data-k="${key}" aria-pressed="${!HIDE.has(key)}" title="${en ? (HIDE.has(key) ? 'Show on map' : 'Hide from map') : (HIDE.has(key) ? 'إظهار على الخريطة' : 'إخفاء من الخريطة')}"` : ''}><i class="${cls}"${bg ? ` style="background:${bg}"` : ''}></i>${txt}</span>`;
   const fn = p && p.existing && p.existing.trees && p.existing.trees.points, hasRows = p && ((p.rows || []).length || (p.operations && p.operations.wind && p.operations.wind.events.length));
-  el.innerHTML = `<h6>${en ? 'Map key' : 'مفتاح الخريطة'}</h6>` + (p ? inPlan.map(k => it('', SEED_DOT.fill, (en ? 'Proposed seedling: ' : 'شتلة مقترحة: ') + nm(k), 'sp:' + k)).join('') : '')
+  el.innerHTML = `<h6>${en ? 'Map key' : 'مفتاح الخريطة'}</h6>` + (p ? inPlan.map(k => it('', spCol(k), (en ? 'Proposed seedling: ' : 'شتلة مقترحة: ') + nm(k) + ((SP[k] || {}).research ? (en ? ' (research)' : ' (توسعة بحثية)') : ''), 'sp:' + k)).join('') : '')
+    + (p && inPlan.some(k => (SP[k] || {}).flower) ? it('', 'conic-gradient(#e63946,#ffd60a,#9d4edd,#ff70a6,#e63946)', en ? 'Flowers and flowering plants' : 'الزهور والنباتات المزهرة', 'flowers') : '')
     + (p && p.existing && !p.existing.trees ? it('cn', '', en ? 'Existing tree cover' : 'غطاء شجري قائم') : it('', TREE_DOT.fill, en ? 'Existing tree' : 'شجرة قائمة', fn ? 'trees' : null)) + it('zn', '', en ? 'Study zone' : 'منطقة الدراسة') + it('fc', '', en ? 'Fences and stabilisation rows' : 'المصدات وصفوف التثبيت', hasRows ? 'fence' : null)
     + it('rd', '', en ? 'Protected road' : 'طريق محمي') + it('rj', '', en ? 'Rejected point' : 'نقطة مرفوضة')
     + `<button type="button" class="all"${HIDE.size ? '' : ' aria-disabled="true"'}>${en ? 'All species' : 'كل الأنواع'}</button>`; }
@@ -1697,9 +1778,12 @@ document.addEventListener('DOMContentLoaded', () => { const lb = document.queryS
 stages(-1); renderLegend(); sheet('half');
 newChat(); clearInterrupted(); setTool(null); loadMeta().then(loadLive); setInterval(loadLive, 60000);
 addEventListener('resize', () => map.invalidateSize());
+
+// opening orb screen: draws the orb (the screen itself is run by the small script at the top of <body>)
+{ const cv = document.getElementById('rIntroOrb'); if (cv && cv.isConnected) try { Halo(cv); } catch (e) { } }
 </script>
 <script src="export/plan-export.js?v=15"></script>
-<script src="tour/tour.js?v=13"></script>
+<script src="tour/tour.js?v=14"></script>
 <script src="neural/neural-panel.js?v=3" defer></script>
 </body>
 </html>
