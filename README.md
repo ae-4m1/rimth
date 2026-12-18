@@ -7,6 +7,8 @@
 >
 > Last updated: 2026-12-19 (Tatweer Hackathon Edition 2 submission).
 
+**Live demo:** https://kfntest.com/testrimth · **Demo video:** [Watch the Rimth Live Walkthrough](https://drive.google.com/file/d/1mZA8tip7BA_dJYVjZ2i9oWu7uKlbF-kf/view?usp=sharing)
+
 ---
 
 ## Contents
@@ -57,6 +59,8 @@ Rimth turns a drawn area, a named road or a locality into a tested planting plan
 ### Try it live (for judges)
 
 Live dashboard: **https://kfntest.com/testrimth**
+
+Demo video: [Watch the Rimth Live Walkthrough](https://drive.google.com/file/d/1mZA8tip7BA_dJYVjZ2i9oWu7uKlbF-kf/view?usp=sharing)
 
 1. Choose **EN** or **AR** with the language button (English is the default).
 2. Draw a zone on the map, or ask for a road or a place in Liwa / Mzaira'a in the chat box.
