@@ -1,11 +1,17 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+  <script>
+    // page language and direction before anything is drawn: the main dashboard's choice (see src/lang.js)
+    (function () { var q = new URLSearchParams(location.search).get('lang'), en = true;
+      if (q === 'en' || q === 'ar') en = q === 'en'; else { try { en = localStorage.getItem('rimth.lang') !== 'ar'; } catch (e) { } }
+      window.WALK_EN = en; if (en) { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; } })();
+  </script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>رمث · التجول الافتراضي</title>
   <link rel="icon" href="../brand/favicon-32.png" />
-  <link rel="stylesheet" href="style.css?v=tunnel1" />
+  <link rel="stylesheet" href="style.css?v=lang2" />
   <script type="importmap">
   {
     "imports": {
@@ -18,33 +24,6 @@
 <body data-mode="walk">
   <div id="app"></div>
   <div id="crosshair"></div>
-
-  <!-- Info panel -->
-  <aside id="panel" class="glass">
-    <h1>التجول الافتراضي <small>3D Drone Tour · Liwa</small></h1>
-
-    <p class="site-title"><b id="site-title">–</b></p>
-
-    <p class="group-title">خطة «رمث» المقترحة</p>
-    <div class="stats">
-      <div class="stat"><span class="dot ghaf"></span>الغاف <b id="c-ghaf">–</b><em id="h-ghaf"></em></div>
-      <div class="stat"><span class="dot samr"></span>السمر <b id="c-samr">–</b><em id="h-samr"></em></div>
-      <div class="stat"><span class="dot arta"></span>الأرطى <b id="c-arta">–</b><em id="h-arta"></em></div>
-      <div class="stat" hidden><span class="dot flower"></span>نباتات مزهرة <b id="c-flower">–</b><em id="h-flower"></em></div>
-      <div class="stat"><span class="dot fence"></span>مصدّات السعف <b id="c-fence">–</b><em></em></div>
-    </div>
-    <p class="group-title">مكتشف من الصورة وOSM</p>
-    <div class="stats">
-      <div class="stat"><span class="dot palm"></span>نخيل قائم <b id="d-palm">–</b><em></em></div>
-      <div class="stat"><span class="dot wild"></span>أشجار برية <b id="d-wild">–</b><em></em></div>
-      <div class="stat"><span class="dot struct"></span>منشآت <b id="d-struct">–</b><em id="d-struct-src"></em></div>
-      <div class="stat"><span class="dot lamp"></span>أعمدة إنارة <b id="d-lamps">–</b><em></em></div>
-    </div>
-    <div class="sand">
-      <div class="sand-head"><span>تغطية الرمال لسطح الطريق</span><b id="stat-sand">–</b></div>
-      <div class="bar"><i id="stat-sand-bar"></i></div>
-    </div>
-  </aside>
 
   <!-- Timeline and buttons -->
   <footer id="dock" class="glass">
@@ -59,7 +38,7 @@
     <div class="actions">
       <button id="btn-time" class="pill" title="وقت الإضاءة: نهار / غروب / ليل (L)">غروب</button>
       <button id="btn-road" class="pill" type="button" title="الدرون فوق الطريق المحمي باتجاه الكثبان المثبتة: منخفض 12 م أو مرتفع 40 م">زاوية الطريق</button>
-      <button id="btn-wind" class="pill" type="button" aria-pressed="false" title="خطوط هواء متحركة تُبطئ خلف المصدات والشجيرات">ظل الريح</button>
+      <button id="btn-wind" class="pill" type="button" aria-pressed="false" title="خطوط هواء تدخل من جهة الهبوب وتتوقف عند المصدات والشجيرات">ظل الريح</button>
       <button id="btn-help" class="pill ghost" title="التعليمات">؟</button>
     </div>
   </footer>
@@ -114,6 +93,23 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=tunnel1"></script>
+  <script>
+    // English texts of the static page (Arabic is in the markup above)
+    (function () { if (!window.WALK_EN) return; var $ = function (s) { return document.querySelector(s); }, set = function (s, txt, tip) { var e = $(s); if (!e) return; if (txt != null) e.textContent = txt; if (tip != null) { e.title = tip; e.setAttribute('aria-label', tip); } };
+      document.title = 'Rimth · Virtual walk';
+      set('#btn-play', null, 'Play growth (P)'); set('#year-label', 'Year 1'); set('.tl-note', 'Tree growth & sand retreat');
+      set('#btn-time', 'Sunset', 'Lighting: day / sunset / night (L)');
+      set('#btn-road', 'Road angle', 'Drone above the protected road, facing the stabilised dunes: low 12 m or high 40 m');
+      set('#btn-wind', 'Wind shadow', 'Moving air streaks that stop at windbreaks and shrubs'); set('#btn-help', '?', 'Help');
+      var k = $('#wind-key'); k.innerHTML = '<b>Wind shadow</b><span><i class="wk fast"></i>Wind enters from the upwind side only and crosses the area in one direction</span><span><i class="wk calm"></i>At windbreaks and shrubs the air stops and fades, leaving calm, empty channels behind them</span><small>Visual illustration based on the shelter profile of porous windbreaks (largest reduction a few heights downwind, recovering by about 12 heights); not the engine\u2019s sand-transport calculation</small>';
+      set('#loader h3', 'Rebuilding the area from satellite imagery'); set('#loader-msg', 'Loading\u2026');
+      set('.picker-head b', 'Choose an area in Liwa'); set('.picker-head span', 'Click to set the centre, or turn on Draw and drag a square (or drag with Shift)');
+      set('#picker-draw', 'Draw'); var lb = $('.picker-foot label'); if (lb) lb.firstChild.textContent = 'Side '; set('#picker-cancel', 'Cancel'); set('#picker-ok', 'Rebuild in 3D');
+      set('#intro h2', 'Liwa rebuilt from satellite imagery');
+      set('#intro .card > p:not(.touch-hint)', 'The terrain, roads, palms and buildings here come from satellite imagery, real elevation data and OpenStreetMap. Fly over them with the drone and move the timeline to watch the Rimth plan grow and the sand retreat from the road.');
+      $('#intro .keys').innerHTML = '<div><kbd>Mouse</kbd><span>Drag to orbit the area \u00b7 wheel to zoom \u00b7 right button to pan</span></div><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows<span>Fly the drone over the area</span></div><div><kbd>Q</kbd><kbd>E</kbd><span>Down and up</span></div><div><kbd>Shift</kbd><span>Fly faster</span></div><div><kbd>L</kbd><span>Day \u21c4 sunset \u21c4 night</span></div><div><kbd>1</kbd>\u2013<kbd>5</kbd> \u00b7 <kbd>P</kbd><span>Years \u00b7 play growth</span></div>';
+      set('#intro .touch-hint', 'On touch screens: drag with one finger to orbit, two fingers to zoom and pan.'); set('#btn-start', 'Start the tour'); })();
+  </script>
+  <script type="module" src="src/main.js?v=lang2"></script>
 </body>
 </html>

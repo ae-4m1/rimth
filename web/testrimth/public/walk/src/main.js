@@ -18,7 +18,8 @@ import { openPicker } from './picker.js';
 import { makeSandMap, makeRippleNormal, makeDriftAlpha } from './textures.js';
 import { hash2, mulberry32 } from './noise.js';
 import { setLampGlow } from './vegetation.js';
-import { createWindShadow } from './windshadow.js?v=tunnel1';
+import { createWindShadow } from './windshadow.js?v=lang2';
+import { EN as LANG_EN, tr } from './lang.js?v=lang2';
 
 // ---------- Growth and sand-drift settings (Rimth plan) ----------
 const GROWTH = {
@@ -66,17 +67,17 @@ const scene = new THREE.Scene();
 // sky = sun position for the sky, light = direction of the main light (the sun, or the moon at night)
 const TIMES = {
   day: {
-    label: 'نهار', sky: [56, 150], light: [56, 150], color: 0xfff1de, intensity: 3.3,
+    label: tr('نهار', 'Day'), sky: [56, 150], light: [56, 150], color: 0xfff1de, intensity: 3.3,
     turbidity: 4, rayleigh: 1.0, mie: 0.004, mieG: 0.8, haze: 0xd6c6a8, gain: 0.5, hazeMix: 0.7,
     exposure: 0.95, env: 0.65, hemi: [0xe8ebf0, 0xb89a72, 0.6], lamps: 0, fog: 1,
   },
   sunset: {
-    label: 'غروب', sky: [9, 248], light: [12, 248], color: 0xffb06a, intensity: 2.9,
+    label: tr('غروب', 'Sunset'), sky: [9, 248], light: [12, 248], color: 0xffb06a, intensity: 2.9,
     turbidity: 8.5, rayleigh: 1.9, mie: 0.007, mieG: 0.9, haze: 0xd9a676, gain: 0.46, hazeMix: 0.85,
     exposure: 1.05, env: 0.45, hemi: [0xeacdb0, 0xa0704a, 0.45], lamps: 0.5, fog: 1,
   },
   night: {
-    label: 'ليل', sky: [-12, 250], light: [42, 115], color: 0x9fb6e4, intensity: 0.32,
+    label: tr('ليل', 'Night'), sky: [-12, 250], light: [42, 115], color: 0x9fb6e4, intensity: 0.32,
     turbidity: 2, rayleigh: 0.6, mie: 0.003, mieG: 0.8, haze: 0x121a2b, gain: 0.22, hazeMix: 0.8,
     exposure: 1.1, env: 0.1, hemi: [0x56668c, 0x1c1812, 0.22], lamps: 1, fog: 1.15,
   },
@@ -225,7 +226,7 @@ window.liwa = {
   teleport: (x, z) => { const d = camera.position.clone().sub(orbit.target); orbit.target.set(x, heightAt(x, z), z); camera.position.copy(orbit.target).add(d); orbit.update(); },   // moves the drone over a local point, same height and heading
 };
 
-init().catch((err) => { console.error(err); stage('error', 'خطأ: ' + err.message); });
+init().catch((err) => { console.error(err); stage('error', LT.error + err.message); });
 
 async function init() {
   const loader = createLoader();
@@ -262,7 +263,25 @@ async function init() {
 }
 
 // ---------- Pipeline stage panel ----------
-const STAGES = [
+// loading screen texts in the page language (src/lang.js)
+const LOAD_EN = LANG_EN;
+// data credits line in the page language
+const ATTRIB_EN = { esri: 'Imagery: Esri, Maxar, Earthstar Geographics', s2: 'Imagery: Sentinel-2 cloudless, s2maps.eu by EOX (Copernicus Sentinel data 2021)', dem: 'Elevation: Mapzen/AWS Terrain Tiles (SRTM and others)', osm: 'Roads: \u00a9 OpenStreetMap contributors (ODbL)' };
+const attribution = (k) => (LOAD_EN ? ATTRIB_EN[k] : ATTRIBUTION[k]);
+const LT = LOAD_EN ? {
+  dem: 'Elevation', img: 'Imagery', osm: 'OSM', osmDone: 'ready', sec: 's', error: 'Error: ', classify: 'Classifying pixels…', noImg: 'No imagery, analysis skipped',
+  vert: (k) => `${k}k vertices`, segs: (n) => `${n} road segments`,
+} : {
+  dem: 'الارتفاعات', img: 'الصور', osm: 'OSM', osmDone: '✓', sec: 'ث', error: 'خطأ: ', classify: 'تصنيف البكسلات…', noImg: 'لا توجد صورة — تخطّي التحليل',
+  vert: (k) => `${k} ألف رأس`, segs: (n) => `${n} مقطع`,
+};
+const STAGES = LOAD_EN ? [
+  ['ingest', 'Fetching elevation, satellite imagery and OSM features'],
+  ['analyze', 'Analysing the image: land classes, trees, buildings and shape from shading'],
+  ['terrain', 'Rebuilding high-density terrain'],
+  ['roads', 'Drawing roads and levelling the ground under them'],
+  ['assets', 'Placing models: existing features + the Rimth plan'],
+] : [
   ['ingest', 'جلب الارتفاعات وصور القمر الصناعي ومعالم OSM'],
   ['analyze', 'تحليل الصورة: تصنيف الطبقات واكتشاف الأشجار والمنشآت وSfS'],
   ['terrain', 'إعادة بناء التضاريس عالية الكثافة'],
@@ -280,7 +299,7 @@ function stage(id, detail = '') {
   const now = performance.now();
   // Close the previous stage
   const prev = document.querySelector('#stages li.run');
-  if (prev) { prev.classList.replace('run', 'done'); prev.querySelector('em').textContent = `${((now - stageT0) / 1000).toFixed(1)} ث`; stageLog[prev.dataset.st] = now - stageT0; }
+  if (prev) { prev.classList.replace('run', 'done'); prev.querySelector('em').textContent = `${((now - stageT0) / 1000).toFixed(1)} ${LT.sec}`; stageLog[prev.dataset.st] = now - stageT0; }
   stageT0 = now;
   const li = document.querySelector(`#stages li[data-st="${id}"]`);
   if (li) li.classList.add('run');
@@ -325,13 +344,13 @@ async function loadSite(s, opts = {}) {
 
   // --- 1) Fetch ---
   const prog = { dem: '…', img: '…', osm: '…' };
-  const showProg = () => { $('loader-msg').textContent = `الارتفاعات ${prog.dem} · الصور ${prog.img} · OSM ${prog.osm}`; };
+  const showProg = () => { $('loader-msg').textContent = `${LT.dem} ${prog.dem} · ${LT.img} ${prog.img} · ${LT.osm} ${prog.osm}`; };
   stage('ingest');
   showProg();
   const [dem, img, osm] = await Promise.all([
     fetchDEM(bbox, { onProgress: (d, t) => { prog.dem = `${d}/${t}`; showProg(); } }).catch((e) => { console.warn(e); return null; }),
     fetchImagery(bbox, { source, maxSize: MAX_TEX, onProgress: (d, t) => { prog.img = `${d}/${t}`; showProg(); } }).catch((e) => { console.warn(e); return null; }),
-    getFeatures(s, geo.bbox(size + 400)).then((r) => { prog.osm = '✓'; showProg(); return r; })
+    getFeatures(s, geo.bbox(size + 400)).then((r) => { prog.osm = LT.osmDone; showProg(); return r; })
       .catch((e) => { console.warn(e); return { f: normalizeFeatures([]), source: 'غير متاح', error: e.message }; }),
   ]);
   if (token !== loadToken) return;
@@ -376,7 +395,7 @@ async function loadSite(s, opts = {}) {
   const rawGrid = sampleGrid(size, segments, rawHeight);
 
   // --- 2) Image analysis ---
-  stage('analyze', img ? 'تصنيف البكسلات…' : 'لا توجد صورة — تخطّي التحليل');
+  stage('analyze', img ? LT.classify : LT.noImg);
   await nextFrame();
   let analysis = null, W = 0;
   if (img) {
@@ -394,7 +413,7 @@ async function loadSite(s, opts = {}) {
   const classAt = analysis ? classSampler(analysis.cls, W, W, size) : null;
 
   // --- 3) Terrain ---
-  stage('terrain', `${(segments + 1) ** 2 / 1000 | 0} ألف رأس`);
+  stage('terrain', LT.vert((segments + 1) ** 2 / 1000 | 0));
   await nextFrame();
   clearSite();
   let satTexture = null, overlayTexture = null;
@@ -417,7 +436,7 @@ async function loadSite(s, opts = {}) {
   scene.add(terrain.mesh);
 
   // --- 4) Roads ---
-  stage('roads', `${roads.length} مقطع`);
+  stage('roads', LT.segs(roads.length));
   await nextFrame();
   const roadObj = buildRoads(roads, { driftAlpha, sandTex: makeSandMap(256), heightAt });
   scene.add(roadObj.group);
@@ -553,7 +572,7 @@ async function loadSite(s, opts = {}) {
   // wind shadow: current height of each sheltering item (plan plants grow with the year; fences and detected plants are full size)
   const H0 = { palm_fence: 1.45, palm: 6, shrub: 0.8 };
   windShadow.setSite(items, half, (it, yr) => (REAL_HEIGHT[it.type] || H0[it.type] || 0) * (it.type === 'palm_fence' ? 1 : it.scale || 1) * (it.source === 'rmth' && TREE_TYPES.has(it.type) ? growthAt(it.type, yr) : 1));
-  roadViewMode = null; $('btn-road').textContent = 'زاوية الطريق';
+  roadViewMode = null; $('btn-road').textContent = tr('زاوية الطريق', 'Road angle');
   orbit.maxDistance = size * 1.1;
   if (!(EMBED && placeNearPlan(plan))) placeOnRoad(roads);
   if (mode === 'orbit') setMode('orbit');
@@ -595,7 +614,7 @@ function roadView() {
   orbit.target.set(cx, heightAt(cx, cz), cz);
   camera.position.set(x, heightAt(x, z) + alt, z);
   orbit.update();
-  $('btn-road').textContent = roadViewMode === 'low' ? 'زاوية الطريق: درون 12 م' : 'زاوية الطريق: درون 40 م';
+  $('btn-road').textContent = roadViewMode === 'low' ? tr('زاوية الطريق: درون 12 م', 'Road angle: drone 12 m') : tr('زاوية الطريق: درون 40 م', 'Road angle: drone 40 m');
 }
 function placeOnRoad(roads) {
   const tiers = [roads.filter((r) => r.rank >= 3 && !r.highway.endsWith('_link')), roads.filter((r) => MAIN_ROADS.has(r.highway)), roads];
@@ -799,10 +818,10 @@ function setYear(y) {
   if (site) for (const g of site.groups) if (g.grows) applyGrowth(g, year);
   const cover = applySand(year);
   $('year-slider').value = year;
-  $('year-label').textContent = `السنة ${Math.floor(year + 1e-6)}`;
+  $('year-label').textContent = `${tr('السنة', 'Year')} ${Math.floor(year + 1e-6)}`;
   $('year-frac').textContent = Math.abs(year - Math.round(year)) < 0.02 ? '' : `(${year.toFixed(1)})`;
-  $('stat-sand').textContent = `${Math.round(cover * 100)}٪`;
-  $('stat-sand-bar').style.width = `${cover * 100}%`;
+  if ($('stat-sand')) $('stat-sand').textContent = `${Math.round(cover * 100)}٪`;   // side panel removed; kept for embedders that add it
+  if ($('stat-sand-bar')) $('stat-sand-bar').style.width = `${cover * 100}%`;
   for (const t of Object.keys(MATURE_HEIGHT)) if ($(`h-${t}`)) $(`h-${t}`).textContent = `${(MATURE_HEIGHT[t] * growthAt(t, year)).toFixed(1)} م`;
 }
 
@@ -856,17 +875,17 @@ function renderModelStatus() {
 function renderSiteInfo() {
   const s = site;
   const planN = (t) => s.plan.filter((i) => i.type === t).length;
-  $('c-ghaf').textContent = planN('ghaf');
-  $('c-samr').textContent = planN('samr');
-  $('c-arta').textContent = planN('arta');
+  if ($('c-ghaf')) $('c-ghaf').textContent = planN('ghaf');
+  if ($('c-samr')) $('c-samr').textContent = planN('samr');
+  if ($('c-arta')) $('c-arta').textContent = planN('arta');
   if ($('c-flower')) { $('c-flower').textContent = planN('flower'); $('c-flower').closest('.stat').hidden = !planN('flower'); }
-  $('c-fence').textContent = `${planN('palm_fence') * 4} م`;
-  $('d-palm').textContent = s.counts.palm;
-  $('d-wild').textContent = s.counts.wild;
-  $('d-struct').textContent = `${s.counts.structOsm + s.counts.structDet}`;
-  $('d-struct-src').textContent = `(OSM ${s.counts.structOsm} · صورة ${s.counts.structDet})`;
-  $('d-lamps').textContent = s.counts.lamps;
-  $('site-title').textContent = s.def.name || 'موقع مخصص';
+  if ($('c-fence')) $('c-fence').textContent = `${planN('palm_fence') * 4} م`;
+  if ($('d-palm')) $('d-palm').textContent = s.counts.palm;
+  if ($('d-wild')) $('d-wild').textContent = s.counts.wild;
+  if ($('d-struct')) $('d-struct').textContent = `${s.counts.structOsm + s.counts.structDet}`;
+  if ($('d-struct-src')) $('d-struct-src').textContent = `(OSM ${s.counts.structOsm} · صورة ${s.counts.structDet})`;
+  if ($('d-lamps')) $('d-lamps').textContent = s.counts.lamps;
+  if ($('site-title')) $('site-title').textContent = s.def.name || 'موقع مخصص';
   if ($('site-coords')) $('site-coords').textContent = `${formatLatLon(s.def.lat, s.def.lon)} · ${(s.size / 1000).toFixed(1)}×${(s.size / 1000).toFixed(1)} كم`;
 
   // Analysis layers
@@ -889,7 +908,7 @@ function renderSiteInfo() {
     ['زمن البناء', `${(s.totalMs / 1000).toFixed(1)} ث — ` + STAGES.map(([id]) => stageLog[id] != null ? `${(stageLog[id] / 1000).toFixed(1)}` : '–').join(' / '), true],
   ];
   if ($('sources')) $('sources').innerHTML = rows.map(([k, v, ok]) => `<li class="${ok ? '' : 'warn'}"><b>${k}</b><span>${v}</span></li>`).join('');
-  $('attrib').textContent = [s.img && ATTRIBUTION[s.img.source], s.dem && ATTRIBUTION.dem, !s.syntheticRoad && ATTRIBUTION.osm].filter(Boolean).join(' · ');
+  $('attrib').textContent = [s.img && attribution(s.img.source), s.dem && attribution('dem'), !s.syntheticRoad && attribution('osm')].filter(Boolean).join(' · ');
 }
 
 const compass = (deg) => ['الشمال', 'الشمال الشرقي', 'الشرق', 'الجنوب الشرقي', 'الجنوب', 'الجنوب الغربي', 'الغرب', 'الشمال الغربي'][Math.round(deg / 45) % 8];

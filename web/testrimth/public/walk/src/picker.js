@@ -1,5 +1,6 @@
 // Area picker on a 2D map (Leaflet + Esri imagery): click to choose a centre, or drag to draw a square.
 // Returns { lat, lon, size } or null on cancel.
+import { tr } from './lang.js?v=lang2';
 import { createGeo } from './geo.js';
 
 const LEAFLET = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
@@ -88,7 +89,7 @@ export async function openPicker({ sites = [], current } = {}) {
     sel = { lat: s.lat, lon: s.lon, size: Math.round(Math.min(MAX, Math.max(MIN, s.size)) / 100) * 100 };
     showRect(sel);
     $('picker-size').value = sel.size;
-    $('picker-info').textContent = `${sel.lat.toFixed(5)}°N, ${sel.lon.toFixed(5)}°E · ${(sel.size / 1000).toFixed(1)}×${(sel.size / 1000).toFixed(1)} كم`;
+    $('picker-info').textContent = `${sel.lat.toFixed(5)}°N, ${sel.lon.toFixed(5)}°E · ${(sel.size / 1000).toFixed(1)}×${(sel.size / 1000).toFixed(1)} ${tr('كم', 'km')}`;
     if (fit) map.fitBounds(rect.getBounds().pad(2.5));
   }
   return new Promise((resolve) => { pending = resolve; });
