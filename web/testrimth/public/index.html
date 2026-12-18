@@ -235,6 +235,7 @@ body.light .audit b{color:#00798a}
 .audit a{color:var(--cyan);margin-inline-start:auto;text-decoration:none}
 
 .rej{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(200,210,215,.8);background:rgba(20,24,28,.35)}
+.edc{border-radius:16px;padding:10px 14px;margin:6px 0 8px;background:rgba(95,242,166,.07);border:1px solid rgba(95,242,166,.28);font-size:13px}.edc b.h{display:block;margin-bottom:4px}.edc p{margin:2px 0 6px}.edc table{width:100%;border-collapse:collapse;font-size:12.5px}.edc td{padding:3px 4px;border-top:1px solid rgba(255,255,255,.07);vertical-align:top}.edc td:first-child{color:var(--faint);white-space:nowrap}.edc .ar{opacity:.6;padding:0 4px}.edc .lim{margin:6px 0 0}.edc .undo{margin-top:8px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;cursor:pointer;font:inherit}.edc .undo:disabled{opacity:.45;cursor:default}.edc.off{opacity:.7}
 .errc{border-radius:16px;padding:10px 14px;background:rgba(214,64,92,.12);border:1px solid var(--crimson-edge);display:flex;flex-direction:column;gap:2px}
 .errc b{color:#ffb4c0}.errc small{color:var(--faint);font:11px ui-monospace,monospace;direction:ltr;text-align:right}
 .gnote{margin-top:8px;font-size:11.5px;color:var(--faint)}
@@ -577,6 +578,19 @@ body.light .pgX{color:#A8452C}
 #legend span{display:flex;align-items:center;gap:8px;white-space:normal;line-height:1.35}
 #legend i{flex:none;width:11px;height:11px;border-radius:50%}
 #legend i.sw{border:1.5px solid #fff}
+#walkBtn{position:fixed;z-index:13;display:flex;align-items:center;gap:8px;padding:10px 16px 10px 14px;border-radius:999px;border:1px solid rgba(232,196,128,.35);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:transform .15s,border-color .15s,opacity .2s}
+#walkBtn svg{width:18px;height:18px;color:var(--gold)}
+#walkBtn:hover,#walkBtn:focus-visible{border-color:var(--gold);transform:translateY(-1px);outline:none}
+#walkBtn[hidden]{display:none}
+body.legopen #walkBtn,body.zopen #walkBtn{opacity:0;pointer-events:none}
+#walkOv{position:fixed;inset:0;z-index:100;background:#1d140b}
+#walkOv[hidden]{display:none}
+#walkOv iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+#walkBack{position:absolute;z-index:2;top:12px;inset-inline-end:12px;display:flex;align-items:center;gap:6px;padding:9px 16px 9px 12px;border-radius:999px;border:1px solid rgba(232,196,128,.45);background:rgba(43,30,17,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#F4E6CC;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.35)}
+#walkBack svg{width:17px;height:17px;color:#E8C480}
+html[dir=ltr] #walkBack svg{transform:scaleX(-1)}
+#walkBack:hover,#walkBack:focus-visible{border-color:#E8C480;outline:none}
+@media (max-width:720px){#walkBack{top:8px;inset-inline-end:8px;padding:8px 14px 8px 10px}}
 #legend .tg{cursor:pointer;border-radius:8px;margin:0 -6px;padding:2px 6px;transition:opacity .15s,background .15s}
 #legend .tg:hover,#legend .tg:focus-visible{background:rgba(255,255,255,.07);outline:none}
 #legend .tg.off{opacity:.38}
@@ -805,6 +819,8 @@ html[dir=rtl] #scale small{direction:rtl}
   <button class="ib" id="curBtn" aria-label="المواقع المزروعة حاليًا في المحاكاة" title="المواقع المزروعة حاليًا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="8" r="2"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="16" r="2"/><circle cx="18" cy="16" r="2"/></svg></button>
 </div>
 <div id="legend" class="glass"></div>
+<button type="button" id="walkBtn" class="glass" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><span id="walkBtnT"></span></button>
+<div id="walkOv" hidden role="dialog" aria-modal="true"><button type="button" id="walkBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span id="walkBackT"></span></button></div>
 <div id="scale" class="glass" dir="ltr" hidden></div>
 <div id="hud" class="glass" aria-live="polite"><span class="wt" id="hWx"></span><button type="button" class="dev" id="hDev"><i></i><span class="gt">Gen <b id="hGen">8093</b></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M7 7l3.4 3.6M7 17l3.4-3.6M13.8 12H17"/><circle cx="5.5" cy="5.5" r="2"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
 
@@ -982,6 +998,40 @@ function home() { if (G) map.flyToBounds(bounds(), Object.assign({ duration: .8 
 $('#zin').onclick = () => map.zoomIn(); $('#zout').onclick = () => map.zoomOut(); $('#home').onclick = home;
 function legendHTML(fk) { return Object.entries(SP).filter(([k]) => !FLOWER_KEYS.includes(k) || k === fk).map(([k, s]) => `<span><i style="background:${s.c};box-shadow:0 0 8px ${s.c}"></i>${FLOWER_KEYS.includes(k) ? 'زهري: ' + s.ar : s.ar}</span>`).join('') + LEG_TAIL; }
 const LEG_TAIL = '' + '<span><i style="background:rgba(150,214,160,.55);border-radius:3px"></i>غطاء شجري قائم</span><span><i style="background:transparent;border:1.5px solid #9aa"></i>نقطة مرفوضة</span>';
+/* ── Virtual walk: a separate 3D page (walk/), loaded only when asked, inside a full-screen frame; the open plan is handed over through sessionStorage ── */
+let WALKD = null, WALKV = null;
+// walk models: rimth, thumam and the flowering shrubs use the shrub model, sidr the samr model, date palms the palm model (a visual stand-in; the plan's numbers are unchanged)
+const WALK_SP = { ghaf: ['ghaf', 1], samr: ['samr', 1], sidr: ['samr', .9], arta: ['arta', 1], rimth: ['arta', .7], thumam: ['arta', .5], nakhl: ['palm', .6], ward: ['arta', .6], dafla: ['arta', .6], plumeria: ['arta', .6] };
+function walkPlace() { const b = $('#walkBtn'); if (!b || b.hidden) return; const a = mobile() ? $('#drawFab') : $('#mapctl'), r = a && a.getBoundingClientRect(); if (!r || !r.width) return;
+  const rtl = document.documentElement.dir !== 'ltr', w = b.offsetWidth; b.style.top = Math.round(r.bottom + 12) + 'px';
+  b.style.left = Math.round(r.left + r.width / 2 < innerWidth / 2 ? r.left : r.right - w) + 'px'; b.dataset.rtl = rtl; }
+function walkShow() { const b = $('#walkBtn'); if (!b) return; b.hidden = !WALKD; if (WALKD) requestAnimationFrame(walkPlace); }
+function walkData() { const D = WALKD, en = EN(), items = [], pts = []; let lo = [90, 180], hi = [-90, -180]; const grow = (la, ln) => { lo = [Math.min(lo[0], la), Math.min(lo[1], ln)]; hi = [Math.max(hi[0], la), Math.max(hi[1], ln)]; };
+  for (const [k, P] of Object.entries(D.seedBy)) { if (HIDE.has('sp:' + k)) continue; const [type, scale] = WALK_SP[k] || ['arta', .7]; for (const [la, ln] of P) { items.push({ type, lat: +la.toFixed(7), lon: +ln.toFixed(7), scale }); grow(la, ln); } }
+  if (!HIDE.has('fence') && D.fence.length && Number.isFinite(D.wind)) {   // the receipt's fence rule per fenced plot: a 50 m front across the prevailing wind on the upwind side, and two 25 m wings, in 4 m palm-frond panels
+    const a = D.wind * Math.PI / 180, ue = Math.sin(a), un = Math.cos(a), fe = Math.cos(a), fn = -Math.sin(a), rot = (e, n) => Math.round(Math.atan2(n, e) * 180 / Math.PI);
+    for (const [la, ln] of D.fence) { const at = (e, n) => [la + n / M, ln + e / kx(la)], c = [ue * 20, un * 20];
+      for (let s = -24; s <= 24; s += 4) { const [p, q] = at(c[0] + fe * s, c[1] + fn * s); items.push({ type: 'palm_fence', lat: +p.toFixed(7), lon: +q.toFixed(7), rot: rot(fe, fn) }); }
+      for (const side of [-26, 26]) for (let s = 2; s <= 24; s += 4) { const [p, q] = at(c[0] + fe * side - ue * s, c[1] + fn * side - un * s); items.push({ type: 'palm_fence', lat: +p.toFixed(7), lon: +q.toFixed(7), rot: rot(ue, un) }); }
+      grow(la, ln); } }
+  const z = D.zone; if (z) for (const q of z.polygon || (z.parts || []).flatMap(x => x.polygon || []) || []) if (Array.isArray(q)) grow(q[0], q[1]);
+  if (z && z.center && z.half_m) { grow(z.center[0] - z.half_m / M, z.center[1] - z.half_m / kx(z.center[0])); grow(z.center[0] + z.half_m / M, z.center[1] + z.half_m / kx(z.center[0])); }
+  if (lo[0] > hi[0]) { const c = map.getCenter(); lo = hi = [c.lat, c.lng]; }
+  const ext = Math.max((hi[0] - lo[0]) * M, (hi[1] - lo[1]) * kx(lo[0])) + 200, big = ext > 4000;
+  let lat = (lo[0] + hi[0]) / 2, lon = (lo[1] + hi[1]) / 2; if (big) { const c = map.getCenter(); lat = Math.min(hi[0], Math.max(lo[0], c.lat)); lon = Math.min(hi[1], Math.max(lo[1], c.lng)); }
+  const size = Math.min(4000, Math.max(500, Math.ceil(ext / 100) * 100)), hl = size / 2 + 50, inSq = (la, ln) => Math.abs(la - lat) * M < hl && Math.abs(ln - lon) * kx(lat) < hl;
+  const keep = items.filter(i => inSq(i.lat, i.lon)), existing = HIDE.has('trees') ? [] : D.trees.filter(t => inSq(t[0], t[1])).map(t => [t[0], t[1], t[2] || 3]);
+  const note = (big ? (en ? '4 x 4 km around the map centre' : 'نطاق 4 × 4 كم حول مركز الخريطة الحالي') + ' · ' : '') + (en ? 'rimth, thumam and flowering shrubs shown with the arta model' : 'الرمث والثمام والشجيرات المزهرة بمجسم الأرطى');
+  const HW = { 'طريق رئيسي': 'primary', 'طريق فرعي': 'tertiary', 'شارع محلي': 'unclassified', 'شارع سكني': 'residential', 'طريق خدمة': 'service' }, I = D.infra;   // the plan's own OSM roads and buildings
+  const osm = I ? { ways: (I.roads || []).filter(r => r.pts && r.pts.length > 1).map((r, k) => ({ id: k + 1, highway: HW[r.cls_ar] || (r.width_m >= 9 ? 'primary' : 'unclassified'), name: r.name_ar || '', oneway: false, geometry: r.pts })), buildings: (I.buildings || []).filter(b => b.length >= 4).map((b, k) => ({ id: 1e6 + k, geometry: b })), barriers: [], lamps: [] } : null;
+  return { osm, name: plan && (plan.title || '').slice(0, 60) || (en ? 'Rimth plan' : 'خطة رمث'), lat, lon, size, items: keep, existing, receipt: D.receipt, note }; }
+function walkOpen() { if (!WALKD) return; let d; try { d = walkData(); sessionStorage.setItem('rimth.walk', JSON.stringify(d)); } catch (e) { console.error('walk', e); return; }
+  WALKV = { c: map.getCenter(), z: map.getZoom() }; legend(false); const ov = $('#walkOv'), f = document.createElement('iframe');
+  f.src = 'walk/?from=rimth&t=' + Date.now(); f.title = EN() ? 'Virtual walk' : 'التجول الافتراضي'; f.allow = 'fullscreen; xr-spatial-tracking'; ov.appendChild(f); ov.hidden = false; document.body.classList.add('walking');
+  f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch { } }); $('#walkBack').focus(); }
+// back to the same place and zoom as before the walk (the map is only resized or reset if the screen changed meanwhile, e.g. a rotated phone)
+function walkClose() { const ov = $('#walkOv'); if (ov.hidden) return; const f = ov.querySelector('iframe'); if (f) { f.src = 'about:blank'; f.remove(); }   // dropping the frame frees its WebGL memory
+  ov.hidden = true; document.body.classList.remove('walking'); const mc = map.getContainer(), ms = map.getSize(); if (mc.clientWidth !== ms.x || mc.clientHeight !== ms.y) map.invalidateSize(); if (WALKV && (map.getZoom() !== WALKV.z || !map.getCenter().equals(WALKV.c))) map.setView(WALKV.c, WALKV.z, { animate: false }); $('#walkBtn').focus(); }
 const HIDE = new Set();   // legend items switched off by the user ('sp:<species>', 'trees', 'fence'); display only, no new study
 let MAPL = null;          // map layers of the current plan, by legend item
 function applyFilter() { if (!MAPL || !sugLayer) return; const show = (L0, on) => { if (!L0) return; if (on) { if (!sugLayer.hasLayer(L0)) sugLayer.addLayer(L0); } else sugLayer.removeLayer(L0); };
@@ -1090,7 +1140,7 @@ function rowCard(r) {
   return `<b>الصف ${r.row} — ${esc(r.role_ar)}</b><span class="rc"><span>النوع</span><b>${esc((r.species_ar || []).join(' و') || '—')}</b><span>عدد الشتلات</span><b>${r.seedlings.toLocaleString('en')}</b><span>حسب النوع</span><b>${sp}</b><span>تباعد الشتلات</span><b>${(r.plant_spacing_m || []).join(' / ') || '—'} م</b><span>بين الصفوف</span><b>${r.row_spacing_m} م</b><span>بين القطع على الصف</span><b>${r.along_m} م</b><span>القطع</span><b>${r.plots} مزروعة${r.rejected ? ' · ' + r.rejected + ' مرفوضة' : ''}</b><span>الماء الجوفي</span><b>${r.gwd != null ? r.gwd + ' م · ' + r.gwec + ' dS/m' : '—'}</b><span>ماء يومي</span><b>${r.water_m3_day} م³</b><span>البقاء</span><b>${r.surv != null ? r.surv + '٪' : '—'}</b></span>`;
 }
 function showPlan(p, fly = true) {
-  if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); MAPL = null; plan = p; PLANTS = null; scaleBar(); actBar(); renderLegend(); if (p && p.markers) stages(5); else if (!p) stages(-1);
+  if (sugLayer) sugLayer.remove(); if (rejLayer) rejLayer.remove(); MAPL = null; WALKD = null; walkShow(); plan = p; PLANTS = null; scaleBar(); actBar(); renderLegend(); if (p && p.markers) stages(5); else if (!p) stages(-1);
   if (!p || !p.markers) return;
   sugLayer = L.layerGroup().addTo(map); rejLayer = L.layerGroup().addTo(map);
   if (p.place && p.zone && p.zone.parts) { if (frameLayer) { frameLayer.remove(); frameLayer = null; } drawNet(sugLayer, p.zone, p.place); }
@@ -1151,6 +1201,7 @@ function showPlan(p, fly = true) {
   if (map._pillTidy) map.off('zoomend', map._pillTidy); map._pillTidy = () => requestAnimationFrame(tidy); map.on('zoomend', map._pillTidy); map._pillTidy();
   const pts = p.markers.map(m => [m.lat, m.lon]).concat((p.rejected || []).map(r => [r.lat, r.lon]), rows.flatMap(r => r.line));
   MAPL = { sp: spL, trees: treeL, pills, ringsOn }; applyFilter();
+  WALKD = { seedBy, trees: X && X.trees && X.trees.points || [], fence: p.markers.filter(m => m.row && expRows.has(m.row)).map(m => [m.lat, m.lon]), infra: p.infra || null, wind: p.wind_dir_deg, zone: p.zone, receipt: p.receipt_id }; walkShow();
   if (fly && pts.length) map.flyToBounds(L.latLngBounds(pts).pad(.2), Object.assign({ duration: .9, maxZoom: 15 }, pad()));
 }
 async function hud() {
@@ -1206,7 +1257,7 @@ let chats = []; try { chats = JSON.parse(localStorage.getItem('rimth.liwa.chats'
 let cur = null, RUN = null;   // RUN: the study in progress; kept in memory only, so a page can never load in a locked state
 function save() { try { localStorage.setItem('rimth.liwa.chats', JSON.stringify(chats.slice(0, 30))); } catch { } }
 function newChat() { cur = { id: Date.now().toString(36), name: 'محادثة جديدة', msgs: [] }; renderChat(); showPlan(null); }
-function openChat(id) { cur = chats.find(c => c.id === id); if (!cur) return newChat(); renderChat(); const lp = [...cur.msgs].reverse().find(m => m.plan); showPlan(lp ? lp.plan : null); }
+function openChat(id) { cur = chats.find(c => c.id === id); if (!cur) return newChat(); renderChat(); const lp = [...cur.msgs].reverse().find(m => m.plan && !m.plan.undone); showPlan(lp ? lp.plan : null); }
 const SUG = ['تزهير طرق قرب شارع الشفاء', 'تثبيت كثبان مزيرعة', 'ما مخاطر الملوحة على الغاف؟', 'هل تحتاج تربة مزيرعة إلى خلط؟'];
 function renderChat(scroll) {   // scroll: default = bottom of the chat, 'keep' = stay where the user is
   const keep = $('#msgs').scrollTop;
@@ -1217,7 +1268,7 @@ function renderChat(scroll) {   // scroll: default = bottom of the chat, 'keep' 
     Halo($('#emptyOrb'));
     box.querySelector('.sugg').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.dataset.ar || b.textContent); };
   } else box.innerHTML = cur.msgs.map((m, i) => m.role === 'user' ? `<div class="u">${esc(m.content)}</div>` : m.err ? `<div class="a"><div class="errc${m.status === 'cancelled' ? ' off' : ''}">${m.status === 'cancelled' ? '' : '<b>لا توجد نتيجة</b>'}${esc(m.content)}${m.status === 'cancelled' ? '' : `<small>${esc(m.status || '')}</small>`}${m.again && i === cur.msgs.length - 1 && !RUN ? `<button type="button" class="again" data-i="${i}">${EN() ? 'Try again' : 'إعادة المحاولة'}</button>` : ''}</div></div>` :
-    `<div class="a">${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show${m.plan.approved ? ' ok' : ''}" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg><span>${m.plan.markers.length} شجرة على الخريطة</span>${m.plan.approved ? '<span class="okt">معتمدة</span>' : ''}</button>${m.plan.approved ? `<button type="button" class="redl" data-i="${i}" title="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}" aria-label="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Excel</span></button>` : ''}</div>` : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}</div>`).join('');   // chat replies carry no receipt card: receipts belong to spatial plans only
+    `<div class="a">${m.plan && m.plan.edit ? editHTML(m.plan, i) : ''}${m.plan && m.plan.decision ? '' : esc(m.content)}${m.plan ? studyHTML(m.plan) : ''}${m.plan ? `<div class="chips"><button class="show${m.plan.approved ? ' ok' : ''}" data-i="${i}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg><span>${m.plan.markers.length} شجرة على الخريطة</span>${m.plan.approved ? '<span class="okt">معتمدة</span>' : ''}</button>${m.plan.approved ? `<button type="button" class="redl" data-i="${i}" title="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}" aria-label="${window.RLANG !== 'ar' ? 'Download Excel' : 'تنزيل ملف Excel'}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Excel</span></button>` : ''}</div>` : ''}${m.grounded ? `<div class="gnote">${m.in_model === false ? 'خارج نموذج الفيزياء المحاكى' : m.receipt ? (m.route === 'general_transect' ? 'من مقطع تمثيلي شُغّل الآن على طريق مزيرعة — الأرقام من الإيصال ومُتحقق منها' : 'من إيصال الخطة النشطة — الأرقام مُتحقق منها') : 'من ورقة حقائق المحرك — الأرقام مُتحقق منها'}</div>` : ''}</div>`).join('');   // chat replies carry no receipt card: receipts belong to spatial plans only
   if (RUN && RUN.el) box.append(RUN.el);   // the running study stays visible, with its cancel button, in whichever chat is open
   box.scrollTop = scroll === 'keep' ? keep : box.scrollHeight; peekTop(); renderRecent();
 }
@@ -1358,7 +1409,28 @@ function soilLine(SO, FL, hasOrn, shadeAr) {   // Soil line in step 2: soil type
   const M = SO.pit_mix, fl = esc(FL ? FL.ar : 'الشجيرات المزهرة');
   return `${esc(tx)}؛ ${nat}. ${M.plots ? `حفر ${fl}: خلط تربة الحفرة ${M.sand_pct}٪ رمل الموقع + ${M.loam_pct}٪ تربة طينية/طميية لحفظ الرطوبة + ${M.compost_pct}٪ سماد عضوي متحلل` : `${fl}: التربة متماسكة وتُزرع مباشرة دون خلط`}.`;
 }
-$('#msgs').addEventListener('click', e => { const tb = e.target.closest('.gl .seg [data-tab]'); if (tb) { const c = tb.closest('.gl'); c.querySelectorAll('.seg [data-tab]').forEach(b => b.classList.toggle('on', b === tb)); c.querySelectorAll('.tabp').forEach(q => { q.hidden = q.dataset.tab !== tb.dataset.tab; }); return; } const rd = e.target.closest('.redl'); if (rd) { const m = cur.msgs[+rd.dataset.i]; if (m && m.plan && window.rimthExportPlan) { rd.disabled = true; Promise.resolve(window.rimthExportPlan(m.plan, { title: cur && cur.name })).then(() => toast(EN() ? 'Excel file downloaded' : 'تم تنزيل ملف Excel')).catch(() => toast(EN() ? 'Could not download the file' : 'تعذّر تنزيل الملف')).finally(() => { rd.disabled = false; }); } return; } const ap = e.target.closest('.capr'); if (ap) { approvePlan(cur.msgs[+ap.dataset.i].plan); return; } const b = e.target.closest('.show'); if (b) { showPlan(cur.msgs[+b.dataset.i].plan); if (mobile()) toast('انظر الخريطة بالأعلى'); } });
+$('#msgs').addEventListener('click', e => { const ud = e.target.closest('.edc .undo'); if (ud) { undoEdit(+ud.dataset.i); return; } const tb = e.target.closest('.gl .seg [data-tab]'); if (tb) { const c = tb.closest('.gl'); c.querySelectorAll('.seg [data-tab]').forEach(b => b.classList.toggle('on', b === tb)); c.querySelectorAll('.tabp').forEach(q => { q.hidden = q.dataset.tab !== tb.dataset.tab; }); return; } const rd = e.target.closest('.redl'); if (rd) { const m = cur.msgs[+rd.dataset.i]; if (m && m.plan && window.rimthExportPlan) { rd.disabled = true; Promise.resolve(window.rimthExportPlan(m.plan, { title: cur && cur.name })).then(() => toast(EN() ? 'Excel file downloaded' : 'تم تنزيل ملف Excel')).catch(() => toast(EN() ? 'Could not download the file' : 'تعذّر تنزيل الملف')).finally(() => { rd.disabled = false; }); } return; } const ap = e.target.closest('.capr'); if (ap) { approvePlan(cur.msgs[+ap.dataset.i].plan); return; } const b = e.target.closest('.show'); if (b) { showPlan(cur.msgs[+b.dataset.i].plan); if (mobile()) toast('انظر الخريطة بالأعلى'); } });
+// AI plan edit: before -> after from the two engine receipts (the language model only chose the settings), with one-click undo
+const spName = k => EN() ? SPEN[k] || k : (SP[k] && SP[k].ar) || k;
+function editHTML(p, i) {
+  const E = p.edit, A = E.from || {}, B = E.to || {}, en = EN(), f = v => v == null ? '—' : Number(v).toLocaleString('en');
+  const sh = s => Object.entries(s || {}).map(([k, v]) => `<bdi>${esc(spName(k))} <span dir="ltr">${v}%</span></bdi>`).join(' · ') || '—';
+  const row = (l, a, b, u = '') => `<tr><td>${l}</td><td><bdi>${a}${u}</bdi><span class="ar">${en ? '→' : '←'}</span><bdi>${b}${u}</bdi></td></tr>`;
+  const S = E.settings || {}, pr = { diversity: en ? 'diversity' : 'التنوع', road: en ? 'road protection' : 'حماية الطريق', water: en ? 'water saving' : 'توفير المياه', cost: en ? 'lower cost' : 'خفض التكلفة' };
+  const set = [E.species && E.species.length ? (en ? 'species: ' : 'الأنواع: ') + E.species.map(spName).join(en ? ', ' : '، ') : '', S.targets ? (en ? 'target shares: ' : 'النسب المطلوبة: ') + Object.entries(S.targets).map(([k, v]) => spName(k) + ' ' + Math.round(100 * v) + (en ? '%' : '٪')).join(en ? ', ' : '، ') : '',
+    S.prio ? (en ? 'priority: ' : 'الأولوية: ') + pr[S.prio] : '', S.density ? (en ? 'density: ' : 'الكثافة: ') + (S.density === 'lower' ? (en ? 'lower' : 'أخف') : (en ? 'higher' : 'أعلى')) : '', S.fences ? (en ? 'fences: ' : 'المصدات: ') + (S.fences === 'on' ? (en ? 'on' : 'مفعّلة') : (en ? 'off' : 'بدون')) : '',
+    S.mono != null ? (en ? 'monoculture penalty ' : 'معامل عقوبة التجانس ') + S.mono : ''].filter(Boolean).join(' · ');
+  const miss = (E.species || []).filter(k => !(B.shares_pct || {})[k]), same = JSON.stringify(A.shares_pct) === JSON.stringify(B.shares_pct) && A.seedlings === B.seedlings;
+  const note = miss.length ? (en ? `The engine did not plant ${miss.map(spName).join(', ')}: on these belts it did not reach the survival, road-protection and dune-stability limits.` : `لم يزرع المحرك ${miss.map(spName).join(' و')}: لم يحقق في هذه الأحزمة حدود البقاء وحماية الطريق وتثبيت الكثبان.`) : same ? (en ? 'The engine kept the same plan: no other option met the limits better.' : 'أبقى المحرك الخطة نفسها: لم يجد خيارًا آخر يحقق الحدود أفضل منها.') : '';
+  const last = cur.msgs.map((m, k) => m.plan && !m.plan.undone ? k : -1).filter(k => k >= 0).pop() === i;
+  return `<div class="edc${p.undone ? ' off' : ''}"><b class="h">${en ? 'Plan edited from your request' : 'عُدّلت الخطة بناءً على طلبك'}</b>${E.summary ? `<p>${en ? 'Requested: ' : 'المطلوب: '}${esc(E.summary)}</p>` : ''}${set ? `<p class="lim">${esc(set)}</p>` : ''}<table>${row(en ? 'Species' : 'الأنواع', sh(A.shares_pct), sh(B.shares_pct))}${row(en ? 'Survival' : 'البقاء', f(A.survival_pct), f(B.survival_pct), '%')}${row(en ? 'Road protection' : 'حماية الطريق', f(A.road_pct), f(B.road_pct), A.road_pct == null ? '' : '%')}${row(en ? 'Seedlings' : 'الشتلات', f(A.seedlings), f(B.seedlings))}${row(en ? 'Water m³' : 'المياه م³', f(A.water_m3), f(B.water_m3))}${row(en ? 'Cost AED' : 'التكلفة درهم', f(A.cost_aed), f(B.cost_aed))}</table>${note ? `<p class="lim">${esc(note)}</p>` : ''}<p class="lim">${en ? 'All numbers come from the engine runs; the AI only chose the settings.' : 'كل الأرقام من تشغيل المحرك؛ الذكاء الاصطناعي حدّد الإعدادات فقط.'}</p><button class="undo" data-i="${i}"${p.undone || !last ? ' disabled' : ''}>${p.undone ? (en ? 'Undone' : 'تم التراجع') : (en ? 'Undo edit' : 'تراجع عن التعديل')}</button></div>`;
+}
+function undoEdit(i) {
+  const m = cur.msgs[i]; if (!m || !m.plan || !m.plan.edit || m.plan.undone || busy) return;
+  const from = m.plan.edit.from && m.plan.edit.from.receipt_id, prev = cur.msgs.slice(0, i).reverse().find(x => x.plan && !x.plan.undone && x.plan.receipt_id === from);
+  if (!prev) { toast(EN() ? 'The previous plan is not in this chat' : 'الخطة السابقة غير موجودة في هذه المحادثة'); return; }
+  m.plan.undone = true; cur.msgs.push({ role: 'assistant', content: EN() ? 'Back to the plan before the edit.' : 'عدتُ إلى الخطة قبل التعديل.' }); save(); renderChat('keep'); showPlan(prev.plan);
+}
 function renderRecent() {
   const f = $('#find').value.trim(), list = chats.filter(c => !f || c.name.includes(f) || c.msgs.some(m => m.content.includes(f)));
   $('#recent').innerHTML = list.length ? list.map(c => `<button data-id="${c.id}" class="${cur && c.id === cur.id ? 'on' : ''}" title="${esc(c.name)}"><span>${esc(c.name)}</span></button>`).join('') : '<div style="color:var(--faint);padding:8px 14px;font-size:13px">لا توجد محادثات بعد</div>';
@@ -1492,7 +1564,7 @@ async function submit(text, url, body) {
     first.then(([, x]) => { if (x && x.job_id) { run.id = x.job_id; if (run.off) cancelOnServer(run.id); else jobMark({ id: run.id, chat: sess.id, again }); } }).catch(() => { });   // cancelled before the id arrived: stop it as soon as it does
     let [r, j] = await Promise.race([first, run.stopP]), lastOk = Date.now();
     let framed = false; const t0 = performance.now(), jid = j.job_id;
-    const asPlan = j => ({ zone: j.zone || null, place: j.place || null, infra: j.infra || null, title: j.title, receipt_id: j.receipt_id, existing: j.existing, decision: j.decision, operations: j.operations, weather: j.weather, device: j.device, markers: j.markers, rows: j.rows, layout: j.layout, totals: j.totals, wind_dir_deg: j.wind_dir_deg, model_limits: j.model_limits, rejected: j.rejected, study: j.study, preliminary: !!j.preliminary, timing: j.timing || null });
+    const asPlan = j => ({ zone: j.zone || null, place: j.place || null, infra: j.infra || null, title: j.title, receipt_id: j.receipt_id, existing: j.existing, decision: j.decision, operations: j.operations, weather: j.weather, device: j.device, markers: j.markers, rows: j.rows, layout: j.layout, totals: j.totals, wind_dir_deg: j.wind_dir_deg, model_limits: j.model_limits, rejected: j.rejected, study: j.study, preliminary: !!j.preliminary, timing: j.timing || null, edit: j.edit || null });
     while (j.status === 'queued' || j.status === 'running') {
       if (j.place && j.zone && !framed) { framed = true; frameZone(j.zone, j.place); }
       PC.update(j);
@@ -1612,6 +1684,8 @@ $('#drawFab').onclick = () => { const o = !document.body.classList.contains('zop
 $('#fsBtn').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); };
 $('#acct').onclick = $('#mMenu').onclick = () => drawer(true);
 $('#bLogo').onclick = () => { if (window.rimthTour) window.rimthTour(); };
+$('#walkBtn').onclick = walkOpen; $('#walkBack').onclick = walkClose; addEventListener('resize', () => requestAnimationFrame(walkPlace)); map.on('zoomend', walkPlace);
+{ const en = EN(); $('#walkBtnT').textContent = en ? 'Virtual walk' : 'تجول افتراضي'; $('#walkBtn').title = en ? 'Walk through this plan in 3D' : 'تجوّل داخل هذه الخطة بالأبعاد الثلاثة'; $('#walkBackT').textContent = en ? 'Back to map' : 'العودة إلى الخريطة'; $('#walkOv').setAttribute('aria-label', en ? 'Virtual walk' : 'التجول الافتراضي'); }
 { const en = EN(), lab = (e, s) => { if (e) { e.title = s; e.setAttribute('aria-label', s); } };
   $('#bName').textContent = en ? 'Rimth' : 'رمث'; $('#bSec').textContent = en ? "Liwa · Mzaira'a" : 'ليوا · المزيرعة'; $('#bName').dataset.sec = $('#bSec').textContent;
   lab($('#acct'), en ? 'Account and chats' : 'الحساب والمحادثات'); lab($('#bLogo'), en ? 'How it works' : 'كيف يعمل؟'); lab($('#mMenu'), en ? 'Menu' : 'القائمة'); lab($('#fsBtn'), en ? 'Full screen' : 'ملء الشاشة'); lab($('#drawFab'), en ? 'Drawing tools' : 'أدوات الرسم'); lab($('#legBtn'), en ? 'Map key' : 'مفتاح الخريطة'); lab($('#grab'), en ? 'Resize the panel' : 'تغيير ارتفاع اللوحة');

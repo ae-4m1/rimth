@@ -463,6 +463,7 @@ async function pump() {
       R2.timing = resp.timing; if (resp.replaces_preview) R2.replaces_preview = resp.replaces_preview; const why2 = verifyGate(R2, rc); if (!why2) { resp = R2; why = null; } else why = why2; }
     if (why) { console.error('gate rejected', JSON.stringify({ job: j.id, receipt: String(rc.checksum || '').slice(0, 16), checksum: rc.checksum, mismatch: why })); const e = new Error(why); e.code = 'verification_failed'; throw e; }
     if (j.place) { resp.place = j.place; resp.zone = rc.request.zone; }
+    if (j.edit) resp.edit = Object.assign({}, j.edit, { to: planSnap(rc), balance: rc.species_balance || null });
     if (j.req.qa) { j.progress = { stage: 6, label: 'الإجابة عن السؤال من إيصال المقطع التمثيلي', done: rc.scenarios_tested, total: rc.scenarios_tested };
       resp.qa = Object.assign({ question: j.req.qa.question, route: j.place ? 'named_place' : 'general_transect', simulation_receipt: receiptCard(rc) }, await orStop(j, answerFromReceipt(rc, j.req.qa.question, j.req.qa.msgs))); }
     if (j.status === 'cancelled') throw stopped();
@@ -780,6 +781,82 @@ async function chatLLM(msgs, rc, L) {
   }
   const e = new Error('unverifiable chat reply'); e.code = 'verification_failed'; throw e;
 }
+// ── Plan editing from the chat: the language model only turns the request into settings (species, shares, priority, fences,
+// density, monoculture penalty); they are checked against fixed lists and ranges, and the engine reruns the same zone and
+// computes every number. The model never writes a result number.
+const EDIT_SP = ['ghaf', 'samr', 'rimth', 'thumam', 'arta', 'nakhl', 'sidr'], EDIT_PRIO = ['diversity', 'road', 'water', 'cost'];
+const EDIT_NAMES = { ghaf: /غاف|ghaf|prosopis/i, samr: /سمر|samr|acacia/i, rimth: /رمث|rimth|haloxylon/i, thumam: /ثمام|thumam|panicum/i, arta: /ارطى|أرطى|ارطي|أرطي|arta|calligonum/i, nakhl: /نخل|نخيل|palm/i, sidr: /سدر|sidr|ziziphus/i };
+const EDIT_Q = /(نوع|نوّع|تنويع|ضيف|اضف|أضف|زد|زيد|ارفع|قلل|قلّل|خفف|خفّف|نقص|انقص|ركز|ركّز|بدل|بدّل|غير|غيّر|استبدل|شيل|احذف|بدون|بلا|اجعل|خل |خلي|كثف|كثّف|عدل|عدّل|وفر|وفّر|diversif|add |more |less |reduce|lower|increase|raise|focus|prioriti|replace|remove|without|swap|switch|cheaper|denser|sparser|spacing|budget)/i;
+const WHY_Q = /^\s*(ليش|لماذا|ليه|لم |كيف|كم|ما |ماذا|هل|شو|وش|why|how|what|which|is |are |does |do |can you explain|explain)/i;
+const SYS_EDIT = `You read one message from a user of Rimth, a dune-greening planner for Liwa (Mzaira'a). An active plan is shown to them.
+Decide whether the message asks to CHANGE the plan ("edit") or only asks something about it ("question"). Questions such as "why did you choose arta?" or "how much water?" are "question".
+For an edit, translate the wish into settings only. Never write survival, cost, water, road or seedling numbers: the physics engine computes them.
+Species keys: ghaf, samr, rimth, thumam, arta, nakhl, sidr. Priorities: diversity, road, water, cost.
+Return JSON only:
+{"kind":"edit"|"question",
+ "species_pct": {key: percent} or null  (only when the user asks for shares or more/less of a species; use the current shares below as the starting point; percents sum to 100),
+ "add_species": [keys] , "remove_species": [keys],
+ "monoculture_penalty": number between 0 and 1 or null (raise it, for example 0.5, when the user asks for more variety),
+ "priority": one of the priorities or null,
+ "fences": "on" | "off" | null, "density": "lower" | "higher" | null,
+ "summary_ar": "one short Arabic sentence describing the requested change, without numbers other than the user's", "summary_en": "the same in English"}`;
+const clamp01 = v => Math.min(1, Math.max(0, +v));
+function planShares(rc) { const o = {}; let n = 0; for (const p of rc.tree_placements || []) { o[p.species] = (o[p.species] || 0) + (p.seedlings || 0); n += p.seedlings || 0; }
+  return n ? Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, Math.round(1000 * v / n) / 10])) : {}; }
+// checks the model's settings; returns null when nothing usable is left
+function editFrom(o, rc) {
+  if (!o || o.kind !== 'edit') return null;
+  const cur = Object.keys(planShares(rc)), keys = a => (Array.isArray(a) ? a : []).map(String).filter(k => EDIT_SP.includes(k));
+  const sel = {}, add = keys(o.add_species), rem = keys(o.remove_species); let targets = null;
+  if (o.species_pct && typeof o.species_pct === 'object') { const e = Object.entries(o.species_pct).filter(([k, v]) => EDIT_SP.includes(k) && isFinite(+v) && +v > 0 && +v <= 100), s = e.reduce((a, [, v]) => a + +v, 0);
+    if (e.length && s > 0) targets = Object.fromEntries(e.map(([k, v]) => [k, Math.round(1000 * v / s) / 1000])); }
+  if (targets) sel.targets = targets;
+  if (o.monoculture_penalty != null && isFinite(+o.monoculture_penalty)) sel.mono = Math.round(100 * clamp01(o.monoculture_penalty)) / 100;
+  if (EDIT_PRIO.includes(o.priority)) sel.prio = o.priority;
+  if (o.fences === 'on' || o.fences === 'off') sel.fences = o.fences;
+  if (o.density === 'lower' || o.density === 'higher') sel.density = o.density;
+  if (sel.prio === 'diversity' && sel.mono == null) sel.mono = 0.5;
+  let species = null;
+  if (targets) species = Object.keys(targets);
+  else if (add.length || rem.length) species = [...new Set(cur.filter(k => EDIT_SP.includes(k)).concat(add))].filter(k => !rem.includes(k));
+  if (species && !species.length) species = null;
+  if (!species && !Object.keys(sel).length) return null;
+  if (species && !targets && add.length && sel.mono == null) sel.mono = 0.5;   // new species were asked for: let the belt choice weigh their share
+  const S = v => noEmoji(String(v || '')).replace(/[0-9٠-٩]+(\.[0-9]+)?\s*%?/g, m => targets && Object.values(targets).some(x => Math.abs(100 * x - parseFloat(m)) < 0.6) ? m : '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return { species, sel, summary_ar: S(o.summary_ar), summary_en: S(o.summary_en) };
+}
+// rule-based reading of the same request when the language model is unavailable
+function editRules(q, rc) {
+  const n = OSM.norm(q), has = re => re.test(q) || re.test(n), named = Object.keys(EDIT_NAMES).filter(k => has(EDIT_NAMES[k]));
+  const o = { kind: 'edit', add_species: [], remove_species: [] }, neg = /(بدون|بلا|شيل|احذف|without|remove|no )/i, less = /(قلل|قلّل|خفف|خفّف|انقص|نقص|less|reduce|lower|fewer)/i, more = /(زد|زيد|ارفع|اكثر|أكثر|more|increase|raise)/i;
+  if (named.length) { if (has(neg)) o.remove_species = named; else o.add_species = named; }
+  if (has(/(نوع|نوّع|تنويع|تنوع|diversif|variety|mix)/i)) { o.priority = 'diversity'; o.monoculture_penalty = 0.5; }
+  if (has(/(طريق|الطرق|شارع|road)/i) && has(/(حماي|ركز|ركّز|اولوي|أولوي|protect|focus|priorit)/i)) o.priority = 'road';
+  if (has(/(مياه|ماء|الري|water|irrigation)/i) && (has(less) || has(/(وفر|وفّر|save)/i))) o.priority = 'water';
+  if (has(/(ميزاني|تكلف|كلف|budget|cost|cheaper)/i) && (has(less) || has(/cheaper/i))) o.priority = 'cost';
+  if (has(/(كثاف|كثافه|كثيف|density|dense|spacing|تباعد)/i)) o.density = has(more) || has(/(كثف|كثّف|denser)/i) ? 'higher' : 'lower';
+  if (has(/(مصد|سياج|سعف|fence|windbreak)/i)) o.fences = has(neg) || has(/(الغ|ألغ|اوقف|أوقف|off)/i) ? 'off' : 'on';
+  const e = editFrom(o, rc); if (e) { e.summary_ar = ''; e.summary_en = ''; e.source = 'rules'; } return e;
+}
+async function editIntent(msgs, rc) {
+  const q = msgs[msgs.length - 1].content; if (!rc || !EDIT_Q.test(q) && !EDIT_Q.test(OSM.norm(q))) return null;
+  const sh = planShares(rc), brief = 'Current species shares of seedlings (percent): ' + JSON.stringify(sh) + '. Current settings: ' + JSON.stringify((rc.species_balance && rc.species_balance.settings) || {});
+  try { const o = await Promise.race([groq([{ role: 'system', content: SYS_EDIT + '\n\n' + brief }].concat(msgs.slice(-4)), 600, 0), new Promise((_, no) => setTimeout(() => no(new Error('edit timeout')), 12000))]);
+    if (o && o.kind === 'question') return null; const e = editFrom(o, rc); if (e) { e.source = 'model'; return e; } }
+  catch (err) { console.error('edit intent fallback', String(err.message).slice(0, 80)); }
+  return WHY_Q.test(q) ? null : editRules(q, rc);
+}
+// the numbers shown before and after an edit come from the two engine receipts only
+function planSnap(rc) { const R = rc.road_protection;
+  return { receipt_id: rc.checksum.slice(0, 16), shares_pct: planShares(rc), seedlings: (rc.totals && rc.totals.seedlings) || null, survival_pct: rc.survival_pct, road_pct: R && R.status !== 'none' && R.reduction_pct != null ? R.reduction_pct : null,
+    cost_aed: rc.cost_aed, water_m3: rc.water_m3, water_m3_day: rc.totals ? rc.totals.water_m3_day : null, dune_pct: rc.dunes_stab_pct }; }
+function editJob(e, rc, msgs, lang) {
+  const R = rc.request || {}, z = R.zone && R.zone.parts ? JSON.parse(JSON.stringify(R.zone)) : validZone(R.zone); if (!z) return null;   // a road corridor keeps its parts (the zone comes from this server's own receipt)
+  const sel = Object.assign({}, (rc.species_balance && rc.species_balance.settings) || {}, e.sel), species = e.species || R.species_locked || [];
+  const j = newJob({ source: R.source === 'place' ? 'place' : 'zone', zone: z, species, sel }, noEmoji(EN_L(lang) ? 'Edited plan' : 'خطة معدّلة'));
+  j.lang = lang; j.edit = { from: planSnap(rc), settings: sel, species: e.species, summary: lang === 'en' ? e.summary_en || e.summary_ar : e.summary_ar || e.summary_en, source: e.source, request: msgs[msgs.length - 1].content.slice(0, 300) };
+  return jobView(j); }
+const EN_L = l => l === 'en';
 async function chat(msgs, receiptId, lang) {
   const q = msgs[msgs.length - 1].content, nq = OSM.norm(q), inDomain = DOMAIN.test(q), rc = loadReceipt(receiptId), L = replyLang(q, lang);
   // 0) conversation: greetings and small talk are answered at once; nothing is framed or simulated
@@ -805,7 +882,8 @@ async function chat(msgs, receiptId, lang) {
   // 2) Default: text reply only
   const conceptual = PLAN_Q.test(nq) || AES_Q.test(nq) || !!(pl && pl.ok);
   if (rc && !(pl && pl.ok && !(rc.request && rc.request.zone && JSON.stringify(rc.request.zone.polygon) === JSON.stringify(pl.zone.polygon))) && !(AES_Q.test(nq) && !(rc.mode_switch && rc.mode_switch.mode === 'aesthetic'))) {
-    await ready; let a; try { a = Object.assign(await chatLLM(msgs, rc, L), { source: 'receipt' }); } catch (e) { console.error('chat plan fallback', String(e.message).slice(0, 80)); a = await answerFromReceipt(rc, q, msgs); }
+    await ready; const ed = await editIntent(msgs, rc); if (ed) { const v = editJob(ed, rc, msgs, L); if (v) return Object.assign(v, { route: 'plan_edit' }); }
+    let a; try { a = Object.assign(await chatLLM(msgs, rc, L), { source: 'receipt' }); } catch (e) { console.error('chat plan fallback', String(e.message).slice(0, 80)); a = await answerFromReceipt(rc, q, msgs); }
     return Object.assign({ status: 'ok', kind: 'chat', in_model: true, route: 'active_plan', simulation_receipt: receiptCard(rc) }, a); }
   if (AES_Q.test(nq)) return { status: 'ok', in_model: true, grounded: true, route: 'text_plan_aesthetic', reply: noEmoji(aesPlanText() + '\n' + OFFER) };
   if ((ROAD_PQ.test(nq) && PROT_Q.test(nq)) || (pl && pl.ok && pl.kind === 'road')) return { status: 'ok', in_model: true, grounded: true, route: 'text_plan_road', reply: noEmoji((pl && pl.ok ? `المكان: ${pl.name_ar}.\n` : '') + roadPlanText(pl) + '\n' + OFFER) };

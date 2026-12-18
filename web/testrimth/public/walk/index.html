@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>رمث · التجول الافتراضي</title>
+  <link rel="icon" href="../brand/favicon-32.png" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body data-mode="walk">
+  <div id="app"></div>
+  <div id="crosshair"></div>
+
+  <!-- Info panel -->
+  <aside id="panel" class="glass">
+    <h1>التجول الافتراضي <small>3D Virtual Walk · Liwa</small></h1>
+
+    <!-- Real site picker -->
+    <div class="site">
+      <label class="site-label" for="site-select">الموقع</label>
+      <div class="row">
+        <select id="site-select"></select>
+        <button id="btn-draw" class="pill small" type="button" title="M">ارسم منطقة</button>
+      </div>
+      <form id="custom-form" class="hidden">
+        <label>خط العرض <input id="in-lat" type="number" step="0.0001" min="-85" max="85" dir="ltr" /></label>
+        <label>خط الطول <input id="in-lon" type="number" step="0.0001" min="-180" max="180" dir="ltr" /></label>
+        <label>النطاق
+          <select id="in-size"><option value="1000">1 × 1 كم</option><option value="2000" selected>2 × 2 كم</option><option value="3000">3 × 3 كم</option><option value="4000">4 × 4 كم</option></select>
+        </label>
+        <button class="pill small" type="submit">تحميل</button>
+      </form>
+      <p class="site-title"><b id="site-title">–</b><span id="site-coords" dir="ltr"></span></p>
+      <div class="row">
+        <div class="seg" role="group" aria-label="الإكساء">
+          <button id="tex-sat" type="button" title="T">صور</button>
+          <button id="tex-sand" type="button" title="T">رمال</button>
+          <button id="tex-ana" type="button" title="T">تحليل</button>
+        </div>
+      </div>
+      <div class="row opts">
+        <label title="مصدر صور الأقمار الصناعية">الصور
+          <select id="in-imagery"><option value="esri">Esri ~1 م</option><option value="s2">Sentinel-2 10 م</option></select>
+        </label>
+        <label title="تفاصيل Shape-from-Shading فوق الرمال">SfS
+          <select id="in-sfs"><option value="0">إيقاف</option><option value="1" selected>×1</option><option value="1.8">×1.8</option></select>
+        </label>
+        <label class="exag" title="مبالغة رأسية">↕
+          <select id="in-exag"><option value="1">×1</option><option value="1.5">×1.5</option><option value="2">×2</option></select>
+        </label>
+      </div>
+      <div id="legend-box" class="hidden"><p class="legend-title">طبقات البيئة المصنّفة</p><ul id="legend"></ul></div>
+      <p class="geo"><span><span id="geo-pos" dir="ltr">–</span></span><span id="geo-elev"></span></p>
+    </div>
+
+    <p class="group-title">خطة «رمث» المقترحة</p>
+    <div class="stats">
+      <div class="stat"><span class="dot ghaf"></span>الغاف <b id="c-ghaf">–</b><em id="h-ghaf"></em></div>
+      <div class="stat"><span class="dot samr"></span>السمر <b id="c-samr">–</b><em id="h-samr"></em></div>
+      <div class="stat"><span class="dot arta"></span>الأرطى <b id="c-arta">–</b><em id="h-arta"></em></div>
+      <div class="stat"><span class="dot fence"></span>مصدّات السعف <b id="c-fence">–</b><em></em></div>
+    </div>
+    <p class="group-title">مكتشف من الصورة وOSM</p>
+    <div class="stats">
+      <div class="stat"><span class="dot palm"></span>نخيل قائم <b id="d-palm">–</b><em></em></div>
+      <div class="stat"><span class="dot wild"></span>أشجار برية <b id="d-wild">–</b><em></em></div>
+      <div class="stat"><span class="dot struct"></span>منشآت <b id="d-struct">–</b><em id="d-struct-src"></em></div>
+      <div class="stat"><span class="dot lamp"></span>أعمدة إنارة <b id="d-lamps">–</b><em></em></div>
+    </div>
+    <div class="sand">
+      <div class="sand-head"><span>تغطية الرمال لسطح الطريق</span><b id="stat-sand">–</b></div>
+      <div class="bar"><i id="stat-sand-bar"></i></div>
+    </div>
+    <details open>
+      <summary>مصادر البيانات</summary>
+      <ul id="sources"></ul>
+      <button id="btn-export" class="pill small" type="button">⬇ تصدير العناصر (lat/lon) ‹ scene.json</button>
+    </details>
+    <details>
+      <summary>نماذج Blender</summary>
+      <ul id="model-status"></ul>
+      <p class="hint">ضع الملفات في المجلد <code>models/</code> وأعد تحميل الصفحة.</p>
+    </details>
+    <p class="meta" id="fps"></p>
+  </aside>
+
+  <!-- Timeline and buttons -->
+  <footer id="dock" class="glass">
+    <button id="btn-play" class="round" title="تشغيل النمو (P)">▶</button>
+    <div class="timeline">
+      <div class="tl-head"><b id="year-label">السنة 1</b> <span id="year-frac"></span><span class="tl-note">نمو الأشجار وانحسار الرمال</span></div>
+      <input id="year-slider" type="range" min="1" max="5" step="0.01" value="1" dir="ltr" />
+      <div class="ticks" dir="ltr">
+        <button data-year="1">1</button><button data-year="2">2</button><button data-year="3">3</button><button data-year="4">4</button><button data-year="5">5</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="btn-time" class="pill" title="وقت الإضاءة: نهار / غروب / ليل (L)">غروب</button>
+      <button id="btn-view" class="pill" title="تبديل الكاميرا (V)">عرض علوي</button>
+      <button id="btn-help" class="pill ghost" title="التعليمات">؟</button>
+    </div>
+  </footer>
+
+  <div id="attrib"></div>
+
+  <!-- Touch joystick -->
+  <div id="joy"><div id="joy-knob"></div></div>
+
+  <!-- Loading screen -->
+  <div id="loader" class="overlay">
+    <div class="spinner"></div>
+    <h3>إعادة بناء البيئة من صور الأقمار الصناعية</h3>
+    <ol id="stages"></ol>
+    <p id="loader-msg">جاري التحميل…</p>
+  </div>
+
+  <!-- Area picker -->
+  <div id="picker" class="overlay hidden" data-draw="0">
+    <div class="picker-card glass">
+      <div class="picker-head">
+        <b>اختر منطقة في ليوا</b>
+        <span>انقر لتحديد المركز، أو فعّل «رسم» واسحب مربعاً (أو اسحب مع Shift)</span>
+      </div>
+      <div id="picker-map"></div>
+      <div class="picker-foot">
+        <button id="picker-draw" class="pill small" type="button">رسم</button>
+        <label>الضلع <input id="picker-size" type="range" min="500" max="4000" step="100" dir="ltr" /></label>
+        <span id="picker-info" dir="ltr"></span>
+        <button id="picker-cancel" class="pill small ghostish" type="button">إلغاء</button>
+        <button id="picker-ok" class="pill small primary" type="button">أعِد البناء ثلاثي الأبعاد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Instructions -->
+  <div id="intro" class="overlay hidden">
+    <div class="card glass">
+      <h2>بيئة ليوا مُعاد بناؤها من القمر الصناعي</h2>
+      <p>التضاريس والطرق والنخيل والمباني هنا مستخرجة من صور الأقمار الصناعية والارتفاعات الحقيقية وOpenStreetMap. تمشَّ بينها، وحرّك الخط الزمني لترى نمو خطة «رمث» (الغاف والسمر والأرطى) وانحسار الرمال عن الطريق. اختر موقعاً أو ارسم منطقة جديدة.</p>
+      <div class="keys">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / الأسهم<span>المشي</span></div>
+        <div><kbd>Shift</kbd><span>الركض</span></div>
+        <div><kbd>الفأرة</kbd><span>الالتفات (انقر على المشهد)</span></div>
+        <div><kbd>V</kbd><span>تبديل العرض العلوي</span></div>
+        <div><kbd>T</kbd><span>صور ⇄ رمال ⇄ طبقات التحليل</span></div>
+        <div><kbd>M</kbd><span>ارسم منطقة جديدة على الخريطة</span></div>
+        <div><kbd>L</kbd><span>نهار ⇄ غروب ⇄ ليل</span></div>
+        <div><kbd>1</kbd>–<kbd>5</kbd> · <kbd>P</kbd><span>السنوات · تشغيل النمو</span></div>
+        <div><kbd>Esc</kbd><span>تحرير المؤشر</span></div>
+      </div>
+      <p class="touch-hint">على اللمس: اسحب في يسار الشاشة للمشي، وفي يمينها للالتفات.</p>
+      <button id="btn-start" class="pill big">ابدأ الجولة</button>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

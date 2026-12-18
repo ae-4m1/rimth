@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "name": "Rimth greening plan output",
+    "crs": "WGS84 (lat, lon in degrees); height is computed from the DEM on load",
+    "note": "Put the proposed plan items here: { type: ghaf|samr|arta|palm_fence, lat, lon, rot? }. If it is empty inside the area, the app generates an automatic belt on open sand only."
+  },
+  "site": null,
+  "items": []
+}
