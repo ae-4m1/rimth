@@ -217,7 +217,7 @@ The dashboard is a full-screen live satellite map with warm amber glass surfaces
   - Queued studies are removed. A running study stops between two simulation runs, so no run is cut in half and later results are unaffected.
   - Reloading or leaving the page also stops its study. Nothing about a running study is kept as a lock in browser storage.
   - Every request has a deadline. Short network drops during a study are retried; after 25 seconds without contact the interface is freed. Failed and cancelled studies offer "Try again".
-- **Lost GPU worker:** a worker that has taken a task must return it within 45 seconds (normal runs take about 8 seconds). Otherwise, or if the same worker asks for new work while still holding a task, the study ends with the status `gpu_expired` and the queue moves on. If the worker is already offline when a study starts, the server CPU does the screening instead. The worker protocol (`tr-gpu-3`) is unchanged.
+- **Lost GPU worker:** a worker that has taken a task must return it within 45 seconds (normal runs take about 8 seconds). Otherwise, or if the same worker asks for new work while still holding a task, the study ends with the status `gpu_expired` and the queue moves on. If the worker is already offline when a study starts, the server CPU does the screening instead. The server accepts worker versions `tr-gpu-3` and `tr-gpu-4`; only `tr-gpu-4` receives existing-tree detection tasks.
 - **Mobile:** a compact top bar (menu, "Rimth · Liwa · Mzaira'a · 31°", gold logo), zoom buttons on one side and a round gold drawing button on the other that opens the zone tools. The panel becomes a draggable bottom sheet: collapsed, it shows the recommendation and the three key metrics (survival, road, cost) with "Swipe up for details"; expanded, it shows everything. A fixed bottom row holds the wide gold Approve button, a round download button and a round chat button.
 
 ### Guided tour
@@ -327,10 +327,13 @@ CUDA_CACHE_DISABLE=1                        long-poll job queue (X-Worker versio
 stateless, RAM only, 0 files written  <---> task: sites, species, configs, scenarios, weather
 stage 1 + stage 2 ranking (float16)         validates shape, ranges and selection rule
 returns scores only                         full-engine verification, receipts, report
+mode "canopy" (tr-gpu-4): downloads the     road and building filter, caches the blocks;
+area's Esri tiles, detects tree crowns      any failure or timeout -> CPU detection
 ```
 
 - **In-memory only.** The worker is piped into `python -B -` with `CUDA_CACHE_DISABLE=1` and `PYTHONDONTWRITEBYTECODE=1`. It writes no files on the PC.
 - **Ranking only.** The worker returns rankings, never final numbers. The server rejects malformed or inconsistent results and falls back to the CPU.
+- **Existing trees (`tr-gpu-4`).** For blocks of a study area that are not cached yet, the server can send a `canopy` task. The worker downloads the same satellite tiles itself, decodes them (torchvision, or Pillow if torchvision is missing) and runs a PyTorch port of `trees/detect.js`. On identical pixels the port returns exactly the same crowns as the JavaScript detector; small differences come only from the JPEG decoder. The worker returns crown positions in block pixels; the server applies the usual road and building filter and caches the blocks. The worker announces the capability with the `X-Caps: canopy` header; older workers, offline workers, invalid answers and timeouts all fall back to the CPU detector. Belt trials and all verification stay on the exact server engine.
 - **Authentication.** The worker authenticates with a per-installation token. The server generates it on first start in `web/testrimth/data/gpu_token`; that file is not committed.
 
 Example launch (PowerShell, token and host are placeholders):

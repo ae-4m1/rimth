@@ -187,4 +187,4 @@ body.embed #site-select, body.embed #btn-draw, body.embed #custom-form, body.emb
 .wind-key[hidden] { display: none; }
 .wind-key small { opacity: .7; font-size: 10.5px; }
 .wind-key .wk { display: inline-block; width: 22px; height: 3px; border-radius: 2px; margin-inline-end: 7px; vertical-align: middle; }
-.wind-key .wk.fast { background: #dfeeff; } .wind-key .wk.calm { background: #ffb347; width: 8px; }
+.wind-key .wk.fast { background: linear-gradient(90deg, rgba(255,245,224,0), #fff5e0); } .wind-key .wk.calm { background: linear-gradient(90deg, rgba(255,179,71,0), #ffb347 70%, rgba(255,179,71,.2)); width: 12px; }

@@ -325,7 +325,7 @@ setInterval(() => { if (!FC || Date.now() - FC._t > 25 * 60e3) forecast().catch(
 // -- Execution device: the PC GPU worker via the central-route bridge (public status read only) --
 // -- Standalone testrimth GPU worker (RTX 5060, in RAM): long polling plus ranking only; verification runs with the full engine on the server --
 const GPU_TOKEN = (() => { const f = path.join(DATA, 'gpu_token'); try { return fs.readFileSync(f, 'utf8').trim(); } catch { const t = crypto.randomBytes(16).toString('hex'); fs.writeFileSync(f, t, { mode: 0o600 }); return t; } })();
-const GPU_VER = 'tr-gpu-3';
+const GPU_VER = 'tr-gpu-4', GPU_OK = new Set(['tr-gpu-3', GPU_VER]);   // tr-gpu-3 workers keep Stage 1 and 2; tr-gpu-4 also detects existing trees (mode canopy)
 const GPU = { seen: 0, device: null, polling: 0, pending: null, waiters: [] };
 const tokOk = h => typeof h === 'string' && h.length === GPU_TOKEN.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(GPU_TOKEN));
 // A claimed task must come back within LOST_MS (slowest genuine run on record: 24 s); after that the worker is treated as disconnected
@@ -353,6 +353,13 @@ function gpuValid(r, T) {
   if (ok && r.s2 !== undefined && !gpuValidS2(r, T)) { console.log('gpu stage 2 rejected', JSON.stringify({ n: r.s2 && r.s2.idx && r.s2.idx.length, S: r.s2 && r.s2.scenarios, lanes: r.s2 && r.s2.lanes })); delete r.s2; }   // Invalid stage 2: recomputed on the CPU and stage 1 is kept
   return ok;
 }
+// existing-tree detection answer: one entry per requested block at most; trees are checked again block by block in trees/index.js
+function canopyValid(r, T) { const n = T.task.blocks.length; return r && r.task === T.id && Array.isArray(r.blocks) && r.blocks.length <= n && typeof r.ms === 'number' && r.ms > 0 && r.ms < 600000 && r.blocks.every(b => b && Array.isArray(b.b) && b.b.length === 2 && Array.isArray(b.t) && b.t.length <= 20000); }
+// GPU path for existing trees: only a worker that announces it (tr-gpu-4 with a JPEG decoder); any failure leaves the blocks to the CPU path
+const canopyGpu = j => GPU.ver === GPU_VER && (GPU.caps || []).includes('canopy') && gpuOnline() ? async task => {
+  j.progress = { stage: 0, phase: 'cover', label: `رصد الأشجار القائمة على عامل GPU (${task.blocks.length} مربع صورة)`, done: 0, total: 1 };
+  const r = await gpuDispatch(task); if (r.canopy) return Object.assign(r.canopy, { device: GPU.device });
+  j.progress = { stage: 0, phase: 'cover', label: 'رصد الأشجار القائمة من صورة القمر الصناعي على المعالج', done: 0, total: 1 }; return { fallback: r.fallback || r.lost || 'none' }; } : null;
 function gpuValidS2(r, T) {
   const q = T.task.stage2, x = r.s2; if (!q || !x || !Array.isArray(x.idx)) return false;
   const n = x.idx.length, fin = a => Array.isArray(a) && a.length === n && a.every(v => typeof v === 'number' && Number.isFinite(v));
@@ -434,7 +441,7 @@ async function pump() {
     const T0 = Date.now(), TL = {}; TL.queued_ms = T0 - j.created;   // per-step timing log
     try { j.req.forecast = await orStop(j, forecast()); } catch (e) { if (e.code === 'cancelled') throw e; console.error('forecast', e.message); j.req.forecast = null; } TL.weather_ms = Date.now() - T0;
     if (j.req.zone && !j.req.zone.parts) { j.progress = { stage: 0, phase: 'cover', label: 'رصد الأشجار القائمة من صورة القمر الصناعي', done: 0, total: 1 }; const t = Date.now(); let s = null; delete j.req.zone.trees;   // one point per existing tree; on any failure the study continues with the cover-area estimate
-      try { s = await orStop(j, TREES.ensure(j.req.zone)); if (s.ok) j.req.zone = Object.assign({}, j.req.zone, { trees: TREES.VERSION }); } catch (e) { if (e.code === 'cancelled') throw e; console.error('trees', e.message); } TL.trees_ms = Date.now() - t; if (s && (s.tiles || !s.ok)) console.log('trees', JSON.stringify(s)); if (j.status === 'cancelled') throw stopped(); }
+      try { s = await orStop(j, TREES.ensure(j.req.zone, { gpu: canopyGpu(j) })); if (s.ok) j.req.zone = Object.assign({}, j.req.zone, { trees: TREES.VERSION }); } catch (e) { if (e.code === 'cancelled') throw e; console.error('trees', e.message); } TL.trees_ms = Date.now() - t; if (s && (s.tiles || s.gpu || !s.ok)) console.log('trees', JSON.stringify(s)); if (s && s.gpu) TL.trees_gpu = s.gpu.blocks != null ? { blocks: s.gpu.blocks, worker_ms: s.gpu.ms, fetch_ms: s.gpu.fetch_ms, detect_ms: s.gpu.detect_ms } : s.gpu; if (j.status === 'cancelled') throw stopped(); }
     else j.progress = { stage: 0, phase: 'cover', label: 'فحص الغطاء الشجري القائم', done: 0, total: 1 };   // road corridors use the 10 m cover mask
     let gpu = null;
     if (gpuOnline()) { let t = Date.now(); const pr = await jobOp(j, 'prep', { req: j.req }, 120000); TL.gpu_prep_ms = Date.now() - t; t = Date.now();
@@ -1069,11 +1076,11 @@ http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && p === '/gpu/worker.py') return send(res, 200, fs.readFileSync(path.join(PUB, 'gpu', 'worker.py')), 'text/plain; charset=utf-8', { 'Cache-Control': 'no-store' });
     if (req.method === 'GET' && p === '/api/weather') { try { const f = await forecast(); return J(res, { fetched_at: f.fetched_at, source: f.source, today: { date: f.time[0], tmax: f.temperature_2m_max[0], wind_kmh: f.wind_speed_10m_max[0], gust_kmh: f.wind_gusts_10m_max[0], dir_deg: f.wind_direction_10m_dominant[0], rh: f.relative_humidity_2m_mean[0] } }); } catch { return J(res, { status: 'weather_unavailable' }, 503); } }
-    if (req.method === 'GET' && p === '/api/gpu/status') return J(res, { online: gpuOnline(), device: GPU.device, last_seen_s: GPU.seen ? Math.round((Date.now() - GPU.seen) / 1000) : null, busy: !!(GPU.pending && GPU.pending.claimed), outdated: GPU.outdated && Date.now() - GPU.outdated.at < 60000 ? { version: GPU.outdated.version, device: GPU.outdated.device, need: GPU_VER } : null });
+    if (req.method === 'GET' && p === '/api/gpu/status') return J(res, { online: gpuOnline(), device: GPU.device, version: GPU.ver || null, canopy: GPU.ver === GPU_VER && (GPU.caps || []).includes('canopy'), last_seen_s: GPU.seen ? Math.round((Date.now() - GPU.seen) / 1000) : null, busy: !!(GPU.pending && GPU.pending.claimed), outdated: GPU.outdated && Date.now() - GPU.outdated.at < 60000 ? { version: GPU.outdated.version, device: GPU.outdated.device, need: GPU_VER } : null });
     if (p === '/api/gpu/claim' && req.method === 'GET') {
       if (!tokOk(req.headers['x-tr-token'])) return J(res, { error: 'unauthorized' }, 403);
-      if (req.headers['x-worker'] !== GPU_VER) { GPU.outdated = { version: String(req.headers['x-worker'] || '').slice(0, 20), device: String(req.headers['x-device'] || '').slice(0, 60), at: Date.now() }; return J(res, { error: 'outdated_worker', need: GPU_VER }, 426); }
-      GPU.seen = Date.now(); GPU.device = String(req.headers['x-device'] || '').slice(0, 60);
+      if (!GPU_OK.has(req.headers['x-worker'])) { GPU.outdated = { version: String(req.headers['x-worker'] || '').slice(0, 20), device: String(req.headers['x-device'] || '').slice(0, 60), at: Date.now() }; return J(res, { error: 'outdated_worker', need: GPU_VER }, 426); }
+      GPU.seen = Date.now(); GPU.device = String(req.headers['x-device'] || '').slice(0, 60); GPU.ver = req.headers['x-worker']; GPU.caps = String(req.headers['x-caps'] || '').split(',');
       const who = ip + '|' + GPU.device; GPU.stale = null;
       { const T = GPU.pending; if (T && T.claimed && T.by === who && Date.now() - T.at > 2000) gpuLost(T, 'worker_restarted'); }   // asking for new work while holding a task means that task was dropped
       const wip = { 'X-TR-Client-IP': String(ip).slice(0, 45) }, give = T => { T.claimed = true; T.at = Date.now(); T.by = who; GPU.seen = T.at; T.t2 = setTimeout(() => gpuLost(T, 'no_result'), LOST_MS); send(res, 200, JSON.stringify(T.task), MIME['.json'], Object.assign({ 'Cache-Control': 'no-store' }, wip)); };
@@ -1085,9 +1092,10 @@ http.createServer(async (req, res) => {
     if (p === '/api/gpu/result' && req.method === 'POST') {
       if (!tokOk(req.headers['x-tr-token'])) return J(res, { error: 'unauthorized' }, 403);
       GPU.seen = Date.now();
-      return readBody(req, 60000).then(r => { const T = GPU.pending;
+      return readBody(req, 6e6).then(r => { const T = GPU.pending;
         if (GPU.stale && r.task === GPU.stale.id) { GPU.stale = null; return J(res, { status: 'discarded' }); }   // result of a cancelled study: the worker goes straight back to polling
         if (!T || !T.claimed || r.task !== T.id) return J(res, { status: 'no_task' }, 409);
+        if (T.task.mode === 'canopy') { if (!canopyValid(r, T)) { T.done({ fallback: 'invalid' }); return J(res, { status: 'rejected' }, 422); } T.done({ canopy: r }); return J(res, { status: 'accepted' }); }
         if (!gpuValid(r, T)) { T.done({ fallback: 'invalid' }); return J(res, { status: 'rejected' }, 422); }
         T.done({ scores: r.scores, ms: r.ms, lanes: r.lanes, scenarios: r.scenarios, configs: r.configs, days: r.days, device: String(r.device).slice(0, 60), dtype: String(r.dtype).slice(0, 12), cuda: r.cuda === true, task: T.id, s2: r.s2 ? { idx: r.s2.idx, scores: r.s2.scores, surv: r.s2.surv, p10: r.s2.p10, ms: r.s2.ms, lanes: r.s2.lanes, scenarios: r.s2.scenarios, days: r.s2.days } : undefined });
         return J(res, { status: 'accepted' }); }).catch(() => J(res, { status: 'bad_body' }, 400));

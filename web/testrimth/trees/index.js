@@ -49,10 +49,29 @@ async function analyseBlocks(todo, opt) {
     const R = await Promise.all(parts.map(p => new Promise(res => { const w = new WT.Worker(__filename, { workerData: { treeBlocks: p }, resourceLimits: { maxOldGenerationSizeMb: 160 } }), kill = setTimeout(() => { w.terminate(); res({ timeout: true }); }, opt.timeout || 60000), end = v => { clearTimeout(kill); w.terminate(); res(v); }; if (opt.onWorker) opt.onWorker(w); w.on('message', end); w.on('error', e => end({ error: e.message })); w.on('exit', () => end({ error: 'stopped' })); })));
     for (const r of R) { S.tiles += r.tiles || 0; S.failed += r.failed || 0; if (r.error || r.timeout) S.error = r.error || 'timeout'; }
   return S; }
+// Optional GPU path: run(task) sends the block list to the GPU worker, which downloads the same tiles, runs the same detector (a PyTorch
+// port of detect.js) and returns crowns in block pixels. Here they get the same road and building filter and are cached like CPU blocks.
+const mppOf = by => 156543.03392 * Math.cos(yLat((by + 0.5) * B) * Math.PI / 180) / N;
+async function gpuBlocks(todo, run) {
+  const { P } = require('./detect'), r = await run({ mode: 'canopy', B, Z, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/{y}/{x}', P, blocks: todo.map(([bx, by]) => [bx, by, mppOf(by)]) });
+  if (!r || !Array.isArray(r.blocks)) return { fallback: (r && r.fallback) || 'no_answer' };
+  const OSM = require('../osm.js'), want = new Set(todo.map(b => b.join('_'))), done = new Set(), S = { blocks: 0, trees: 0, removed_road: 0, removed_building: 0, ms: r.ms, fetch_ms: r.fetch_ms, decode_ms: r.decode_ms, detect_ms: r.detect_ms, tiles_failed: r.tiles_failed, device: r.device };
+  fs.mkdirSync(DIR, { recursive: true });
+  for (const b of r.blocks) { const k = b && Array.isArray(b.b) ? b.b.join('_') : ''; if (!want.has(k) || done.has(k) || b.miss || !Array.isArray(b.t)) continue;
+    const [bx, by] = b.b, mpp = mppOf(by), W = B * 256, t = [];
+    if (!b.t.every(c => Array.isArray(c) && c.length === 5 && c.every(Number.isFinite) && c[0] >= 0 && c[0] < W && c[1] >= 0 && c[1] < W && c[2] > 0 && c[2] <= 20 / mpp)) continue;
+    for (const [x, y, rr, big, gb] of b.t) { const la = +yLat(by * B + (y + 0.5) / 256).toFixed(6), lo = +xLon(bx * B + (x + 0.5) / 256).toFixed(6);
+      if (OSM.roadEdge(la, lo).d < (gb < 0.22 ? 4 : 1)) { S.removed_road++; continue; } if (OSM.bldDist(la, lo).d < 1) { S.removed_building++; continue; }   // carriageways and roofs from OpenStreetMap, as in analyse()
+      t.push([la, lo, +(rr * mpp).toFixed(1), big ? 1 : 0]); }
+    const f = fileOf(bx, by), tmp = f + '.' + process.pid + '.gpu'; fs.writeFileSync(tmp, JSON.stringify({ v: VERSION, t })); fs.renameSync(tmp, f); done.add(k); S.blocks++; S.trees += t.length; }
+  return { done, stats: S };
+}
 async function ensure(z, opt = {}) {
   if (PRE) { const miss = blocksOf(z).filter(b => !readBlock(...b)); if (miss.some(b => PRE.keys.has(b.join('_')))) await Promise.race([PRE.p.catch(() => { }), new Promise(r => setTimeout(r, 20000))]); else stopPrewarm(); }   // blocks the advance analysis is working on are not started twice; work elsewhere gives way
   const t0 = Date.now(), all = blocksOf(z), todo = all.filter(b => !readBlock(...b)), S = { blocks: all.length, cached: all.length - todo.length, tiles: 0, failed: 0 };
   if (todo.length > MAX_BLOCKS) return Object.assign(S, { ok: false, reason: 'zone_too_large', ms: Date.now() - t0 });
+  if (todo.length && opt.gpu) { const g = await gpuBlocks(todo, opt.gpu).catch(e => ({ error: e.message })); S.gpu = g.stats || { fallback: g.error || g.fallback || 'none' };
+    if (g.done) { const left = todo.filter(b => !g.done.has(b.join('_'))); todo.length = 0; todo.push(...left); } }   // blocks the GPU did not finish (failed tiles, invalid answer) go to the CPU path below
   if (todo.length) { todo.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const r = await analyseBlocks(todo, opt); S.tiles = r.tiles; S.failed = r.failed; if (r.error) S.error = r.error; }
   S.ok = all.every(b => readBlock(...b)); S.ms = Date.now() - t0; return S;
 }
@@ -71,4 +90,4 @@ function index(z, tx, ty) {
     occupied(la, lo, half = 25) { const X = lo * k0, Y = la * M; let a = 0, n = 0; for (const t of near(X, Y, half + 10)) if (Math.abs(t[0] - X) <= half && Math.abs(t[1] - Y) <= half) { a += Math.PI * (t[2] + 1.5) ** 2; n++; } return { share: Math.min(1, a / (4 * half * half)), n }; },
     hit(la, lo) { const X = lo * k0, Y = la * M; for (const t of near(X, Y, 10)) if ((t[0] - X) ** 2 + (t[1] - Y) ** 2 < (t[2] + 1.5) ** 2) return true; return false; } };
 }
-module.exports = { ensure, prewarm, stopPrewarm, index, blocksOf, VERSION, RULES: { wake_heights: WAKE_H, wake_max: WAKE_P, cap: CAP, height_rule: 'crown height = 1.8 x crown radius, 2 to 9 m', min_crown_radius_m: 1.1 } };
+module.exports = { ensure, gpuBlocks, mppOf, prewarm, stopPrewarm, index, blocksOf, VERSION, RULES: { wake_heights: WAKE_H, wake_max: WAKE_P, cap: CAP, height_rule: 'crown height = 1.8 x crown radius, 2 to 9 m', min_crown_radius_m: 1.1 } };

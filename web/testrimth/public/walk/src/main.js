@@ -18,7 +18,7 @@ import { openPicker } from './picker.js';
 import { makeSandMap, makeRippleNormal, makeDriftAlpha } from './textures.js';
 import { hash2, mulberry32 } from './noise.js';
 import { setLampGlow } from './vegetation.js';
-import { createWindShadow } from './windshadow.js?v=drone1';
+import { createWindShadow } from './windshadow.js?v=drone2';
 
 // ---------- Growth and sand-drift settings (Rimth plan) ----------
 const GROWTH = {
@@ -989,7 +989,7 @@ function tick() {
     }
   }
   updateParticles(dt, focus.x, focus.z);
-  windShadow.update(dt, year, camera.position.distanceTo(orbit.target));
+  windShadow.update(dt, year, camera.position.distanceTo(orbit.target), camera.position);
   renderer.render(scene, camera);
 
   fpsAcc += dt; fpsFrames++; geoAcc += dt;
