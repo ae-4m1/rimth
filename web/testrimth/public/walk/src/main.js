@@ -18,7 +18,7 @@ import { openPicker } from './picker.js';
 import { makeSandMap, makeRippleNormal, makeDriftAlpha } from './textures.js';
 import { hash2, mulberry32 } from './noise.js';
 import { setLampGlow } from './vegetation.js';
-import { createWindShadow } from './windshadow.js?v=drone2';
+import { createWindShadow } from './windshadow.js?v=tunnel1';
 
 // ---------- Growth and sand-drift settings (Rimth plan) ----------
 const GROWTH = {

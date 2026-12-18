@@ -4,20 +4,22 @@
 // reductions used here: palm-frond fence 60% (about half its area open), shrubs 35%, trees 30%. Heights follow the plan year
 // (young plants shelter less).
 //
-// Coverage: the shelter grid spans the bounding box of the sheltering items of the selected zone (fences and plant rows), with a
-// cell size chosen so the grid stays under about 1.5 million cells. Most streaks start upwind of a real fence, shrub or tree
-// anywhere in the zone and run into its wake; the rest run in the open air of the zone and keep the open flow continuous.
+// Wind tunnel: every streak starts on the upwind edge of the selected zone and runs in the one prevailing wind direction until it
+// leaves the zone downwind. The zone is cut into 4 m strips along the wind; in each strip that has a barrier within 25 m, the edge
+// lies 30 m upwind of its first barrier and the exit 20 m beyond the wake of its last one, so the edge follows the outline of the
+// plan and the streaks stay where the protection is. No streak is ever started in the middle of the zone or in a lee.
+// The shelter grid spans the zone (the bounding box of its fences and plant rows plus a margin), with a cell size that keeps it
+// under about 1.5 million cells. When a streak reaches a fence, shrub or tree or its lee, it brakes almost to a stop, its path
+// breaks up, it turns amber and dissolves within a fraction of a second; it then starts again on the upwind edge. So the air
+// behind fences and planted rows stays visibly empty: calm channels that no streak reaches.
 //
 // Each streak is a camera-facing tapered ribbon (soft edges, a faint bright core near the head, a tail that fades out), all of
-// them in one mesh and one draw call. Physics per streak: in open air it eases to the full wind speed; once it reaches a
-// barrier or its lee it brakes at once, its path starts to waver as it loses energy, it shortens and dissolves within about
-// half a second behind a fence (about a second behind a shrub), and a new streak starts elsewhere. The colour turns from pale
-// sand-white to warm amber as the air is sheltered.
+// them in one mesh and one draw call. The colour turns from pale sand-white to warm amber as the air is blocked.
 import * as THREE from 'three';
 
 const MAX_CELLS = 1.5e6;
-const N = 12000;         // streaks over the whole zone
-const OPEN_SHARE = 0.3;  // streaks spawned anywhere in the zone, not behind a barrier
+const N = 12000;         // streaks over the whole zone at most
+const EDGE = 30, SIDE = 25, EXIT = 20, SL = 4;   // open air upwind of a strip's first barrier, beside the barriers and beyond the last wake; strip width (m)
 const U = 9;             // open-wind streak speed in m/s (shown speed)
 const SHELTER = { palm_fence: 0.6, arta: 0.35, flower: 0.2, shrub: 0.25, ghaf: 0.3, samr: 0.3, palm: 0.2 };
 // strength of the shelter (0..1 of the maximum reduction) at distance x behind the barrier, in barrier heights:
@@ -40,7 +42,7 @@ void main() {
 }`;
 
 export function createWindShadow(scene, { heightAt, windFrom }) {
-  const wx = -windFrom[0], wz = -windFrom[1];   // direction the air moves to
+  const wl = Math.hypot(windFrom[0], windFrom[1]) || 1, wx = -windFrom[0] / wl, wz = -windFrom[1] / wl;   // unit direction the air moves to
   const pos = new Float32Array(N * 12), col = new Float32Array(N * 12), alp = new Float32Array(N * 4), uv = new Float32Array(N * 8), idx = new Uint32Array(N * 6);
   for (let i = 0; i < N; i++) {
     uv.set([0, -1, 0, 1, 1, -1, 1, 1], i * 8);   // tail left, tail right, head left, head right
@@ -61,7 +63,14 @@ export function createWindShadow(scene, { heightAt, windFrom }) {
   // warmth (0 open .. 1 sheltered colour), wobble phase
   const X = new Float32Array(N), Z = new Float32Array(N), Hh = new Float32Array(N), V = new Float32Array(N), E = new Float32Array(N),
     AGE = new Float32Array(N), TR = new Float32Array(N), DMAX = new Float32Array(N), Q = new Float32Array(N), PH = new Float32Array(N), LIVE = new Uint8Array(N);
-  let active = N, grid = null, gx = 0, gz = 0, nx = 0, nz = 0, cell = 3, items = [], heightOf = null, gridYear = -1, box = null, half = 0;
+  // density: about one streak per 20 m2 of the air the streaks really cross (from the edge to the first lee of each strip), so
+  // streaks that stop early at a belt do not pile up into a white mass upwind of it; 600 to N
+  function density() {
+    let area = 0; const st = Math.max(2, cell);
+    for (const k of LANES) { const c = C0 + (k + 0.5) * SL; let p = S0[k]; for (; p < S1[k]; p += st) { const [x, z] = toXZ(p, c); if (at(x, z) < 0.97) break; } area += (p - S0[k]) * SL; }
+    active = LANES.length ? Math.max(600, Math.min(N, Math.round(area / 20))) : 0;
+  }
+  let fill = true, C0 = 0, C1 = 0, S0 = null, S1 = null, LANES = [], active = N, grid = null, gx = 0, gz = 0, nx = 0, nz = 0, cell = 3, items = [], heightOf = null, gridYear = -1, box = null, half = 0;
 
   // speed factor (0..1) at a point: 1 = open wind, lower = sheltered
   const at = (x, z) => { if (!grid) return 1; const i = Math.floor((x - gx) / cell), j = Math.floor((z - gz) / cell); return i < 0 || j < 0 || i >= nx || j >= nz ? 1 : grid[j * nx + i]; };
@@ -86,20 +95,20 @@ export function createWindShadow(scene, { heightAt, windFrom }) {
     }
   }
 
-  // a new streak: upwind of a random barrier of the zone (most), or anywhere in the zone (open air)
+  // along-wind (a) and cross-wind (c) coordinates: a grows downwind
+  const toXZ = (a, c) => [wx * a - wz * c, wz * a + wx * c];
+  // would a streak coming straight from the upwind edge have reached (a, c) without meeting a barrier or a lee?
+  function clearPath(a, c, a0) { const st = Math.max(2, cell); for (let p = a; p > a0; p -= st) { const [x, z] = toXZ(p, c); if (at(x, z) < 0.97) return false; } return true; }
+  // a new streak, always on the upwind edge; on the first fill it may be placed further along, but only where the air from the edge
+  // really arrives (outside every lee), so the calm channels are empty from the first frame
   function spawn(s, year, fresh) {
     if (!box) { LIVE[s] = 0; return; }
-    const it = items.length && Math.random() > OPEN_SHARE ? items[(Math.random() * items.length) | 0] : null, H = it ? Math.max(0.5, heightOf(it, year)) : 1.5;
-    if (it) {
-      const l = (Math.random() - 0.5) * 2 * (widthOf(it, H) / 2 + 2), d = 4 * H + 6 + Math.random() * 10;   // starts in open air, a few metres upwind of the barrier
-      X[s] = it.x - wx * d - wz * l; Z[s] = it.z - wz * d + wx * l; DMAX[s] = d + 14 * H;
-      Hh[s] = 0.15 + Math.pow(Math.random(), 1.4) * Math.min(3, 1.3 * H);   // at barrier height and below
-    } else {
-      X[s] = box[0] + Math.random() * (box[1] - box[0]); Z[s] = box[2] + Math.random() * (box[3] - box[2]); DMAX[s] = 40 + Math.random() * 40;
-      Hh[s] = 0.2 + Math.pow(Math.random(), 1.6) * 2.0;
-    }
-    if (fresh) { const t = Math.random() * DMAX[s] * 0.5; X[s] += wx * t; Z[s] += wz * t; }   // first fill: spread along the paths
-    V[s] = U * (0.8 + 0.2 * Math.random()); E[s] = 1; AGE[s] = fresh ? Math.random() * 0.4 : 0; TR[s] = 0; Q[s] = 0; PH[s] = Math.random() * 6.283; LIVE[s] = 1;
+    if (!LANES.length) { LIVE[s] = 0; return; }
+    const k = LANES[(Math.random() * LANES.length) | 0], c = C0 + (k + Math.random()) * SL, e0 = S0[k], e1 = S1[k];
+    let a = e0 + Math.random() * 3;
+    if (fresh) for (let n = 0; n < 4; n++) { const p = e0 + Math.random() * (e1 - e0); if (clearPath(p, c, e0)) { a = p; break; } }
+    [X[s], Z[s]] = toXZ(a, c); DMAX[s] = e1 - a; Hh[s] = 0.15 + Math.pow(Math.random(), 1.5) * 1.6;   // low air, at barrier height and below
+    V[s] = U * (0.85 + 0.15 * Math.random()); E[s] = 1; AGE[s] = fresh ? 0.35 + Math.random() * 0.3 : 0; TR[s] = 0; Q[s] = 0; PH[s] = Math.random() * 6.283; LIVE[s] = 1;
   }
   const hide = (s) => { alp[s * 4] = alp[s * 4 + 1] = alp[s * 4 + 2] = alp[s * 4 + 3] = 0; };
 
@@ -114,36 +123,48 @@ export function createWindShadow(scene, { heightAt, windFrom }) {
       box = null; for (const i of ref) { if (!box) box = [i.x, i.x, i.z, i.z]; else { if (i.x < box[0]) box[0] = i.x; if (i.x > box[1]) box[1] = i.x; if (i.z < box[2]) box[2] = i.z; if (i.z > box[3]) box[3] = i.z; } }
       // detected palms and shrubs inside the zone shelter too
       if (plan.length && box) items = plan.concat(items.filter((i) => i.source !== 'rmth' && i.x >= box[0] && i.x <= box[1] && i.z >= box[2] && i.z <= box[3]));
-      // density: about 30 streaks per barrier (a small plan does not turn into a white mass), at least 1500, at most N
-      active = Math.max(1500, Math.min(N, items.length * 30)); LIVE.fill(0);
+      // strips along the wind: edge and exit of each strip from the barriers within SIDE metres of it (heights of year 5)
+      LANES = []; S0 = S1 = null; let area = 0;
+      if (box && items.length) {
+        const ac = items.map((it) => { const H = Math.max(0.3, heightOf(it, 5)); return [it.x * wx + it.z * wz, -it.x * wz + it.z * wx, widthOf(it, H) / 2, H]; });
+        C0 = Math.min(...ac.map((p) => p[1] - p[2])) - SIDE; C1 = Math.max(...ac.map((p) => p[1] + p[2])) + SIDE;
+        const n = Math.max(1, Math.ceil((C1 - C0) / SL)); S0 = new Float32Array(n).fill(Infinity); S1 = new Float32Array(n).fill(-Infinity);
+        for (const [a, c, hw, H] of ac) {
+          const k0 = Math.max(0, Math.floor((c - hw - SIDE - C0) / SL)), k1 = Math.min(n - 1, Math.floor((c + hw + SIDE - C0) / SL));
+          for (let k = k0; k <= k1; k++) { if (a - EDGE < S0[k]) S0[k] = a - EDGE; if (a + 13 * H + EXIT > S1[k]) S1[k] = a + 13 * H + EXIT; }
+        }
+        for (let k = 0; k < n; k++) if (S1[k] > S0[k]) LANES.push(k);
+      }
+      active = 0; LIVE.fill(0);   // set by density() once the shelter grid of the year is built
     },
-    clear() { grid = null; items = []; box = null; },
+    clear() { grid = null; items = []; box = null; active = 0; LANES = []; },
     shelterAt: at,
-    get zone() { return box && { x: [box[0], box[1]], z: [box[2], box[3]], cell, cells: nx * nz, barriers: items.length }; },
+    get zone() { return box && { x: [box[0], box[1]], z: [box[2], box[3]], cell, cells: nx * nz, barriers: items.length, streaks: active, strips: LANES.length, wind_to: [wx, wz] }; },
+    // live streaks (x, z) for checks
+    points() { const o = []; for (let s = 0; s < active; s++) if (LIVE[s] && E[s] > 0.5) o.push([X[s], Z[s]]); return o; },
     // streak state for checks: speed, energy, warmth and shelter factor of the live streaks
     sample(n = 400) { const out = []; for (let s = 0; s < N && out.length < n; s++) if (LIVE[s]) out.push({ v: +V[s].toFixed(2), e: +E[s].toFixed(2), q: +Q[s].toFixed(2), f: +at(X[s], Z[s]).toFixed(2) }); return out; },
     // viewDist: camera distance to the point it looks at (longer streaks from higher up); cam: camera position (ribbons face it)
     update(dt, year, viewDist, cam) {
       if (!mesh.visible || !heightOf) return;
-      if (!grid || Math.abs(year - gridYear) >= 0.5) build(year);
+      if (!grid || Math.abs(year - gridYear) >= 0.5) { build(year); density(); fill = true; }
       const lenMul = Math.min(8, Math.max(1, (viewDist || 100) / 70)), cx = cam ? cam.x : 0, cy = cam ? cam.y : 1e4, cz = cam ? cam.z : 0;
       for (let s = active; s < N; s++) if (LIVE[s] || alp[s * 4]) { LIVE[s] = 0; hide(s); }
+      if (fill) { fill = false; for (let s = 0; s < active; s++) spawn(s, year, true); }
       for (let s = 0; s < active; s++) {
-        if (!LIVE[s]) spawn(s, year, true);
+        if (!LIVE[s]) spawn(s, year, false);
         if (!LIVE[s]) { hide(s); continue; }
-        const f = Hh[s] < 3 ? at(X[s], Z[s]) : 1, lee = 1 - f;   // above about twice the barrier height the air is not slowed
+        const f = at(X[s], Z[s]), lee = 1 - f;
         AGE[s] += dt;
-        if (lee > 0.03) {
-          // blocked: brake at once towards the sheltered speed, lose energy (faster behind a dense fence), turn warm
-          V[s] += (U * (0.08 + 0.6 * f * f) - V[s]) * Math.min(1, dt * 6);
-          E[s] -= dt * 4.6 * lee;
-          Q[s] = Math.max(Q[s], Math.min(1, lee * 2.6));
-        } else {
-          V[s] += (U - V[s]) * Math.min(1, dt * 1.5);
-          if (Q[s] > 0) E[s] -= dt * 1.2;   // left a weak lee: finish dissolving
-        }
+        if (lee > 0.03 || Q[s] > 0) {
+          // blocked: brakes almost to a stop, turns amber and dissolves within a fraction of a second (faster at a dense fence);
+          // once hit it never recovers, it is started again on the upwind edge
+          V[s] += (U * 0.04 - V[s]) * Math.min(1, dt * 10);
+          E[s] -= dt * (2.5 + 9 * Math.max(lee, 0.1));
+          Q[s] = Math.max(Q[s], 0.6, Math.min(1, lee * 2.6));
+        } else V[s] += (U - V[s]) * Math.min(1, dt * 1.5);
         // path: steady in open air, wavering more as the streak loses its energy
-        const wob = 0.04 * Math.sin(AGE[s] * 2.1 + PH[s]) + (1 - E[s]) * 0.75 * Math.sin(AGE[s] * 9 + PH[s] * 3) * Math.sin(AGE[s] * 3.7 + PH[s]);
+        const wob = 0.03 * Math.sin(AGE[s] * 2.1 + PH[s]) + (1 - E[s]) * 1.1 * Math.sin(AGE[s] * 9 + PH[s] * 3) * Math.sin(AGE[s] * 3.7 + PH[s]);
         const c = Math.cos(wob), sn = Math.sin(wob), dx = wx * c - wz * sn, dz = wz * c + wx * sn, step = V[s] * dt;
         X[s] += dx * step; Z[s] += dz * step; TR[s] += step;
         if (E[s] <= 0.03 || TR[s] > DMAX[s]) { spawn(s, year, false); hide(s); continue; }
