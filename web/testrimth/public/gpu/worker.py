@@ -170,20 +170,9 @@ def screen(task):
 
 # -- Existing trees (mode "canopy"): a PyTorch port of trees/detect.js, batched over 512 x 512 blocks --
 # The worker downloads the same Esri tiles itself (so no imagery passes through the server), decodes them, runs the same detector
-# and returns crowns in block pixels; the server applies the same road and building filter and caches the blocks.
+# and returns crowns in block pixels; the server applies the same road and building filter and caches the blocks. Whole batches of
+# blocks share every GPU step, the crowns come back in one transfer per batch, and the GPU is warmed up when the worker starts.
 import math, concurrent.futures
-
-def _jpeg_decoder():
-	try:
-		import torchvision.io  # noqa: F401
-		return 'torchvision'
-	except Exception: pass
-	try:
-		import PIL.Image  # noqa: F401
-		return 'pil'
-	except Exception: return None
-JPEG = _jpeg_decoder()
-CAPS = 'canopy' if JPEG else ''
 
 _TILE_IDX = {}
 def _tile_samples(H, W, Q=64):
@@ -216,29 +205,47 @@ def _box2(A, b, x, y, r, H, W):
 	s = A[b, d0 * W1 + b0] - A[b, c0 * W1 + b0] - A[b, d0 * W1 + a0] + A[b, c0 * W1 + a0]
 	return s.double() / ((b0 - a0) * (d0 - c0)).double()
 
-def _chamfer(M):
-	# two-pass chamfer distance (1, sqrt 2) to the mask edge, same border rules as detect.js; rows run in sequence, each row as a min-scan
-	n, H, W = M.shape; f64 = torch.float64; S2 = math.sqrt(2.0); INF = 1e3
-	DT = torch.zeros((n, H, W), dtype=torch.float32, device=DEV)
-	xs = torch.arange(W, dtype=f64, device=DEV)
-	DT[:, 0] = torch.where(M[:, 0], INF, 0.0).float()
+def _chamfer_eager(M):
+	# two-pass chamfer distance (1, sqrt 2) to the mask edge, same border rules as detect.js; rows run in sequence, each row as a min-scan.
+	# Rows live in a buffer padded with +inf on both sides, so the diagonal neighbours need no edge cases. The backward pass works on the
+	# mirrored image, so its right-to-left scan is also a forward cumulative minimum (all sums stay exact in float64: f32 values plus
+	# small integers). About 14 kernels per row.
+	n, H, W = M.shape; f64 = torch.float64; S2 = math.sqrt(2.0); INF = 1e3; inf = float('inf')
+	P = torch.full((n, H, W + 2), inf, dtype=torch.float32, device=DEV); D = P[:, :, 1:-1]
+	xs = torch.arange(W - 1, dtype=f64, device=DEV); xb = torch.arange(W, dtype=f64, device=DEV)
+	E = torch.where(M, INF, 0.0).to(f64)                          # value of a border pixel: INF inside the mask, 0 outside
+	D[:, 0] = E[:, 0]
 	for y in range(1, H):
-		m = M[:, y]; up = DT[:, y - 1].double()
-		U = up + 1; U[:, 1:] = torch.minimum(U[:, 1:], up[:, :-1] + S2); U[:, :-1] = torch.minimum(U[:, :-1], up[:, 1:] + S2)
-		U = U.float().double()
-		V = torch.where(m, U, torch.zeros_like(U)); V[:, 0] = torch.where(m[:, 0], INF, 0.0)
-		D = (V[:, :W - 1] - xs[:W - 1]).cummin(1).values + xs[:W - 1]
-		row = torch.empty((n, W), dtype=f64, device=DEV); row[:, :W - 1] = D; row[:, W - 1] = torch.where(m[:, W - 1], INF, 0.0)
-		DT[:, y] = row.float()
+		up = P[:, y - 1].double()
+		U = torch.minimum(up[:, 1:-1] + 1, torch.minimum(up[:, :-2], up[:, 2:]) + S2).float().double()
+		V = torch.where(M[:, y], U, 0.0); V[:, 0] = E[:, y, 0]
+		D[:, y, :W - 1] = (V[:, :W - 1] - xs).cummin(1).values + xs
+		D[:, y, W - 1] = E[:, y, W - 1]
+	P = P.flip(2); D = P[:, :, 1:-1]; Mr = M.flip(2)               # mirrored: column 0 is the old right edge
+	Mi = Mr.clone(); Mi[:, :, 0] = False; Mi[:, :, W - 1] = False   # border columns keep their forward value
+	Mv = Mr.clone(); Mv[:, :, 0] = False
 	for y in range(H - 2, -1, -1):
-		m = M[:, y]; cur = DT[:, y].double(); dn = DT[:, y + 1].double()
-		Vb = torch.minimum(cur, dn + 1); Vb[:, :-1] = torch.minimum(Vb[:, :-1], dn[:, 1:] + S2); Vb[:, 1:] = torch.minimum(Vb[:, 1:], dn[:, :-1] + S2)
-		Vb = Vb.float().double(); Vb = torch.where(m, Vb, cur); Vb[:, W - 1] = cur[:, W - 1]
-		# right-to-left: D'[x] = min over k >= x of Vb[k] + (k - x), for x = W-1 .. 1; x = 0 keeps its value
-		R = ((Vb.flip(1) - xs).cummin(1).values + (W - 1)).flip(1) - xs
-		out = cur.clone(); out[:, 1:W - 1] = torch.where(m[:, 1:W - 1], torch.minimum(Vb[:, 1:W - 1], R[:, 1:W - 1]), cur[:, 1:W - 1])
-		DT[:, y] = out.float()
-	return DT
+		cur = D[:, y].double(); dn = P[:, y + 1].double()
+		Vb = torch.minimum(cur, torch.minimum(dn[:, 1:-1] + 1, torch.minimum(dn[:, :-2], dn[:, 2:]) + S2)).float().double()
+		Vb = torch.where(Mv[:, y], Vb, cur)
+		R = (Vb - xb).cummin(1).values + xb
+		D[:, y] = torch.where(Mi[:, y], torch.minimum(Vb, R), cur)
+	return D.flip(2).contiguous()
+
+_GR = {}   # CUDA graph of the distance transform for one batch shape (captured and checked against eager at warm-up)
+def _chamfer(M):
+	n, H, W = M.shape; g = _GR.get((H, W))
+	if g is None or n > g[1].shape[0]: return _chamfer_eager(M)
+	G, Ms, out = g; Ms[:n].copy_(M); Ms[n:] = False; G.replay(); return out[:n].clone()
+
+def _graph_build(n, H, W):
+	Ms = torch.zeros((n, H, W), dtype=torch.bool, device=DEV)
+	s = torch.cuda.Stream(); s.wait_stream(torch.cuda.current_stream())
+	with torch.cuda.stream(s): _chamfer_eager(Ms)
+	torch.cuda.current_stream().wait_stream(s); torch.cuda.synchronize()
+	G = torch.cuda.CUDAGraph()
+	with torch.cuda.graph(G): out = _chamfer_eager(Ms)
+	return G, Ms, out
 
 def _components(M):
 	# 4-connected components: label = smallest flat pixel index of the component. Hooking (each label's root takes the smallest
@@ -293,13 +300,23 @@ def detect_blocks(rgb, mpps, P):
 	Aall = torch.zeros((n, H, W), dtype=torch.long, device=DEV); Aall[M] = area[gl]
 	cand = inner & M & (DT.double() >= 1.4) & (Aall.double() >= minA.view(n, 1, 1))
 	del Aall, inner, R, G, Bl, Ld, bgp
-	out = []
-	for k0 in range(0, n, SUB):   # the per-pixel crown tests and the separation run a few blocks at a time (memory)
-		out += _crowns(cand[k0:k0 + SUB], k0, DT, lab, area, boxa, (I, Ig, Ib, I2, RF), bg, mpp, mpps, P, H, W)
+	cnt = cand.sum((1, 2)).tolist(); out = []
+	for k0, k1 in _groups(cnt, CAND_MAX[DEV.type == 'cuda']):   # the per-pixel crown tests run a few million candidate pixels at a time (memory)
+		out += _crowns(cand[k0:k1], k0, DT, lab, area, boxa, (I, Ig, Ib, I2, RF), bg, mpp, P, H, W)
 	return out
 
-SUB = 4
-def _crowns(cs, k0, DT, lab, area, boxa, IMG, bg, mpp, mpps, P, H, W):
+CAND_MAX = (1500000, 4000000)   # candidate pixels per crown-test batch (CPU, CUDA)
+GREEDY_MAX = (30000, 60000)     # crowns per separation batch (CPU, CUDA)
+def _groups(cnt, cap):
+	# consecutive blocks whose counts add up to at most cap (a single larger block forms its own group)
+	g = []; k0 = 0; s = 0
+	for k, c in enumerate(cnt):
+		if k > k0 and s + c > cap: g.append((k0, k)); k0 = k; s = 0
+		s += c
+	if cnt: g.append((k0, len(cnt)))
+	return g
+
+def _crowns(cs, k0, DT, lab, area, boxa, IMG, bg, mpp, P, H, W):
 	I, Ig, Ib, I2, RF = IMG; f64 = torch.float64; ns = cs.shape[0]
 	minR = P['MIN_R_M'] / mpp; maxR = P['MAX_R_M'] / mpp; bigR = P['BIG_R_M'] / mpp; bigPx = P['BIG_M2'] / (mpp * mpp); minA = math.pi * minR * minR
 	b, y, x = cs.nonzero(as_tuple=True); b = b + k0
@@ -310,10 +327,9 @@ def _crowns(cs, k0, DT, lab, area, boxa, IMG, bg, mpp, mpps, P, H, W):
 	keep = gb >= P['GB_CORE']
 	cl = _box2(I, b, x, y, 22, H, W)
 	keep &= ~((cl < 100) & (_box2(Ig, b, x, y, 22, H, W) < 0.28 * cl))
-	D2 = DT.double()
 	peak = torch.ones_like(keep)
 	for dy, dx in ((0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (-1, 1), (1, -1), (1, 1)):
-		peak &= ~(d < D2[b, y + dy, x + dx])
+		peak &= ~(d < DT[b, y + dy, x + dx].double())
 	rr = torch.floor(d + 3 + 0.5).long(); rd = torch.floor(d + 0.5).long(); a = ((2 * rr + 1) ** 2).double(); q = (2 * rd + 1).double()
 	ring = (_box2(I, b, x, y, rr, H, W) * a - _box2(I, b, x, y, rd, H, W) * q * q) / (a - q * q) > 1.22 * l1
 	roof = _box2(RF, b, x, y, torch.floor(P['ROOF_M'] / mpp[b] + d + 0.5).long(), H, W) <= 0.05
@@ -336,107 +352,170 @@ def _crowns(cs, k0, DT, lab, area, boxa, IMG, bg, mpp, mpps, P, H, W):
 	rC = torch.minimum(torch.where(d < mR, torch.minimum(eq, 1.5 * mR), torch.maximum(d, torch.minimum(eq, 1.4 * d))), MR)
 	r = torch.where(cA, torch.maximum(d, mR), torch.where(cB, torch.minimum(d, bR), rC))
 	s = torch.where(cA, 2 * bR + d, torch.where(cB, torch.minimum(d, bR) + l1 / 300, d + (120 - l1) / 400))
-	isbig = cB
 	sel = cA | cB | cC
-	b, y, x, r, s, isbig, gb, ridx = b[sel], y[sel], x[sel], r[sel], s[sel], isbig[sel], gb[sel], ridx[sel]
-	out = []
-	for k in range(k0, k0 + ns):
-		w = (b == k).nonzero(as_tuple=True)[0]
-		if w.numel() == 0: out.append([]); continue
-		# raster order first, then a stable sort by score (as Array.sort in detect.js)
-		w = w[torch.argsort(ridx[w], stable=True)]; w = w[torch.argsort(-s[w], stable=True)]
-		X, Y, Rr, Bg = x[w].double(), y[w].double(), r[w], isbig[w]
-		keepk = _greedy(X, Y, Rr, Bg, 2.6 / mpps[k], max(4.0, P['MAX_R_M'] / mpps[k]))
-		w = w[keepk]
-		out.append([[int(x[i]), int(y[i]), round(float(r[i]), 3), int(bool(isbig[i])), round(float(gb[i]), 4)] for i in w.tolist()])
+	b, y, x, r, s, isbig, gb, ridx = b[sel], y[sel], x[sel], r[sel], s[sel], cB[sel], gb[sel], ridx[sel]
+	# per block: raster order first, then a stable sort by score (as Array.sort in detect.js); blocks stay apart and in order
+	o = torch.argsort(ridx, stable=True); o = o[torch.argsort(-s[o], stable=True)]; o = o[torch.argsort(b[o], stable=True)]
+	b, y, x, r, isbig, gb = b[o], y[o], x[o], r[o], isbig[o], gb[o]
+	per = torch.bincount(b - k0, minlength=ns).tolist(); keep = []; i0 = 0
+	m0 = 2.6 / mpp; cell = (P['MAX_R_M'] / mpp).clamp(min=4.0)
+	for g0, g1 in _groups(per, GREEDY_MAX[DEV.type == 'cuda']):   # separation for many blocks at once
+		i1 = i0 + sum(per[g0:g1]); sl = slice(i0, i1); bb = b[sl]
+		keep.append(_greedy(x[sl].double(), y[sl].double(), r[sl], isbig[sl], bb - k0 - g0, m0[bb], cell[bb])); i0 = i1
+	keep = torch.cat(keep) if keep else torch.zeros(0, dtype=torch.bool, device=DEV)
+	rows = torch.stack([b[keep].double(), x[keep].double(), y[keep].double(), r[keep], isbig[keep].double(), gb[keep]], 1).tolist()   # one transfer for all blocks
+	out = [[] for _ in range(ns)]
+	for kb, xx, yy, rv, bg_, gv in rows: out[int(kb) - k0].append([int(xx), int(yy), round(rv, 3), int(bg_), round(gv, 4)])
 	return out
 
-def _greedy(X, Y, Rr, Bg, m0, cell):
+def _greedy(X, Y, Rr, Bg, blk, m0, cell):
 	# exact result of the sequential rule in detect.js (in score order, a crown is kept unless an already kept crown is closer than
 	# max(2.6 m, 0.8 or 0.95 x the sum of radii)), computed in parallel: a crown is decided once every earlier conflicting crown is
 	# decided. Conflicts are only looked for in the 5 x 5 grid cells around a crown (cell >= the largest radius), as detect.js does.
+	# Several blocks at once: blk numbers the block of each crown, crowns are sorted by block, and cells of different blocks never meet.
 	K = X.numel(); keep = torch.zeros(K, dtype=torch.bool, device=DEV)
 	if K == 0: return keep
-	gx = torch.floor(X / cell).long(); gy = torch.floor(Y / cell).long(); key = gx * 4096 + gy
-	sk, si = torch.sort(key); ar = torch.arange(K, device=DEV); PI = []; PJ = []
+	gx = torch.floor(X / cell).long() + 4; gy = torch.floor(Y / cell).long() + 4; base = blk * 1048576
+	sk, si = torch.sort(base + gx * 1024 + gy); ar = torch.arange(K, device=DEV); PI = []; PJ = []
 	for a in range(-2, 3):
-		for b in range(-2, 3):
-			nk = (gx + a) * 4096 + (gy + b)
-			lo = torch.searchsorted(sk, nk, right=False); hi = torch.searchsorted(sk, nk, right=True); cnt = hi - lo
-			tot = int(cnt.sum())
-			if tot == 0: continue
-			c = torch.repeat_interleave(ar, cnt)                                         # the later crown
-			start = torch.repeat_interleave(lo - (torch.cumsum(cnt, 0) - cnt), cnt)
-			q = si[torch.arange(tot, device=DEV) + start]                               # a crown in the neighbouring cell
-			ok = q < c
-			c, q = c[ok], q[ok]
-			f = torch.where(Bg[c], 0.95, 0.8).double()
-			m = torch.maximum(torch.full_like(f, m0), f * (Rr[q] + Rr[c]))
-			hit = (X[q] - X[c]) ** 2 + (Y[q] - Y[c]) ** 2 < m * m
-			PI.append(q[hit]); PJ.append(c[hit])
+		nk = torch.stack([base + (gx + a) * 1024 + gy + b for b in range(-2, 3)])                 # five neighbour cells in one search
+		lo = torch.searchsorted(sk, nk, right=False).view(-1); cnt = torch.searchsorted(sk, nk, right=True).view(-1) - lo
+		tot = int(cnt.sum())
+		if tot == 0: continue
+		c = torch.repeat_interleave(ar.repeat(5), cnt, output_size=tot)                              # the later crown
+		start = torch.repeat_interleave(lo - (torch.cumsum(cnt, 0) - cnt), cnt, output_size=tot)
+		q = si[torch.arange(tot, device=DEV) + start]                                                # a crown in the neighbouring cell
+		ok = q < c; c, q = c[ok], q[ok]
+		m = torch.maximum(m0[c], torch.where(Bg[c], 0.95, 0.8).double() * (Rr[q] + Rr[c]))
+		hit = (X[q] - X[c]) ** 2 + (Y[q] - Y[c]) ** 2 < m * m
+		PI.append(q[hit]); PJ.append(c[hit])
 	I = torch.cat(PI) if PI else torch.zeros(0, dtype=torch.long, device=DEV); J = torch.cat(PJ) if PJ else torch.zeros(0, dtype=torch.long, device=DEV)
 	state = torch.zeros(K, dtype=torch.int8, device=DEV)   # 0 open, 1 kept, 2 dropped
-	z = torch.zeros(K, dtype=torch.int8, device=DEV)
+	z = torch.zeros(K, dtype=torch.int8, device=DEV); two = torch.full_like(state, 2); one = torch.ones_like(state)
 	while True:
-		op = state == 0
-		if not bool(op.any()): break
-		hit = z.scatter_reduce(0, J, (state[I] == 1).to(torch.int8), 'amax', include_self=True) > 0
-		wait = z.scatter_reduce(0, J, (state[I] == 0).to(torch.int8), 'amax', include_self=True) > 0
-		state = torch.where(op & hit, torch.full_like(state, 2), state)
-		state = torch.where(op & ~hit & ~wait, torch.full_like(state, 1), state)
+		for _ in range(4):   # extra rounds after the end change nothing, so the finish is only checked every 4 rounds
+			op = state == 0
+			hit = z.scatter_reduce(0, J, (state[I] == 1).to(torch.int8), 'amax', include_self=True) > 0
+			wait = z.scatter_reduce(0, J, (state[I] == 0).to(torch.int8), 'amax', include_self=True) > 0
+			state = torch.where(op & hit, two, torch.where(op & ~wait, one, state))
+		if not bool((state == 0).any()): break
 	return state == 1
 
-def fetch_tiles(keys, url, threads=24):
-	"""keys: list of (x, y) tile numbers. Returns {(x, y): jpeg bytes or None}; two tries per tile, as the server does."""
-	def one(k):
-		for _ in range(2):
-			try:
-				with urllib.request.urlopen(url.format(x=k[0], y=k[1]), timeout=15) as r:
-					if r.status == 200: return k, r.read()
-			except Exception: pass
-		return k, None
-	with concurrent.futures.ThreadPoolExecutor(threads) as ex: return dict(ex.map(one, keys))
+def _jpeg_decoder():
+	try:
+		import torchvision.io  # noqa: F401
+		return 'torchvision'
+	except Exception: pass
+	try:
+		import PIL.Image  # noqa: F401
+		return 'pil'
+	except Exception: return None
+JPEG = _jpeg_decoder()
+CAPS = 'canopy' if JPEG else ''
 
-def decode_tiles(bufs):
-	"""JPEG bytes -> list of 256 x 256 x 3 uint8 tensors on DEV (torchvision, on the GPU when it can; PIL otherwise)."""
-	if not bufs: return []
+def _decode_cpu(b):
+	"""JPEG bytes -> H x W x 3 uint8 tensor on the CPU (torchvision or Pillow)."""
 	if JPEG == 'torchvision':
 		import torchvision.io as tio
-		data = [torch.frombuffer(bytearray(b), dtype=torch.uint8) for b in bufs]
-		if DEV.type == 'cuda':
-			try: imgs = tio.decode_jpeg(data, mode=tio.ImageReadMode.RGB, device=DEV)
-			except Exception: imgs = [tio.decode_jpeg(t, mode=tio.ImageReadMode.RGB).to(DEV) for t in data]
-		else: imgs = [tio.decode_jpeg(t, mode=tio.ImageReadMode.RGB) for t in data]
-		return [im.permute(1, 2, 0) for im in imgs]
+		return tio.decode_jpeg(torch.frombuffer(bytearray(b), dtype=torch.uint8), mode=tio.ImageReadMode.RGB).permute(1, 2, 0)
 	import io
 	from PIL import Image
-	out = []
-	for b in bufs:
-		im = Image.open(io.BytesIO(b)).convert('RGB'); out.append(torch.frombuffer(bytearray(im.tobytes()), dtype=torch.uint8).view(im.height, im.width, 3).to(DEV))
-	return out
+	im = Image.open(io.BytesIO(b)).convert('RGB')
+	return torch.frombuffer(bytearray(im.tobytes()), dtype=torch.uint8).view(im.height, im.width, 3)
+
+def _gpu_decode(): return JPEG == 'torchvision' and DEV.type == 'cuda'
+
+def _get(url, k):
+	# one tile, two tries as the server does; decoded right here (in the download thread) unless the GPU decodes it later
+	for _ in range(2):
+		try:
+			with urllib.request.urlopen(url.format(x=k[0], y=k[1]), timeout=15) as r:
+				if r.status == 200:
+					b = r.read()
+					return (b if _gpu_decode() else _decode_cpu(b)), time.perf_counter()
+		except Exception: pass
+	return None, time.perf_counter()
+
+def _assemble(part, tiles, Bn):
+	"""Place the decoded tiles of a batch of blocks into one n x S x S x 3 uint8 tensor on DEV (white where a tile is missing)."""
+	S = 256 * Bn; spots = [(bi, i, j, tiles[(bx * Bn + i, by * Bn + j)]) for bi, (bx, by, _) in enumerate(part) for i in range(Bn) for j in range(Bn)]
+	spots = [s for s in spots if s[3] is not None]
+	if _gpu_decode():
+		import torchvision.io as tio
+		px = torch.full((len(part), S, S, 3), 255, dtype=torch.uint8, device=DEV)
+		data = [torch.frombuffer(bytearray(s[3]), dtype=torch.uint8) for s in spots]
+		try: ims = [im.permute(1, 2, 0) for im in tio.decode_jpeg(data, mode=tio.ImageReadMode.RGB, device=DEV)] if data else []
+		except Exception: ims = [_decode_cpu(s[3]).to(DEV) for s in spots]
+		for (bi, i, j, _), im in zip(spots, ims): px[bi, j * 256:(j + 1) * 256, i * 256:(i + 1) * 256] = im
+		return px
+	px = torch.full((len(part), S, S, 3), 255, dtype=torch.uint8)
+	for bi, i, j, im in spots: px[bi, j * 256:(j + 1) * 256, i * 256:(i + 1) * 256] = im
+	return px.to(DEV)   # one copy to the GPU per batch
+
+CHUNK = [8, 16]   # blocks per batch (CPU, CUDA); the CUDA value is sized to the free GPU memory at warm-up
 
 def canopy(task, chunk=None):
-	"""task: {'blocks': [[bx, by, mpp], ...], 'B': 2, 'url': tile url with {x} {y}, 'P': detector constants}. Returns per block {'b', 'miss', 't'}."""
-	chunk = chunk or (16 if DEV.type == 'cuda' else 8)   # about 1 GB per 16 blocks at the peak
-	t0 = time.perf_counter(); Bn = task['B']; S = 256 * Bn; blocks = task['blocks']
+	"""task: {'blocks': [[bx, by, mpp], ...], 'B': 2, 'url': tile url with {x} {y}, 'P': detector constants}. Returns per block {'b', 'miss', 't'}.
+	All tiles are requested at once (48 at a time, in batch order), so the GPU works on the first batch while the rest download."""
+	chunk = chunk or CHUNK[DEV.type == 'cuda']
+	t0 = time.perf_counter(); Bn = task['B']; blocks = task['blocks']
 	keys = [(bx * Bn + i, by * Bn + j) for bx, by, _ in blocks for i in range(Bn) for j in range(Bn)]
-	raw = fetch_tiles(keys, task['url']); t1 = time.perf_counter()
-	res = []; tdec = 0; tdet = 0
-	for c0 in range(0, len(blocks), chunk):
-		part = blocks[c0:c0 + chunk]; a = time.perf_counter()
-		px = torch.full((len(part), S, S, 3), 255, dtype=torch.uint8, device=DEV); miss = []
-		order = [(k, bi, i, j) for bi, (bx, by, _) in enumerate(part) for i in range(Bn) for j in range(Bn) for k in [(bx * Bn + i, by * Bn + j)]]
-		have = [o for o in order if raw.get(o[0])]
-		ims = decode_tiles([raw[o[0]] for o in have])
-		for (k, bi, i, j), im in zip(have, ims): px[bi, j * 256:(j + 1) * 256, i * 256:(i + 1) * 256] = im
-		miss = [sum(1 for o in order if o[1] == bi and not raw.get(o[0])) for bi in range(len(part))]
-		if DEV.type == 'cuda': torch.cuda.synchronize()
-		tdec += time.perf_counter() - a; a = time.perf_counter()
-		T = detect_blocks(px, [m for _, _, m in part], task['P'])
-		if DEV.type == 'cuda': torch.cuda.synchronize()
-		tdet += time.perf_counter() - a
-		for bi, (bx, by, _) in enumerate(part): res.append({'b': [bx, by], 'miss': miss[bi], 't': T[bi]})
-	return {'blocks': res, 'ms': round((time.perf_counter() - t0) * 1000, 1), 'fetch_ms': round((t1 - t0) * 1000, 1), 'decode_ms': round(tdec * 1000, 1), 'detect_ms': round(tdet * 1000, 1), 'tiles': len(keys), 'tiles_failed': sum(1 for k in keys if not raw.get(k))}
+	ex = concurrent.futures.ThreadPoolExecutor(48); fut = {k: ex.submit(_get, task['url'], k) for k in keys}
+	res = []; twait = tdec = tdet = 0; last = t0; failed = 0
+	try:
+		for c0 in range(0, len(blocks), chunk):
+			part = blocks[c0:c0 + chunk]; a = time.perf_counter(); tiles = {}
+			for bx, by, _ in part:
+				for i in range(Bn):
+					for j in range(Bn):
+						k = (bx * Bn + i, by * Bn + j); v, t = fut[k].result(); tiles[k] = v; last = max(last, t); failed += v is None
+			b = time.perf_counter(); twait += b - a
+			px = _assemble(part, tiles, Bn)
+			if DEV.type == 'cuda': torch.cuda.synchronize()
+			a = time.perf_counter(); tdec += a - b
+			T = detect_blocks(px, [m for _, _, m in part], task['P']); del px
+			if DEV.type == 'cuda': torch.cuda.synchronize()
+			tdet += time.perf_counter() - a
+			for bi, (bx, by, _) in enumerate(part):
+				res.append({'b': [bx, by], 'miss': sum(tiles[(bx * Bn + i, by * Bn + j)] is None for i in range(Bn) for j in range(Bn)), 't': T[bi]})
+	finally: ex.shutdown(wait=False, cancel_futures=True)
+	ms = lambda s: round(s * 1000, 1)
+	return {'blocks': res, 'ms': ms(time.perf_counter() - t0), 'fetch_ms': ms(last - t0), 'fetch_wait_ms': ms(twait), 'decode_ms': ms(tdec), 'detect_ms': ms(tdet),
+		'batch': chunk, 'graph': bool(_GR), 'tiles': len(keys), 'tiles_failed': failed}
+
+WARM_P = {"DARK": 0.66, "GREEN": 0.03, "GB_MASK": 0.05, "GB_CORE": 0.13, "MIN_R_M": 1.1, "MAX_R_M": 6, "BIG_M2": 300, "BIG_R_M": 3.5, "BIG_GREEN": 0.3, "CORE_DROP": 0.62, "ROOF_L": 198, "ROOF_M": 4}   # detector constants used only for the warm-up run (each task brings the server's own)
+PER_BLOCK = 75e6   # GPU bytes per block at the peak (about 55 MB measured, plus room for the caching allocator)
+
+def _synthetic(n, seed=7):
+	# sand-coloured blocks with green discs of 3 to 14 px, for the warm-up and the graph check
+	g = torch.Generator(device='cpu').manual_seed(seed); H = 512
+	yy, xx = torch.meshgrid(torch.arange(H), torch.arange(H), indexing='ij'); px = torch.empty((n, H, H, 3), dtype=torch.uint8)
+	for k in range(n):
+		img = torch.tensor([205, 185, 150], dtype=torch.uint8).repeat(H, H, 1)
+		c = torch.randint(0, H, (160, 2), generator=g); rr = torch.randint(3, 15, (160,), generator=g)
+		on = torch.zeros((H, H), dtype=torch.bool)
+		for (cy, cx), r in zip(c.tolist(), rr.tolist()): on |= (yy - cy) ** 2 + (xx - cx) ** 2 <= r * r
+		img[on] = torch.tensor([62, 112, 48], dtype=torch.uint8); px[k] = img
+	return px.to(DEV)
+
+def canopy_warmup():
+	"""Run the detector once on synthetic blocks before the first task: loads the GPU kernels, sizes the batch to the free GPU memory
+	and captures the distance transform as a CUDA graph, which is kept only if it gives exactly the eager result. Returns a log line."""
+	if DEV.type != 'cuda': return 'CPU, batch %d blocks' % CHUNK[0]
+	t = time.perf_counter(); free = torch.cuda.mem_get_info()[0]
+	C = int(max(8, min(48, (free * 0.6 - 6e8) // PER_BLOCK))); CHUNK[1] = C
+	note = ''
+	try:
+		px = _synthetic(4); detect_blocks(px, [0.597] * 4, WARM_P); torch.cuda.synchronize()
+		g = _graph_build(C, 512, 512); _GR[(512, 512)] = g
+		px = _synthetic(min(C, 6), seed=11); L = px.long().sum(-1) // 3
+		Mt = (L < 140) & ((px[..., 1].long() - px[..., 0].long()) > 10)
+		Mt = torch.cat([Mt, torch.rand((max(0, C - Mt.shape[0]), 512, 512), device=DEV) > 0.35])
+		if not torch.equal(_chamfer(Mt), _chamfer_eager(Mt)): _GR.clear(); note = ' (graph differed from eager, not used)'
+	except Exception as e:
+		_GR.clear(); note = ' (graph not used: %s)' % str(e)[:80]
+	torch.cuda.synchronize(); torch.cuda.empty_cache()
+	return 'batch %d blocks, distance transform as CUDA graph: %s, warm-up %.0f ms%s' % (C, 'on' if _GR else 'off', (time.perf_counter() - t) * 1000, note)
 
 
 def main():
@@ -444,6 +523,9 @@ def main():
 	SIP = server_ip()
 	log('Rimth testrimth GPU worker', VERSION, '| device:', NAME, '| dtype:', str(DT).replace('torch.', ''), '| RAM only, no files written')
 	log('existing-tree detection:', ('on (JPEG decoder: %s)' % JPEG) if JPEG else 'off (install torchvision or Pillow to enable it)')
+	if JPEG and DEV.type == 'cuda':
+		try: log('existing-tree detection warm-up:', canopy_warmup())
+		except Exception as e: CHUNK[1] = 16; _GR.clear(); torch.cuda.empty_cache(); log('existing-tree detection warm-up failed (detection still works):', str(e)[:120])
 	log('worker local IP:', local_ip(), '| server:', urllib.parse.urlparse(BASE).hostname, SIP)
 	idle = 0; bad = 0; shown = False   # bad: consecutive gateway errors while polling for a task
 	while True:

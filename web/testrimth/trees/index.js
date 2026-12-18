@@ -55,7 +55,7 @@ const mppOf = by => 156543.03392 * Math.cos(yLat((by + 0.5) * B) * Math.PI / 180
 async function gpuBlocks(todo, run) {
   const { P } = require('./detect'), r = await run({ mode: 'canopy', B, Z, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/{y}/{x}', P, blocks: todo.map(([bx, by]) => [bx, by, mppOf(by)]) });
   if (!r || !Array.isArray(r.blocks)) return { fallback: (r && r.fallback) || 'no_answer' };
-  const OSM = require('../osm.js'), want = new Set(todo.map(b => b.join('_'))), done = new Set(), S = { blocks: 0, trees: 0, removed_road: 0, removed_building: 0, ms: r.ms, fetch_ms: r.fetch_ms, decode_ms: r.decode_ms, detect_ms: r.detect_ms, tiles_failed: r.tiles_failed, device: r.device };
+  const OSM = require('../osm.js'), want = new Set(todo.map(b => b.join('_'))), done = new Set(), S = { blocks: 0, trees: 0, removed_road: 0, removed_building: 0, ms: r.ms, fetch_ms: r.fetch_ms, fetch_wait_ms: r.fetch_wait_ms, decode_ms: r.decode_ms, detect_ms: r.detect_ms, batch: r.batch, graph: r.graph, tiles_failed: r.tiles_failed, device: r.device };
   fs.mkdirSync(DIR, { recursive: true });
   for (const b of r.blocks) { const k = b && Array.isArray(b.b) ? b.b.join('_') : ''; if (!want.has(k) || done.has(k) || b.miss || !Array.isArray(b.t)) continue;
     const [bx, by] = b.b, mpp = mppOf(by), W = B * 256, t = [];
