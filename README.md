@@ -5,13 +5,16 @@
 > **Status: research prototype.** Scope is restricted to the Liwa / Mzaira'a sector (a 16 x 16 km grid at 100 m resolution).
 > All parameter values are model calibrations and literature estimates, not field measurements. Results are exploratory.
 >
-> Last updated: 2026-12-17.
+> Last updated: 2026-12-19 (Tatweer Hackathon Edition 2 submission).
 
 ---
 
 ## Contents
 
 1. [Overview](#overview)
+   - [Try it live (for judges)](#try-it-live-for-judges)
+   - [Changes since Milestone 3](#changes-since-milestone-3)
+   - [Evidence from real users](#evidence-from-real-users)
 2. [What is in this repository](#what-is-in-this-repository)
 3. [TestRimth: the primary dashboard](#testrimth-the-primary-dashboard)
 4. [Liwa physics engine](#liwa-physics-engine)
@@ -36,13 +39,62 @@ Liwa, on the northern edge of the Rub' al Khali, sits among some of the tallest 
 
 rimth tests every planting decision in a simulation before anything is recommended. A neural network chooses species, density, timing and irrigation for each site inside a physics engine. Thousands of climate, soil and crisis scenarios then stress-test the result. Every number shown to a user comes from a stored simulation receipt; the language model only narrates.
 
+### The problem
+
+Desertification and sand encroachment are a daily cost in Al Dhafra. In Liwa and the Mzaira'a sector, wind-blown sand buries roads and farm edges, and it has to be cleared again and again. Green belts and palm-frond windbreaks can stop it, but only when the right native species are planted in the right place, at the right spacing, with enough water to survive the first summers. Today those choices are mostly made by experience, and failed plantings cost water, seedlings and years.
+
+### The solution: Rimth
+
+Rimth turns a drawn area, a named road or a locality into a tested planting plan. For each site it chooses native species (such as Ghaf, Samr, Arta, Rimth and Ghada), windbreaks, spacing and an irrigation schedule. It checks them over five years of simulated climate in a physics engine run by a trained neural controller (the generation 8093 champion). It then returns a plan with exact seedling positions, a dated irrigation and weather schedule, a survival estimate, a road-protection estimate and an Excel execution plan. A 3D virtual walk shows the plan growing over five years and how the belts shelter the road from the wind.
+
+### Who benefits
+
+- **Municipalities and road authorities:** where to plant to keep sand off roads, with a plan file they can hand to contractors.
+- **Environment and afforestation agencies:** native species mixes, survival estimates and water budgets checked before planting.
+- **Farm and land owners:** shelter belts for farms on the edge of mobile dunes.
+- **Researchers and students:** an open, inspectable simulation of sand, salt and water trade-offs.
+
+### Try it live (for judges)
+
+Live dashboard: **https://kfntest.com/testrimth**
+
+1. Choose **EN** or **AR** with the language button (English is the default).
+2. Draw a zone on the map, or ask for a road or a place in Liwa / Mzaira'a in the chat box.
+3. Wait for the study: the progress card shows each stage. With the GPU worker online, existing-tree detection and screening run on an RTX 5060; when it is offline, the server CPU does the same work automatically.
+4. Read the plan: species, seedling dots on the map, survival, road protection, water and cost, then download the Excel execution plan.
+5. Press **Virtual walk** to fly over the plan in 3D, move the timeline from year 1 to year 5, and turn on **Wind shadow** to see the air stop at the belts.
+
+### Changes since Milestone 3
+
+- **GPU existing-tree detection (NVIDIA GeForce RTX 5060, PyTorch, CUDA Graph).** The worker (`tr-gpu-4`) now detects existing trees from satellite tiles, a port of the server's detector. Every step runs on whole batches of blocks, crowns come back in one transfer per batch, and the distance transform is replayed as a CUDA Graph. On a 92-block area, detection on the GPU fell from **5.3 s to 0.67 s**, and the study's whole tree-detection step from **7.8 s to 2.06 s**. Both runs found **6,137 trees**. The output is identical to the previous GPU version and, on identical pixels, to the server's JavaScript detector; against the server path the count differs by 0.6% (6,176), only because the JPEG decoders differ. The worker falls back to the server CPU when it is offline or fails.
+- **Wind shadow as a one-way wind tunnel (`tunnel1`).** Air streaks in the 3D walk now start only on the upwind edge of the zone and run in the prevailing wind direction. At a windbreak, shrub or tree they brake almost to a stop and fade, and new streaks start again only on the upwind edge. Calm, empty channels stay behind the belts: about 1% of visible streaks are inside sheltered areas, and those are fading. One mesh and one draw call; about 0.6 ms per frame update in testing.
+- **Cleaner 3D walk.** The crowded side information panel was removed, so the view is clear and the Back to map button is never covered.
+- **One language across the 3D walk (`lang2`).** The walk follows the language chosen on the dashboard: English left-to-right or Arabic right-to-left, from the loading screen and its status line to the bottom bar, tooltips, legend and help card, with no mixed strings.
+
+The NEAT controller (generation 8093), the engine physics and the Stage 1 and Stage 2 screening are unchanged.
+
+### Evidence from real users
+
+Feedback from people who tried Rimth. Testers are anonymous: no names or personal data are recorded here, as the competition rules require.
+
+- **Municipality employee (Khorfakkan Municipality)**
+  - *Observed:* explained the exact workflow and file format municipalities use to receive afforestation zone files.
+  - *What we changed:* this shaped how Rimth structures its exported plans and its Excel and report outputs for real government handoff.
+- **Peer tester (student)**
+  - *Observed:* entering the 3D virtual walk from the English site still showed Arabic text in the loading screen and the bottom controls.
+  - *What we changed:* unified language handling in `walk/` (`lang2`). The walk now matches the entry language fully, English left-to-right or Arabic right-to-left, with zero mixed strings.
+- **Local tester (family member)**
+  - *Observed:* recommended expanding the native tree species database to cover even more desert flora.
+  - *Plan:* recorded as a priority expansion of the species catalogue, alongside the current balance of native UAE species (Rimth, Arta, Ghaf, Samr, Ghada). See the [Roadmap](#roadmap).
+
 ## What is in this repository
 
 | Path | Component | Language |
 |---|---|---|
 | `web/testrimth/` | **TestRimth**, the primary planning dashboard (served at `kfntest.com/testrimth`): HTTP server, job pipeline, map UI, place resolver, verification gate | Node.js 18, no npm dependencies |
 | `web/testrimth/snap/` | Sandbox snapshot of the Liwa physics engine, the NEAT implementation and the trained champion (generation 8093) | Node.js |
-| `web/testrimth/public/gpu/worker.py` | Standalone GPU screening worker (RTX-class CUDA GPU, runs entirely in RAM) | Python 3 + PyTorch |
+| `web/testrimth/public/gpu/worker.py` | Standalone GPU worker (RTX-class CUDA GPU, runs entirely in RAM): Stage 1 and Stage 2 screening and existing-tree detection | Python 3 + PyTorch |
+| `web/testrimth/public/walk/` | 3D virtual walk (three.js): the plan over five years, drone view and wind shadow, English or Arabic | JavaScript |
 | `web/rimth/` | Public landing page (served at `kfntest.com/rimth`) | Static HTML/JS |
 | `src/` | Python biophysical and planning engine (Parts 1 and 2: soil water, salinity, sand transport, hydraulics, network topology, phasing) | Python 3 |
 | `docs/` | Architecture documentation | Markdown |
@@ -476,6 +528,9 @@ rimth/
 - [x] Side approval bar, dated irrigation and weather schedule, and emergency response plan in the Excel export
 - [x] Desert Liquid Glass interface (desktop and mobile bottom sheet) and an eight-step how-it-works tour
 - [x] Conversational chat mode, and road exposure detection with a length-aware road-protection target
+- [x] Existing-tree detection on the GPU worker (batched, CUDA Graph) with automatic CPU fallback
+- [x] 3D virtual walk with a one-way wind-tunnel wind shadow, in English or Arabic
+- [ ] **Priority: larger native species catalogue** (more desert flora, from user feedback), keeping the current native balance
 - [ ] **Future work: aesthetic point-cloud pipeline.** Generate 3D tree point clouds per species and growth stage. Use them to train an aesthetic layout objective with NEAT, scoring visual rhythm, canopy continuity and roadside composition. Render the planted corridors in 3D. Not implemented yet.
 - [ ] Faster server verification (the two-core server is the bottleneck in multi-corridor mode)
 - [ ] Calibration against field observations from Liwa plantings
